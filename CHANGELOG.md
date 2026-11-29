@@ -6,6 +6,31 @@ The project uses semantic versioning. Release-candidate versions are pre-release
 
 ## [Unreleased]
 
+## [3.16.0] - 2026-11-29
+
+A security update for two cryptography libraries, the prepared ChitChat for Android promotion (off), and sign-in pages that reflow at 200% text. One forward-only migration (`0062`), so back up before upgrading. No configuration changes, additive API changes only, and nobody is signed out. See the [`v3.16.0` release notes](docs/releases/v3.16.0.md).
+
+### Security
+
+- `spomky-labs/pki-framework` 1.6.3 and `web-token/jwt-library` 4.1.11, patch-level updates for new advisories that made `composer audit` fail. Neither library is reachable from outside in ChitChat's configuration: both come in only through the Web Push library to sign the server's own VAPID tokens, and passkeys use neither (#427).
+
+### Added
+
+- Pointing members to ChitChat for Android: a Super-Administrator setting (Operational settings → Access), "Also on Android" on the sign-in page and a "ChitChat for Android" row under You. Off by default, and it can't be switched on until a release knows the app's Google Play listing; migration `0062` adds `system_settings.android_app_promotion` (#417, #420, #421).
+
+### Fixed
+
+- At 200% text the sign-in, choose-username, restore-account and step-up pages reflow: their width steps follow the text size (#422, #425).
+
+### Internal
+
+- The TOTP setup-expiry browser tests control the page's clock instead of racing a real 800 ms expiry (#423, #424).
+- A dead CSS rule that once hid the header's lantern at 24rem and below is gone (#419).
+
+### For app developers
+
+- Additive: `session.php` has an optional `android_app` key (`null` in this release); system settings has an optional `android_app_promotion` and a read-only `android_app_available`, and switching the setting on while unavailable is rejected with `409 android_app_unavailable`.
+
 ## [3.15.1] - 2026-11-19
 
 A bug-fix update with no database migration, configuration change or API change; nobody is signed out. See the [`v3.15.1` release notes](docs/releases/v3.15.1.md).
