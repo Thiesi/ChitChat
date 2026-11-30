@@ -210,7 +210,7 @@ $appName = htmlspecialchars(\ChitChat\View\SignInPageSettings::read($config)['na
         <p id="auth-error" class="error-text" role="alert"></p>
       </section>
 <?php // #429: the installation's own description, server-rendered after the card; nothing without one. ?>
-      <?= \ChitChat\View\SignInDescription::html(\ChitChat\View\SignInPageSettings::read($config)['description'], $appName) ?>
+      <?= \ChitChat\View\SignInDescription::html(\ChitChat\View\SignInPageSettings::read($config)['description'], \ChitChat\View\SignInPageSettings::read($config)['name']) ?>
     </div>
     <!-- #417: "Also on Android", filled from session.php's android_app; stays hidden while that's null. -->
     <p class="auth-android-app" data-android-app="sign-in" hidden></p>

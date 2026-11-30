@@ -108,7 +108,7 @@ Both require a Super-Administrator; the update also requires active privileged s
 { "application_name": "Harbor Chat" }
 ```
 
-`null` removes the override. Names are trimmed and must contain 1–64 characters with no control characters. Both endpoints return `{"application_name": {"override": …, "default": …, "effective": …, "show_platform_line": true}}`. Changes are audited as `system.application_name_updated` without notifying every account.
+`null` removes the override. **Omitted, the name is unchanged** (#429), so a request may change only `show_platform_line`. Names are trimmed and must contain 1–64 characters with no control characters. Both endpoints return `{"application_name": {"override": …, "default": …, "effective": …, "show_platform_line": true}}`. Changes are audited as `system.application_name_updated` without notifying every account.
 
 `show_platform_line` (#429) is whether the signed-out pages' lockup says "on ChitChat" under the name. The line only ever appears when the effective name isn't ChitChat, and it is shown by default. The update request may include `"show_platform_line": false` (or `true`); omitted, it stays as it is. Anything other than a boolean is `400 validation_error`. A change is audited separately as `system.platform_line_updated` with `old` and `new`. It is not in the public session data.
 
@@ -142,9 +142,10 @@ Both require a Super-Administrator; the update also requires the current `X-CSRF
 { "text": "Who runs this and what it is for.\n\nA second paragraph.", "lang": "en" }
 ```
 
-- `text` is plain text, never Markdown or HTML: it is always escaped, and links are not made clickable. `null`, or text that is empty after trimming, removes the description.
+- Both fields are optional, and **omitted means unchanged**: `{"lang": "de"}` alone keeps the text, and `{"text": "…"}` alone keeps the language.
+- `text` is plain text, never Markdown or HTML: it is always escaped, and links are not made clickable. An explicit `null`, or text that is empty after trimming, removes the description.
 - The server stores what the administrator typed with `\r\n` (and a lone `\r`) normalised to `\n` and surrounding spaces, tabs and line breaks trimmed. After that it must be valid UTF-8, at most **1000 characters** (Unicode code points, not bytes) and contain no control characters other than line breaks and tabs; otherwise `400 validation_error`.
-- `lang` is the text's language, `"de"` or `"en"`; omitted, it is `"en"`. Anything else is `400 validation_error`.
+- `lang` is the text's language, `"de"` or `"en"` (`"en"` until one is saved). Anything else is `400 validation_error`.
 
 Both endpoints return `{"sign_in_description": {"text": … or null, "lang": "en", "maximum_length": 1000}}`. A change is audited as `system.sign_in_description_updated` with the old and new lengths and languages, never the text; saving the same text and language again is a successful no-op without an audit entry. No account is notified. `session.php` publishes it as `sign_in_description` and `sign_in_description_lang` (see [Session bootstrap](session.md#sign-in-description)).
 

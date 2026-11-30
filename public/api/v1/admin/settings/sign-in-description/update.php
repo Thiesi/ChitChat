@@ -26,15 +26,16 @@ Endpoint::run($config, static function () use ($config): ApiResult {
     }
     SessionManager::requirePrivilegedStepUp($actor, $config);
 
-    $text = $payload['text'] ?? null;
-    if ($text !== null && !is_string($text)) {
+    // #429: omitted means unchanged; only an explicit null or empty `text` removes the description.
+    $text = array_key_exists('text', $payload) ? $payload['text'] : false;
+    if ($text !== false && $text !== null && !is_string($text)) {
         throw new ApiException(400, 'validation_error', 'text must be a string or null.');
     }
 
     return ApiResult::ok(['sign_in_description' => (new SignInDescriptionService($pdo))->update(
         $actor,
         $text,
-        array_key_exists('lang', $payload) ? SignInDescriptionService::language($payload['lang']) : 'en',
+        array_key_exists('lang', $payload) ? SignInDescriptionService::language($payload['lang']) : null,
         Request::clientIp(),
     )]);
 });

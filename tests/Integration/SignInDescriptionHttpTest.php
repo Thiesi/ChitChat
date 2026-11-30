@@ -112,8 +112,19 @@ final class SignInDescriptionHttpTest extends DatabaseTestCase
             self::assertSame(1000, mb_strlen((string) ($this->request('root', '/api/v1/admin/settings/sign-in-description/update.php',
                 ['text' => str_repeat('ü', 1000), 'lang' => 'de'])[1]['sign_in_description']['text'] ?? '')));
 
-            // Empty removes it again.
-            self::assertSame(200, $this->request('root', '/api/v1/admin/settings/sign-in-description/update.php', ['text' => "  \n "])[0]);
+            // Partial saves: an omitted field is unchanged (#429 review).
+            $endpoint = '/api/v1/admin/settings/sign-in-description/update.php';
+            self::assertSame(200, $this->request('root', $endpoint, ['text' => 'Ein Text', 'lang' => 'de'])[0]);
+            [, $langOnly] = $this->request('root', $endpoint, ['lang' => 'en']);
+            self::assertSame(['text' => 'Ein Text', 'lang' => 'en', 'maximum_length' => 1000], $langOnly['sign_in_description']);
+            [, $textOnly] = $this->request('root', $endpoint, ['text' => 'Another text']);
+            self::assertSame(['text' => 'Another text', 'lang' => 'en', 'maximum_length' => 1000], $textOnly['sign_in_description']);
+
+            // An explicit null removes it; so does empty text.
+            [, $removed] = $this->request('root', $endpoint, ['text' => null]);
+            self::assertNull($removed['sign_in_description']['text']);
+            self::assertSame(200, $this->request('root', $endpoint, ['text' => 'Again'])[0]);
+            self::assertSame(200, $this->request('root', $endpoint, ['text' => "  \n "])[0]);
             self::assertNull((new SignInDescriptionService($this->pdo))->current());
             self::assertStringNotContainsString('auth-description', $this->raw('/')[1]);
 
@@ -132,6 +143,19 @@ final class SignInDescriptionHttpTest extends DatabaseTestCase
             self::assertSame(400, $status);
             self::assertSame('validation_error', $error['error']['code']);
             self::assertSame(1, (int) $this->pdo->query("SELECT COUNT(*) FROM audit_log WHERE action = 'system.platform_line_updated'")->fetchColumn());
+
+            // Only the line, without application_name: the name stays, and no rename is run or audited (#429 review).
+            $renames = static fn (\PDO $pdo): int => (int) $pdo->query("SELECT COUNT(*) FROM audit_log WHERE action = 'system.application_name_updated'")->fetchColumn();
+            $before = $renames($this->pdo);
+            [$status, $lineOnly] = $this->request('root', '/api/v1/admin/settings/application-name/update.php', ['show_platform_line' => true]);
+            self::assertSame(200, $status);
+            self::assertSame('TalkSquare', $lineOnly['application_name']['override']);
+            self::assertTrue($lineOnly['application_name']['show_platform_line']);
+            self::assertSame($before, $renames($this->pdo));
+            self::assertStringContainsString('<p class="lockup-sub">on ChitChat</p>', $this->raw('/')[1]);
+            // An explicit null still restores the server default, as before.
+            [, $restored] = $this->request('root', '/api/v1/admin/settings/application-name/update.php', ['application_name' => null]);
+            self::assertNull($restored['application_name']['override']);
         } finally {
             if (proc_get_status($process)['running']) {
                 proc_terminate($process);

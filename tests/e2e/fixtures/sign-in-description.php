@@ -17,7 +17,7 @@ $lockup = is_array($input['lockup'] ?? null) ? $input['lockup'] : null;
 echo json_encode([
     'description' => \ChitChat\View\SignInDescription::html(
         $text === null ? null : ['text' => $text, 'lang' => \ChitChat\Admin\SignInDescriptionService::language($input['lang'])],
-        htmlspecialchars($input['app'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
+        $input['app'],
     ),
     'lockup' => $lockup === null ? null : \ChitChat\View\Lockup::render(
         (string) $lockup['name'],

@@ -25,8 +25,9 @@ Endpoint::run($config, static function () use ($config): ApiResult {
     }
     SessionManager::requirePrivilegedStepUp($actor, $config);
 
-    $name = $payload['application_name'] ?? null;
-    if ($name !== null && !is_string($name)) {
+    // #429: omitted keeps the name (a request may change only show_platform_line); null restores the default.
+    $name = array_key_exists('application_name', $payload) ? $payload['application_name'] : false;
+    if ($name !== false && $name !== null && !is_string($name)) {
         throw new ApiException(400, 'validation_error', 'application_name must be a string or null.');
     }
 

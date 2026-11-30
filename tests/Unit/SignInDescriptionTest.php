@@ -54,7 +54,7 @@ final class SignInDescriptionTest extends TestCase
     public function testTheMarkupIsEscapedWithItsOwnLanguage(): void
     {
         self::assertSame('', SignInDescription::html(null, 'TalkSquare'));
-        $html = SignInDescription::html(['text' => "Run by <b>us</b> & \"friends\"\nsince 2026.\n\n<script>alert(1)</script>", 'lang' => 'de'], 'Talk&amp;Square');
+        $html = SignInDescription::html(['text' => "Run by <b>us</b> & \"friends\"\nsince 2026.\n\n<script>alert(1)</script>", 'lang' => 'de'], 'Talk&Square');
         self::assertSame(
             '<section class="auth-description" aria-labelledby="auth-description-title">'
             . '<h2 id="auth-description-title" class="auth-description-title">About Talk&amp;Square</h2>'

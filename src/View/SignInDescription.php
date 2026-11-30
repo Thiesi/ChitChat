@@ -19,7 +19,7 @@ final class SignInDescription
 {
     /**
      * @param ?array{text:string, lang:string} $description
-     * @param string $appName the application name, already escaped for HTML
+     * @param string $appName the application name, as text (escaped here)
      */
     public static function html(?array $description, string $appName): string
     {
@@ -37,7 +37,7 @@ final class SignInDescription
         }
 
         return '<section class="auth-description" aria-labelledby="auth-description-title">'
-            . '<h2 id="auth-description-title" class="auth-description-title">About ' . $appName . '</h2>'
+            . '<h2 id="auth-description-title" class="auth-description-title">About ' . self::escape($appName) . '</h2>'
             . '<div class="auth-description-text" lang="' . $lang . '">' . $body . '</div></section>';
     }
 

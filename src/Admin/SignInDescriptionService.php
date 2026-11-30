@@ -113,16 +113,29 @@ final class SignInDescriptionService
         return self::describe($row['text'], $row['lang']);
     }
 
-    /** @return array{text:?string, lang:string, maximum_length:int} */
-    public function update(AuthenticatedUser $actor, ?string $text, string $lang, string $ipAddress): array
+    /**
+     * Omitted (false, null) keeps what is stored (#429 review): `$text` false keeps the
+     * text and null or empty removes it; `$lang` null keeps the language.
+     *
+     * @return array{text:?string, lang:string, maximum_length:int}
+     */
+    public function update(AuthenticatedUser $actor, string|false|null $text, ?string $lang, string $ipAddress): array
     {
         self::requireSuperAdministrator($actor);
-        $text = self::normalize($text);
-        $lang = self::language($lang);
+        if ($text !== false) {
+            $text = self::normalize($text);
+        }
+        if ($lang !== null) {
+            $lang = self::language($lang);
+        }
 
         $this->pdo->beginTransaction();
         try {
             $old = $this->row('FOR UPDATE');
+            if ($text === false) {
+                $text = $old['text'];
+            }
+            $lang ??= $old['lang'];
             if ($old['text'] !== $text || $old['lang'] !== $lang) {
                 $statement = $this->pdo->prepare('UPDATE system_settings SET sign_in_description = :text, sign_in_description_lang = :lang, updated_at = NOW() WHERE id = 1');
                 if ($statement === false) {

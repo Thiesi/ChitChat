@@ -74,14 +74,15 @@ final class ApplicationNameService
     }
 
     /**
-     * @param string|null $name null restores the APP_NAME server default
+     * @param string|false|null $name null restores the APP_NAME server default; false (omitted) keeps the name (#429)
      * @param bool|null $showPlatformLine null leaves the "on ChitChat" choice unchanged (#429)
      * @return array{override: string|null, default: string, effective: string, show_platform_line: bool, icon_notice:?string}
      */
-    public function update(AuthenticatedUser $actor, ?string $name, string $ipAddress, ?bool $showPlatformLine = null): array
+    public function update(AuthenticatedUser $actor, string|false|null $name, string $ipAddress, ?bool $showPlatformLine = null): array
     {
         $this->requireSuperAdministrator($actor);
-        $name = $name === null ? null : self::normalize($name);
+        $name = is_string($name) ? self::normalize($name) : $name;
+        $iconNotice = null;
 
         $this->pdo->beginTransaction();
         try {
@@ -89,23 +90,25 @@ final class ApplicationNameService
             if ($lock === false || $lock->fetchColumn() === false) {
                 throw new RuntimeException('Unable to lock system settings.');
             }
-            $old = $this->override();
-            $statement = $this->pdo->prepare('UPDATE system_settings SET application_name = :name WHERE id = 1');
-            if ($statement === false) {
-                throw new RuntimeException('Unable to prepare application-name update.');
+            if ($name !== false) {
+                $old = $this->override();
+                $statement = $this->pdo->prepare('UPDATE system_settings SET application_name = :name WHERE id = 1');
+                if ($statement === false) {
+                    throw new RuntimeException('Unable to prepare application-name update.');
+                }
+                $statement->bindValue(':name', $name, $name === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
+                $statement->execute();
+                $iconNotice = (new \ChitChat\InstallationIcon\IconService($this->pdo, $this->config))->renameInitial(
+                    $actor, $name ?? $this->config->applicationName, $ipAddress);
+                $this->audit->log(
+                    actorUserId: $actor->id,
+                    action: 'system.application_name_updated',
+                    subjectType: 'system_settings',
+                    subjectId: '1',
+                    metadata: ['old' => $old, 'new' => $name],
+                    ipAddress: $ipAddress,
+                );
             }
-            $statement->bindValue(':name', $name, $name === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
-            $statement->execute();
-            $iconNotice = (new \ChitChat\InstallationIcon\IconService($this->pdo, $this->config))->renameInitial(
-                $actor, $name ?? $this->config->applicationName, $ipAddress);
-            $this->audit->log(
-                actorUserId: $actor->id,
-                action: 'system.application_name_updated',
-                subjectType: 'system_settings',
-                subjectId: '1',
-                metadata: ['old' => $old, 'new' => $name],
-                ipAddress: $ipAddress,
-            );
             $oldLine = $this->platformLine();
             if ($showPlatformLine !== null && $showPlatformLine !== $oldLine) {
                 $line = $this->pdo->prepare('UPDATE system_settings SET show_platform_line = :show WHERE id = 1');
