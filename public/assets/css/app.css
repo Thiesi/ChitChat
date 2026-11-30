@@ -146,6 +146,10 @@ button:disabled {
 /* The hint wraps as one piece ("(opens" / "GitHub)" read badly on phones, #377), but an
    inline-block, unlike nowrap, can still break inside when a long host is wider than the line. */
 .feedback-where { display: inline-block; max-width: 100%; overflow-wrap: anywhere; font-weight: 400; }
+/* The underline is the words' own: on the link it ran on under the space before the hint,
+   which, as an inline-block, takes no underline of its own, and stopped in the gap. */
+.feedback-link { text-decoration: none; }
+.feedback-words { text-decoration: underline; }
 
 /* A labelled theme selector, compact enough for the sidebar footer. */
 .theme-select {

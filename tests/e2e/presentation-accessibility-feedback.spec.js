@@ -51,6 +51,55 @@ async function fixture(page, { user = null, feedback = { url: PROJECT }, saved =
 const signInLink = (page) => page.locator('#auth-shell .powered-by').getByRole('link', { name: /Report an accessibility problem/ });
 const youLink = (page) => page.getByRole('navigation', { name: 'Settings' }).getByRole('link', { name: /Report an accessibility problem/ });
 
+/**
+ * The link's underline runs under its words and stops there, not under the space before the
+ * hint: each strip is shot as it is and again with every underline in the link taken away.
+ * The space must look the same both ways; the words must not.
+ */
+async function underlineStrips(page, link) {
+  await page.mouse.move(0, 0);
+  await link.scrollIntoViewIfNeeded();
+  const { words, space } = await link.evaluate((node) => {
+    // "problem", wherever the words' text node is: its glyphs end where the space begins.
+    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    let text = walker.nextNode();
+    while (text && !text.data.includes('problem')) text = walker.nextNode();
+    const range = document.createRange();
+    const at = text.data.indexOf('problem');
+    range.setStart(text, at);
+    range.setEnd(text, at + 'problem'.length);
+    const word = range.getBoundingClientRect();
+    const hint = node.querySelector('.feedback-where').getBoundingClientRect();
+    const top = Math.floor(word.top);
+    const height = Math.ceil(word.bottom) - top + 3;
+    // Glyph edges look the same with or without an underline; only the line itself differs.
+    const left = Math.ceil(word.right);
+    // Where the hint wraps to the next line, the space is the end of the words' line.
+    const right = hint.top < word.bottom - 1 ? Math.floor(hint.left) : left + Math.ceil(parseFloat(getComputedStyle(node).fontSize) / 2);
+    return {
+      words: { x: Math.ceil(word.left), y: top, width: Math.max(1, Math.floor(word.width) - 1), height },
+      space: { x: left, y: top, width: right - left, height },
+    };
+  });
+  expect(space.width, 'a gap to look at').toBeGreaterThanOrEqual(1);
+  const shoot = async () => ({
+    words: await page.screenshot({ clip: words, animations: 'disabled', caret: 'hide' }),
+    space: await page.screenshot({ clip: space, animations: 'disabled', caret: 'hide' }),
+  });
+  const before = await shoot();
+  // Through the CSSOM: the page's CSP refuses an injected stylesheet.
+  const plain = (on) => link.evaluate((node, value) => {
+    for (const el of [node, ...node.querySelectorAll('*')]) {
+      if (value) el.style.setProperty('text-decoration', 'none', 'important');
+      else el.style.removeProperty('text-decoration');
+    }
+  }, on);
+  await plain(true);
+  const after = await shoot();
+  await plain(false);
+  return { words: !before.words.equals(after.words), space: !before.space.equals(after.space) };
+}
+
 test.describe('the link', () => {
   test('signed out, the sign-in footer opens the project’s form on GitHub in a new tab', async ({ page }) => {
     await fixture(page);
@@ -98,6 +147,25 @@ test.describe('the link', () => {
     await expect(youLink(page)).toHaveAccessibleName(/^Report an accessibility problem \(opens GitHub\)\s*, in a new tab$/);
     await expect(youLink(page)).toHaveAttribute('href', PROJECT);
     expect((await youLink(page).boundingBox()).height).toBeGreaterThanOrEqual(24);
+  });
+
+  // The underline is the words': it never runs on under the space before "(opens GitHub)".
+  test('the underline stops at the words, not in the gap before the hint', async ({ page }) => {
+    await fixture(page);
+    await page.goto('/');
+    await expect(signInLink(page)).toBeVisible();
+    for (const colors of ['none', 'active']) {
+      await page.emulateMedia({ forcedColors: colors });
+      const strips = await underlineStrips(page, signInLink(page));
+      expect({ words: strips.words, space: strips.space }, `sign-in, forced colours ${colors}`).toEqual({ words: true, space: false });
+    }
+    await page.emulateMedia({ forcedColors: 'none' });
+    await page.unroute('**/api/v1/**');
+    await fixture(page, { user: member });
+    await page.goto('/account.php');
+    await expect(youLink(page)).toBeVisible();
+    const strips = await underlineStrips(page, youLink(page));
+    expect({ words: strips.words, space: strips.space }, 'You').toEqual({ words: true, space: false });
   });
 
   test('on a phone the hint wraps as one piece, and a long host still fits (#377)', async ({ page }) => {
