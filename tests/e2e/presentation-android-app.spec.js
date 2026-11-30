@@ -63,6 +63,24 @@ async function axe(page, label) {
   expect(result.violations, `${label}: ${result.violations.map((violation) => `${violation.id} ${violation.nodes.map((node) => node.target).join(' ')}`).join('; ')}`).toEqual([]);
 }
 
+/**
+ * #432: after the switch to dark, WebKit sometimes still reports the greeting's colour as the
+ * light theme's ink, though it paints the dark one, and axe then measures a contrast that isn't
+ * on screen. Wait, a frame at a time, until the greeting's computed colour is the page's own
+ * --text (read from a fresh element); a greeting that really keeps the wrong colour fails here.
+ */
+async function greetingSettled(page) {
+  await expect.poll(() => page.evaluate(async () => {
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--text)';
+    document.body.append(probe);
+    const text = getComputedStyle(probe).color;
+    probe.remove();
+    return getComputedStyle(document.getElementById('auth-greeting')).color === text;
+  }), { message: '#auth-greeting takes the colour scheme’s --text', timeout: 5000 }).toBe(true);
+}
+
 async function signIn(page, width = 1280) {
   await page.setViewportSize({ width, height: 900 });
   await page.goto('/');
@@ -108,6 +126,7 @@ test('sign-in: "Also on Android", the badge as the link, the trademark line on i
   await expect(slot).toBeVisible();
   await axe(page, 'sign-in, light');
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await greetingSettled(page);
   await axe(page, 'sign-in, dark');
 });
 
