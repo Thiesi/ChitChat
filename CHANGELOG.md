@@ -6,6 +6,10 @@ The project uses semantic versioning. Release-candidate versions are pre-release
 
 ## [Unreleased]
 
+### Added
+
+- An installation can host its own legal notice and terms of service, not only link to them. Operational settings → "Rules and legal documents" has a form for each of the four documents. Hosted pages are `/legal-notice.php` and `/terms.php`, and "Terms" joins the footer between the community rules and privacy. When terms are published, registration and the guest note name them with the community rules. Terms have no version and no acceptance record of their own. Each hosted document has a language (English or German) and an optional translation in the other language, and every part of the page carries its own `lang`. Migration `0063`. With nothing configured, nothing changes. API: discovery has a new `terms` (`null` by default), and `show.php` accepts `terms` and `legal_notice` and adds `lang` and `translation` (#429).
+
 ## [3.16.0] - 2026-11-29
 
 A security update for two cryptography libraries, the prepared ChitChat for Android promotion (off), and sign-in pages that reflow at 200% text. One forward-only migration (`0062`), so back up before upgrading. No configuration changes, additive API changes only, and nobody is signed out. See the [`v3.16.0` release notes](docs/releases/v3.16.0.md).

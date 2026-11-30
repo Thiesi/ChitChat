@@ -9,15 +9,28 @@ use DateTimeImmutable;
 use Throwable;
 
 /**
- * The public page for one hosted document (/rules.php, /privacy.php): no
- * sign-in, phone-first, both themes, readable measure. External documents
- * redirect to the administrator's page; a missing document is a 404.
+ * The public page for one hosted document (/rules.php, /privacy.php,
+ * /legal-notice.php, /terms.php): no sign-in, phone-first, both themes,
+ * readable measure. External documents redirect to the administrator's page;
+ * a missing document is a 404.
+ *
+ * The page itself (title, heading, dates, links) is in the interface
+ * language, English. The document's text carries its own language, and an
+ * optional translation follows in a section of its own (#429).
  */
 final class PolicyPage
 {
     private const TITLES = [
         PolicyLinks::RULES => 'Community rules',
         PolicyLinks::PRIVACY => 'Privacy policy',
+        PolicyLinks::LEGAL_NOTICE => 'Legal notice',
+        PolicyLinks::TERMS => 'Terms of service',
+    ];
+
+    /** A translation's heading, written in the translation's own language. */
+    private const TRANSLATION_LABELS = [
+        'de' => 'Deutsche Fassung',
+        'en' => 'English version',
     ];
 
     public static function respond(Config $config, string $kind): void
@@ -47,6 +60,8 @@ final class PolicyPage
         $appName = self::escape(ApplicationNameService::resolve($config));
         $title = self::TITLES[$kind] ?? 'Document';
         $html = is_string($document['html'] ?? null) ? $document['html'] : '';
+        $lang = self::language($document['lang'] ?? null) ?? 'en';
+        [$translationLink, $translation] = self::translation($document['translation'] ?? null, $lang);
         $updated = self::date($document['updated_at'] ?? null);
         $updatedLine = $updated === null ? '' : '<p class="policy-updated">Updated <time datetime="'
             . self::escape((string) $document['updated_at']) . '">' . $updated . '</time></p>';
@@ -76,10 +91,12 @@ final class PolicyPage
       <p class="policy-eyebrow">{$appName}</p>
       <h1>{$title}</h1>
       {$updatedLine}
+      {$translationLink}
     </header>
-    <article class="policy-content">
+    <article class="policy-content" lang="{$lang}">
 {$html}
     </article>
+    {$translation}
     {$back}
     {$footer}
   </main>
@@ -120,6 +137,38 @@ HTML;
 </body>
 </html>
 HTML;
+    }
+
+    /**
+     * The jump link for the header and the translation's section, or two empty
+     * strings. The translation's headings sit one level below its own h2.
+     *
+     * @return array{0:string,1:string}
+     */
+    private static function translation(mixed $translation, string $documentLang): array
+    {
+        if (!is_array($translation) || !is_string($translation['html'] ?? null)) {
+            return ['', ''];
+        }
+        $lang = self::language($translation['lang'] ?? null);
+        if ($lang === null || $lang === $documentLang) {
+            return ['', ''];
+        }
+        $label = self::TRANSLATION_LABELS[$lang];
+        $html = $translation['html'];
+        $link = '<p class="policy-translation-link"><a href="#translation" lang="' . $lang . '">' . $label
+            . '<span aria-hidden="true"> ↓</span></a></p>';
+        $section = '<section id="translation" class="policy-translation" lang="' . $lang . '" aria-labelledby="translation-heading">'
+            . "\n      <h2 id=\"translation-heading\">" . $label . "</h2>\n      <div class=\"policy-content\">\n"
+            . $html . "      </div>\n    </section>";
+
+        return [$link, $section];
+    }
+
+    /** One of the known document languages, or null. */
+    private static function language(mixed $value): ?string
+    {
+        return is_string($value) && array_key_exists($value, self::TRANSLATION_LABELS) ? $value : null;
     }
 
     private static function date(mixed $value): ?string

@@ -158,14 +158,16 @@ $appName = htmlspecialchars(\ChitChat\Admin\ApplicationNameService::resolve($con
             <div id="register-rules-field" class="hidden">
               <label class="checkbox-label">
                 <input id="register-rules-accept" name="accept_rules" type="checkbox" aria-describedby="register-rules-error">
-                <span>I agree to the community rules of <?= $appName ?>.</span>
+                <span data-agreement-rules>I agree to the community rules of <?= $appName ?>.</span>
+                <span class="hidden" data-agreement-rules-terms>I agree to the community rules and terms of service of <?= $appName ?>.</span>
               </label>
               <p id="register-rules-error" class="field-error hidden" role="alert"></p>
             </div>
             <p class="register-agreement-links">
-              <a id="register-rules-link" class="hidden" href="#" target="_blank" rel="noopener">Read the community rules<span class="visually-hidden"> (opens in a new tab)</span></a><span id="register-links-separator" class="hidden" aria-hidden="true"> · </span><a id="register-privacy-link" class="hidden" href="#" target="_blank" rel="noopener">How your data is handled<span class="visually-hidden"> (opens in a new tab)</span></a>
+              <a id="register-rules-link" class="hidden" href="#" target="_blank" rel="noopener">Read the community rules<span class="visually-hidden"> (opens in a new tab)</span></a><span id="register-terms-separator" class="hidden" aria-hidden="true"> · </span><a id="register-terms-link" class="hidden" href="#" target="_blank" rel="noopener">Read the terms of service<span class="visually-hidden"> (opens in a new tab)</span></a><span id="register-links-separator" class="hidden" aria-hidden="true"> · </span><a id="register-privacy-link" class="hidden" href="#" target="_blank" rel="noopener">How your data is handled<span class="visually-hidden"> (opens in a new tab)</span></a>
             </p>
             <p id="register-privacy-only" class="register-agreement-links hidden">See how your data is handled in the <a id="register-privacy-only-link" href="#" target="_blank" rel="noopener">privacy policy<span class="visually-hidden"> (opens in a new tab)</span></a>.</p>
+            <p id="register-terms-only" class="register-agreement-links hidden">By creating an account, you agree to <a id="register-terms-only-link" href="#" target="_blank" rel="noopener"><?= $appName ?>'s terms of service<span class="visually-hidden"> (opens in a new tab)</span></a><span id="register-terms-privacy" class="hidden"> and acknowledge its <a id="register-terms-privacy-link" href="#" target="_blank" rel="noopener">privacy policy<span class="visually-hidden"> (opens in a new tab)</span></a></span>.</p>
           </div>
           <button class="primary-button" type="submit">Create account</button>
         </form>
@@ -174,7 +176,7 @@ $appName = htmlspecialchars(\ChitChat\Admin\ApplicationNameService::resolve($con
           <p class="guest-entry-lead">Just curious?</p>
           <button class="secondary-button" type="button" data-guest-start>Look around as a guest</button>
           <p>No account needed. Read open rooms and chat where guests are welcome.</p>
-          <p class="guest-rules-note hidden" data-guest-rules>By looking around, you agree to the <a href="#" target="_blank" rel="noopener">community rules<span class="visually-hidden"> (opens in a new tab)</span></a>.</p>
+          <p class="guest-rules-note hidden" data-guest-rules>By looking around, you agree to the <a href="#" target="_blank" rel="noopener" data-guest-rules-link>community rules<span class="visually-hidden"> (opens in a new tab)</span></a><span class="hidden" data-guest-and> and the </span><a class="hidden" href="#" target="_blank" rel="noopener" data-guest-terms-link>terms of service<span class="visually-hidden"> (opens in a new tab)</span></a>.</p>
         </div>
 
         <section id="password-reset" class="password-reset form-stack hidden" aria-labelledby="password-reset-title">

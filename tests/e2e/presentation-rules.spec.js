@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
 
 // Community rules and privacy policy (#160), presentation only: real PHP
 // templates and browser modules against intercepted API responses.
@@ -332,8 +333,10 @@ test('administrators publish rules and choose whether members agree again', asyn
   await rules.getByRole('radio', { name: 'Members must agree again' }).check();
   await expect(rules.getByRole('textbox', { name: /What changed/ })).toBeVisible();
   await rules.getByRole('textbox', { name: /What changed/ }).fill('Kindness, always.');
-  await rules.getByRole('button', { name: 'Preview' }).click();
-  await expect(rules.locator('.policy-preview')).toContainText('Treat people well, always.');
+  // #429: the main text and its translation each have a preview; this is the main text's.
+  const rulesText = rules.locator('.policy-text[data-text="main"]');
+  await rulesText.getByRole('button', { name: 'Preview' }).click();
+  await expect(rulesText.locator('.policy-preview')).toContainText('Treat people well, always.');
   await accessible(page);
   await page.locator('.policies-card').screenshot({ path: testInfo.outputPath('admin-policies.png') });
   await rules.getByRole('button', { name: 'Save community rules' }).click();
@@ -355,7 +358,7 @@ test('administrators publish rules and choose whether members agree again', asyn
 
   // The limit is in UTF-8 bytes: 30,000 "ä" are 60,000 bytes (near), 33,000 are too many.
   await rules.getByRole('textbox', { name: /Text/ }).fill('ä'.repeat(30000));
-  await expect(rules.locator('.policy-size')).toHaveText('59 KB of 64 KB used.');
+  await expect(rulesText.locator('.policy-size')).toHaveText('59 KB of 64 KB used.');
   await rules.getByRole('textbox', { name: /Text/ }).fill('ä'.repeat(33000));
   await rules.getByRole('button', { name: 'Save community rules' }).click();
   await expect(rules.locator('.error-text[role="alert"]')).toHaveText(/The text is too long: 65 KB of at most 64 KB/);
@@ -373,4 +376,202 @@ test('an unpublished document page says so', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Community rules' })).toBeVisible();
   await expect(page.locator('main')).toContainText('hasn\'t published this page');
   await accessible(page);
+});
+
+// ---- #429: terms of service, a hosted legal notice, and document languages ----
+
+const terms = { url: 'http://127.0.0.1/terms.php', updated_at: '2026-11-30T09:00:00Z' };
+
+/** The hrefs of the registration links line, in reading order, for the links that show. */
+async function agreementLinks(page) {
+  return page.locator('#register-agreement > .register-agreement-links').first().locator('a:visible').evaluateAll((links) => links.map((link) => link.getAttribute('href')));
+}
+
+test('with terms, registration and the guest note name them with the rules', async ({ page }) => {
+  const requests = [];
+  await fixture(page, { user: signedOut, sessionPolicies: { ...policies, terms }, requests });
+  await page.goto('/?register=1');
+  const checkbox = page.getByRole('checkbox', { name: /^I agree to the community rules and terms of service of .+\.$/ });
+  await expect(checkbox).toBeVisible();
+  expect(await agreementLinks(page)).toEqual([policies.rules.url, terms.url, policies.privacy.url]);
+  await expect(page.getByRole('link', { name: /Read the terms of service/ })).toHaveAttribute('href', terms.url);
+  await expect(page.locator('#register-privacy-only')).toBeHidden();
+  await expect(page.locator('#register-terms-only')).toBeHidden();
+  const note = page.locator('.guest-entry [data-guest-rules]');
+  await expect(note).toHaveText(/^By looking around, you agree to the community rules.* and the terms of service.*\.$/s, { useInnerText: true });
+  await expect(note.getByRole('link', { name: /terms of service/ })).toHaveAttribute('href', terms.url);
+  await accessible(page);
+
+  // The terms have no acceptance of their own: the box still records the rules.
+  await page.locator('#register-username').fill('newperson');
+  await page.locator('#register-password').fill('a long enough password');
+  await checkbox.check();
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page.locator('#chat-shell')).toBeVisible();
+  expect(requests.find((entry) => entry.path === 'register.php').body).toMatchObject({ accepted_rules_version: 3 });
+  expect(Object.keys(requests.find((entry) => entry.path === 'register.php').body).some((key) => key.includes('terms'))).toBe(false);
+});
+
+test('terms without rules: one sentence carries the links, and there is no box to tick', async ({ page }) => {
+  const requests = [];
+  await fixture(page, { user: signedOut, sessionPolicies: { rules: null, privacy: policies.privacy, legal_notice: null, terms }, requests });
+  await page.goto('/?register=1');
+  await expect(page.locator('#register-rules-field')).toBeHidden();
+  const sentence = page.locator('#register-terms-only');
+  await expect(sentence).toBeVisible();
+  await expect(sentence).toHaveText(/^By creating an account, you agree to .+'s terms of service.* and acknowledge its privacy policy.*\.$/s, { useInnerText: true });
+  await expect(sentence.getByRole('link', { name: /'s terms of service/ })).toHaveAttribute('href', terms.url);
+  await expect(sentence.getByRole('link', { name: /privacy policy/ })).toHaveAttribute('href', policies.privacy.url);
+  // Each link once: the links line and the privacy-only sentence stay out of the way.
+  expect(await agreementLinks(page)).toEqual([]);
+  await expect(page.locator('#register-privacy-only')).toBeHidden();
+  await expect(page.locator('.guest-entry [data-guest-rules]')).toHaveText(/^By looking around, you agree to the terms of service.*\.$/s, { useInnerText: true });
+  await accessible(page);
+  await page.setViewportSize({ width: 320, height: 740 });
+  await noOverflow(page);
+
+  await page.locator('#register-username').fill('newperson');
+  await page.locator('#register-password').fill('a long enough password');
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page.locator('#chat-shell')).toBeVisible();
+  expect('accepted_rules_version' in requests.find((entry) => entry.path === 'register.php').body).toBe(false);
+});
+
+test('terms alone, without privacy, leave out the privacy clause', async ({ page }) => {
+  await fixture(page, { user: signedOut, sessionPolicies: { rules: null, privacy: null, legal_notice: null, terms } });
+  await page.goto('/?register=1');
+  await expect(page.locator('#register-terms-only')).toHaveText(/^By creating an account, you agree to .+'s terms of service[^.]*\.$/, { useInnerText: true });
+  await expect(page.locator('#register-terms-privacy')).toBeHidden();
+});
+
+test('a German text keeps its language in the rules dialog, with the English translation after it', async ({ page }) => {
+  await fixture(page, {
+    user: pending,
+    overrides: {
+      'policies/show.php': { document: {
+        source: 'hosted', url: policies.rules.url, version: 3, updated_at: '2026-11-08T09:00:00Z', change_summary: null,
+        html: '<h2>Seid freundlich</h2><p>Behandelt alle so, wie ihr behandelt werden möchtet.</p>', markdown: '## Seid freundlich', lang: 'de',
+        translation: { lang: 'en', html: '<h3>Be kind</h3><p>Treat people the way you would like to be treated.</p>', markdown: '## Be kind' },
+      } },
+    },
+  });
+  await page.goto('/');
+  const dialog = page.getByRole('dialog', { name: 'The community rules have changed' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('.rules-body')).toHaveAttribute('lang', 'de');
+  const translation = dialog.locator('.rules-body .policy-translation');
+  await expect(translation).toHaveAttribute('lang', 'en');
+  await expect(translation.getByRole('heading', { name: 'English version' })).toBeVisible();
+  await expect(translation.getByRole('heading', { name: 'Be kind' })).toBeVisible();
+  await accessible(page);
+});
+
+for (const theme of ['dark', 'light']) {
+  test(`${theme}: a German document with an English translation marks each part on its page`, async ({ page }, testInfo) => {
+    // The page as PolicyPage renders it (tests/e2e/fixtures/policy-page.php); the mocked server has no database.
+    const html = execFileSync(process.env.PHP_BINARY ?? 'php', ['tests/e2e/fixtures/policy-page.php'], {
+      env: { ...process.env, DB_PORT: '1' },
+      input: JSON.stringify({ kind: 'terms', documents: {
+        rules: { source: 'hosted', url: 'http://127.0.0.1/rules.php', markdown: '# Rules', lang: 'en', translation: null },
+        terms: {
+          source: 'hosted', url: 'http://127.0.0.1/terms.php', updated_at: '2026-11-30T09:00:00+00:00', lang: 'de',
+          markdown: '# Nutzungsbedingungen\n\nDiese Fassung ist verbindlich.\n\n## Konto\n\nEin Konto gehört einer Person.',
+          translation: { lang: 'en', markdown: '# Terms of service\n\nThis translation is for convenience.\n\n## Account\n\nAn account belongs to one person.' },
+        },
+        privacy: { source: 'external', url: 'https://example.org/privacy' },
+        legal_notice: { source: 'hosted', url: 'http://127.0.0.1/legal-notice.php', markdown: '# Impressum', lang: 'de', translation: null },
+      } }),
+      windowsHide: true,
+    }).toString();
+    await page.route('**/terms.php', (route) => route.fulfill({ contentType: 'text/html; charset=utf-8', body: html }));
+    await page.addInitScript((choice) => localStorage.setItem('chitchat-theme', choice), theme);
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 1024, height: 900 });
+    await page.goto('/terms.php');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.getByRole('heading', { level: 1, name: 'Terms of service' })).toBeVisible();
+    await expect(page.locator('article.policy-content')).toHaveAttribute('lang', 'de');
+    const translation = page.locator('#translation');
+    await expect(translation).toHaveAttribute('lang', 'en');
+    await expect(translation.getByRole('heading', { level: 2, name: 'English version' })).toBeVisible();
+    await expect(translation.getByRole('heading', { level: 3, name: 'Account' })).toBeVisible();
+    // The footer: rules · terms · privacy · legal notice; only the other site gets the marker.
+    await expect(page.locator('.footer-documents')).toHaveText(/^Community rules · Terms · Privacy ↗.* · Legal notice$/);
+    await accessible(page);
+    await page.getByRole('link', { name: 'English version' }).click();
+    await expect(page).toHaveURL(/#translation$/);
+    await page.screenshot({ path: testInfo.outputPath(`policy-translation-${theme}.png`), fullPage: true });
+    await page.setViewportSize({ width: 320, height: 740 });
+    await noOverflow(page);
+  });
+}
+
+test('unpublished terms and legal notice pages say so', async ({ page }) => {
+  for (const [path, title] of [['/terms.php', 'Terms of service'], ['/legal-notice.php', 'Legal notice']]) {
+    const response = await page.goto(path);
+    expect(response.status()).toBe(404);
+    await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
+    await accessible(page);
+  }
+});
+
+test('administrators host the terms and the legal notice, each with a language and a translation', async ({ page }) => {
+  const requests = [];
+  const admin = { ...viewer, roles: ['super_admin'], rules: accepted(3) };
+  const none = { source: 'none', markdown: '', url: null, lang: 'en', translation: null, version: 0, updated_at: null, change_summary: null };
+  await fixture(page, {
+    user: admin,
+    requests,
+    overrides: {
+      'admin/settings/get.php': { settings: { registration_enabled: true, guest_access_enabled: false, mfa_required_for_admin_roles: false, audit_retention_days: 365, deleted_attachment_retention_days: 30, deleted_room_grace_days: 30, direct_message_retention_days: 0, login_attempt_retention_days: 30, orphan_attachment_grace_hours: 24, realtime_event_retention_hours: 24, room_message_retention_days: 0, updated_at: '2026-11-01T10:00:00Z' } },
+      'admin/settings/lockdown/get.php': { lockdown: { enabled: false, custom_message: null, since: null } },
+      'admin/settings/application-name/get.php': { application_name: { default: 'ChitChat', override: null } },
+      'admin/settings/sign-in-decoration/get.php': { sign_in_decoration: { value: 'off', options: ['off', 'winter', 'spring', 'celebration'] } },
+      'admin/settings/accessibility-feedback/get.php': { accessibility_feedback: { enabled: true, url: null, default_url: 'https://github.com/Thiesi/ChitChat/issues/new?template=accessibility.yml', effective_url: 'https://github.com/Thiesi/ChitChat/issues/new?template=accessibility.yml' } },
+      'admin/settings/application-icon/get.php': { application_icon: null },
+      'admin/settings/totp/get.php': { totp: { mode: 'unavailable', available: false, database_key_enabled: false, database_key_switch_available: true, database_key_references: 0, warning: '' } },
+      'admin/settings/registration-protection/get.php': { registration_protection: { overrides: { rate_limit_max_attempts: null, rate_limit_window_seconds: null, min_fill_seconds: null, proof_of_work_bits: null }, defaults: { rate_limit_max_attempts: 5, rate_limit_window_seconds: 3600, min_fill_seconds: 3, proof_of_work_bits: 16 }, effective: { rate_limit_max_attempts: 5, rate_limit_window_seconds: 3600, min_fill_seconds: 3, proof_of_work_bits: 16 } } },
+      'admin/policies.php': { policies: {
+        rules: none, privacy: none, terms: none,
+        legal_notice: { ...none, source: 'external', url: 'https://example.org/imprint', updated_at: '2026-11-01T10:00:00Z' },
+      } },
+      'admin/policies/preview.php': { html: '<h2>Nutzungsbedingungen</h2><p>Verbindlich.</p>' },
+      'admin/policies/update.php': (request) => {
+        const body = request.postDataJSON();
+        return { document: { ...none, source: body.source, markdown: body.markdown ?? '', url: body.url, lang: body.lang, translation: body.translation, updated_at: '2026-11-30T11:00:00Z' } };
+      },
+    },
+  });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/admin-settings.php');
+  await expect(page.getByRole('heading', { name: 'Rules and legal documents' })).toBeVisible();
+  // Footer order in the card too: rules, terms, privacy, legal notice.
+  expect(await page.locator('.policies-card form[data-policy]').evaluateAll((forms) => forms.map((form) => form.dataset.policy)))
+    .toEqual(['rules', 'terms', 'privacy', 'legal_notice']);
+
+  const legal = page.locator('form[data-policy="legal_notice"]');
+  await expect(legal.getByRole('radio', { name: 'Link to another site' })).toBeChecked();
+  await expect(legal.getByRole('textbox', { name: 'Address of the page' })).toHaveValue('https://example.org/imprint');
+  await expect(legal.locator('.policy-change')).toHaveCount(0);
+
+  const form = page.locator('form[data-policy="terms"]');
+  await expect(form.locator('.policy-change')).toHaveCount(0);
+  await form.getByRole('radio', { name: 'Write it here' }).check();
+  await form.getByRole('combobox', { name: 'Language of the text' }).selectOption('de');
+  await expect(form.locator('.policy-translation-name')).toHaveText('English translation');
+  await form.getByRole('textbox', { name: /^Text/ }).fill('# Nutzungsbedingungen\n\nVerbindlich.');
+  await form.getByRole('textbox', { name: /English translation/ }).fill('# Terms of service\n\nA translation.');
+  const main = form.locator('.policy-text[data-text="main"]');
+  await main.getByRole('button', { name: 'Preview' }).click();
+  await expect(main.locator('.policy-preview')).toHaveAttribute('lang', 'de');
+  await accessible(page);
+  await form.getByRole('button', { name: 'Save terms of service' }).click();
+  await expect.poll(() => requests.some((entry) => entry.path === 'admin/policies/update.php')).toBe(true);
+  expect(requests.find((entry) => entry.path === 'admin/policies/update.php').body).toMatchObject({
+    document: 'terms', source: 'hosted', markdown: '# Nutzungsbedingungen\n\nVerbindlich.', lang: 'de',
+    translation: { lang: 'en', markdown: '# Terms of service\n\nA translation.' }, material: false, change_summary: null,
+  });
+  await expect(form.locator('.policy-meta')).toHaveText(/^Shown at \/terms\.php · last published .*[^)]$/);
+  await page.setViewportSize({ width: 320, height: 740 });
+  await noOverflow(page);
 });
