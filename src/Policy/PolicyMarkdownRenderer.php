@@ -28,7 +28,12 @@ final class PolicyMarkdownRenderer implements NodeRendererInterface
     public const MAX_BYTES = 65536;
     private readonly MarkdownConverter $converter;
 
-    public function __construct()
+    /**
+     * @param int $headingOffset How many levels below the page's own sections the
+     *     text's headings sit: 0 for a document (h1 and h2 render as h2), 1 for a
+     *     translation under its own h2 (h1 and h2 render as h3) (#429).
+     */
+    public function __construct(private readonly int $headingOffset = 0)
     {
         $environment = new Environment([
             'html_input' => 'escape',
@@ -63,7 +68,8 @@ final class PolicyMarkdownRenderer implements NodeRendererInterface
             return ''; // Policies never request image resources from a reader's browser.
         }
         if ($node instanceof Heading) {
-            return new HtmlElement('h' . max(2, $node->getLevel()), [], $childRenderer->renderNodes($node->children()));
+            return new HtmlElement('h' . min(6, max(2, $node->getLevel()) + $this->headingOffset), [],
+                $childRenderer->renderNodes($node->children()));
         }
         if ($node instanceof Link) {
             $label = $childRenderer->renderNodes($node->children());

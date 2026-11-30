@@ -43,6 +43,24 @@ final class PolicyLinksTest extends TestCase
         self::assertStringContainsString('href="https://example.org/imprint" rel="noopener">Legal notice<span aria-hidden="true"> ↗</span><span class="visually-hidden"> (opens another site)</span>', $html);
     }
 
+    public function testTermsSitBetweenRulesAndPrivacyAndOnlyOtherSitesGetTheMarker(): void
+    {
+        PolicyLinks::useDocuments([
+            PolicyLinks::LEGAL_NOTICE => ['source' => 'hosted', 'url' => 'https://chat.example/legal-notice.php'],
+            PolicyLinks::TERMS => ['source' => 'external', 'url' => 'https://example.org/terms'],
+            PolicyLinks::PRIVACY => ['source' => 'hosted', 'url' => 'https://chat.example/privacy.php'],
+            PolicyLinks::RULES => ['source' => 'hosted', 'url' => 'https://chat.example/rules.php'],
+        ]);
+
+        $html = PolicyLinks::footerHtml(Config::fromEnvironment());
+
+        // #429: what you agree to, how your data is handled, who runs the place.
+        self::assertMatchesRegularExpression('/Community rules.*>Terms<.*Privacy.*Legal notice/s', $html);
+        self::assertStringContainsString('href="https://example.org/terms" rel="noopener">Terms<span aria-hidden="true"> ↗</span>', $html);
+        // A hosted legal notice is a page of this installation, not another site.
+        self::assertStringContainsString('<a href="https://chat.example/legal-notice.php">Legal notice</a>', $html);
+    }
+
     public function testTheSignInFooterOffersAHiddenAccessibilityFeedbackSlotBeforeTheAttribution(): void
     {
         PolicyLinks::useDocuments([]);

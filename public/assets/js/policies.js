@@ -39,13 +39,29 @@ export function readPolicies(session) {
   const rules = policies.rules ?? null;
   const privacy = policies.privacy ?? null;
   const legal = policies.legal_notice ?? null;
+  const terms = policies.terms ?? null;
   return {
     rules: rules && text(rules.url) && positiveInteger(rules.version)
       ? { url: rules.url, version: rules.version, updatedAt: text(rules.updated_at) }
       : null,
     privacy: privacy && text(privacy.url) ? { url: privacy.url, updatedAt: text(privacy.updated_at) } : null,
     legalNotice: legal && text(legal.url) ? { url: legal.url } : null,
+    terms: terms && text(terms.url) ? { url: terms.url, updatedAt: text(terms.updated_at) } : null,
   };
+}
+
+/** The languages a hosted document or its translation may be written in (#429). */
+export const LANGUAGES = ['de', 'en'];
+
+function language(value) {
+  return LANGUAGES.includes(value) ? value : null;
+}
+
+function translation(value, withHtml) {
+  const lang = language(value?.lang);
+  const markdown = text(value?.markdown);
+  if (!lang || !markdown) return null;
+  return withHtml ? { lang, markdown, html: text(value.html) } : { lang, markdown };
 }
 
 /** Where the signed-in account (or guest) stands with the current rules. */
@@ -67,10 +83,14 @@ export function acceptanceField(version) {
 export async function fetchRules() {
   const response = await apiGet(`${SHOW_ENDPOINT}?document=rules`);
   const document = response.document ?? response;
+  const hosted = document.source !== 'external';
   return {
-    source: document.source === 'external' ? 'external' : 'hosted',
+    source: hosted ? 'hosted' : 'external',
     url: text(document.url),
-    html: document.source === 'external' ? null : text(document.html),
+    html: hosted ? text(document.html) : null,
+    // The text's own language, and an optional translation whose HTML has its headings one level lower.
+    lang: language(document.lang) ?? 'en',
+    translation: hosted ? translation(document.translation, true) : null,
     version: positiveInteger(document.version),
     updatedAt: text(document.updated_at),
     changeSummary: text(document.change_summary),
@@ -89,41 +109,45 @@ function readAdminDocument(document) {
     source,
     markdown: typeof document?.markdown === 'string' ? document.markdown : '',
     url: typeof document?.url === 'string' ? document.url : '',
+    lang: language(document?.lang) ?? 'en',
+    translation: translation(document?.translation, false),
     version: Number.isInteger(document?.version) ? document.version : 0,
     updatedAt: text(document?.updated_at),
     publicUrl: text(document?.public_url),
   };
 }
 
-/** Both documents plus the legal-notice link, as an administrator edits them. */
+/** Every document as an administrator edits it: rules, privacy, legal notice and terms (#429). */
 export async function fetchAdminPolicies() {
   const response = await apiGet(ADMIN_ENDPOINT);
   const policies = response.policies ?? {};
   return {
     rules: readAdminDocument(policies.rules),
     privacy: readAdminDocument(policies.privacy),
-    legalNoticeUrl: typeof policies.legal_notice?.url === 'string' ? policies.legal_notice.url : '',
+    legal_notice: readAdminDocument(policies.legal_notice),
+    terms: readAdminDocument(policies.terms),
   };
 }
 
 /**
  * Saves one document. `material` asks members to agree again (rules) or
- * tells them about the change (privacy); the server assigns the version.
+ * tells them about the change (privacy); the server assigns the version and
+ * ignores it for the legal notice and the terms. `translation` is null or
+ * `{ lang, markdown }`, and only kept for hosted text.
  */
-export async function saveAdminPolicy(kind, { source, markdown, url, material, changeSummary }) {
+export async function saveAdminPolicy(kind, { source, markdown, url, material, changeSummary, lang, translation: translated }) {
+  const hosted = source === 'hosted';
   const response = await apiPost(ADMIN_UPDATE_ENDPOINT, {
     document: kind,
     source,
-    markdown: source === 'hosted' ? markdown : null,
+    markdown: hosted ? markdown : null,
     url: source === 'external' ? url : null,
+    lang: language(lang) ?? 'en',
+    translation: hosted && translated ? { lang: translated.lang, markdown: translated.markdown } : null,
     material: Boolean(material),
     change_summary: material && changeSummary ? changeSummary : null,
   });
   return readAdminDocument(response.policies?.[kind] ?? response.document);
-}
-
-export function saveLegalNoticeUrl(url) {
-  return apiPost(ADMIN_UPDATE_ENDPOINT, { document: 'legal_notice', source: url ? 'external' : 'none', url: url || null });
 }
 
 export async function previewMarkdown(markdown) {

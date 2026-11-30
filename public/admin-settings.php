@@ -307,79 +307,115 @@ $appName = htmlspecialchars(\ChitChat\Admin\ApplicationNameService::resolve($con
     </section>
 
     <section class="admin-card settings-wide policies-card" aria-labelledby="policies-heading">
-      <h2 id="policies-heading">Rules and privacy</h2>
+      <h2 id="policies-heading">Rules and legal documents</h2>
       <p class="admin-muted">
-        Publish this installation's community rules and privacy policy. Write them here in Markdown, or link to a page you
-        host elsewhere. Members agree to the rules when they register; the privacy policy is linked, never ticked.
+        Publish this installation's community rules, terms of service, privacy policy and legal notice. Write them here in
+        Markdown, or link to a page you host elsewhere. Members agree to the rules when they register; the other documents
+        are linked, never ticked.
       </p>
-      <p id="policies-unavailable" class="admin-muted hidden">Rules and privacy settings aren't available on this server yet.</p>
+      <p id="policies-unavailable" class="admin-muted hidden">These settings aren't available on this server yet.</p>
 <?php
+// #429: every document can be hosted or linked. Only the rules and the privacy policy
+// have versions: members agree to rules again, or are told about privacy changes.
 $policyForms = [
     'rules' => [
         'title' => 'Community rules',
         'help' => 'Members agree to these when they register, and again when you mark a change as one they must agree to. Guests agree when they start a visit.',
         'path' => '/rules.php',
+        'placeholder' => 'https://example.org/rules',
+        'versioned' => true,
         'small' => 'Small fix (typo, wording): don’t ask anyone again',
         'material' => 'Members must agree again',
         'first' => 'Publishing asks every member to agree once.',
         'none' => 'Members will no longer be asked to agree to any rules.',
     ],
+    'terms' => [
+        'title' => 'Terms of service',
+        'help' => 'Linked in every page footer and at registration, where the agreement names them with the community rules. Changes aren’t announced, and nobody is asked to agree again.',
+        'path' => '/terms.php',
+        'placeholder' => 'https://example.org/terms',
+        'versioned' => false,
+        'none' => 'The terms of service will no longer be linked anywhere.',
+    ],
     'privacy' => [
         'title' => 'Privacy policy',
         'help' => 'Linked on the sign-in page, at registration and in every page footer.',
         'path' => '/privacy.php',
+        'placeholder' => 'https://example.org/privacy',
+        'versioned' => true,
         'small' => 'Small fix (typo, wording): don’t tell anyone',
         'material' => 'Tell members about the change (a notification, nothing to agree to)',
         'first' => 'Publishing tells every member that a privacy policy is now available.',
         'none' => 'The privacy policy will no longer be linked anywhere.',
     ],
+    'legal_notice' => [
+        'title' => 'Legal notice',
+        'help' => 'Who runs this installation, for example an imprint. Linked in every page footer.',
+        'path' => '/legal-notice.php',
+        'placeholder' => 'https://example.org/imprint',
+        'versioned' => false,
+        'none' => 'The legal notice will no longer be linked anywhere.',
+    ],
 ];
 foreach ($policyForms as $kind => $form):
+    $id = str_replace('_', '-', $kind);
 ?>
-      <form class="policy-form form-stack" data-policy="<?= $kind ?>" novalidate>
+      <form class="policy-form form-stack" data-policy="<?= $kind ?>"<?= $form['versioned'] ? '' : ' data-unversioned' ?> novalidate>
         <fieldset class="policy-source">
           <legend class="policy-title"><?= $form['title'] ?></legend>
           <p class="admin-muted"><?= $form['help'] ?></p>
           <div class="policy-source-options">
-            <label><input type="radio" name="<?= $kind ?>-source" value="none"> None</label>
-            <label><input type="radio" name="<?= $kind ?>-source" value="hosted"> Write it here</label>
-            <label><input type="radio" name="<?= $kind ?>-source" value="external"> Link to another site</label>
+            <label><input type="radio" name="<?= $id ?>-source" value="none"> None</label>
+            <label><input type="radio" name="<?= $id ?>-source" value="hosted"> Write it here</label>
+            <label><input type="radio" name="<?= $id ?>-source" value="external"> Link to another site</label>
           </div>
         </fieldset>
         <div class="policy-hosted hidden">
-          <label for="<?= $kind ?>-markdown">Text <span class="optional-label">Markdown: headings, lists, links, bold and italic</span></label>
-          <textarea id="<?= $kind ?>-markdown" class="policy-markdown" rows="14" spellcheck="true" aria-describedby="<?= $kind ?>-size"></textarea>
-          <p id="<?= $kind ?>-size" class="policy-size admin-muted"></p>
-          <div class="policy-preview-row">
-            <button class="secondary-button" type="button" data-policy-preview aria-expanded="false" aria-controls="<?= $kind ?>-preview">Preview</button>
+          <label for="<?= $id ?>-lang">Language of the text</label>
+          <select id="<?= $id ?>-lang" class="policy-lang">
+            <option value="en" lang="en">English</option>
+            <option value="de" lang="de">Deutsch</option>
+          </select>
+          <div class="policy-text form-stack" data-text="main">
+            <label for="<?= $id ?>-markdown">Text <span class="optional-label">Markdown: headings, lists, links, bold and italic</span></label>
+            <textarea id="<?= $id ?>-markdown" class="policy-markdown" rows="14" spellcheck="true" aria-describedby="<?= $id ?>-size"></textarea>
+            <p id="<?= $id ?>-size" class="policy-size admin-muted"></p>
+            <div class="policy-preview-row">
+              <button class="secondary-button" type="button" data-policy-preview aria-expanded="false" aria-controls="<?= $id ?>-preview">Preview</button>
+            </div>
+            <div id="<?= $id ?>-preview" class="policy-preview policy-content hidden" aria-live="polite" tabindex="0" aria-label="Preview of the <?= strtolower($form['title']) ?>"></div>
           </div>
-          <div id="<?= $kind ?>-preview" class="policy-preview policy-content hidden" aria-live="polite" tabindex="0" aria-label="Preview of the <?= strtolower($form['title']) ?>"></div>
+          <div class="policy-text form-stack" data-text="translation">
+            <label for="<?= $id ?>-translation"><span class="policy-translation-name">German translation</span> <span class="optional-label">optional, shown after the text</span></label>
+            <textarea id="<?= $id ?>-translation" class="policy-markdown" rows="8" spellcheck="true" aria-describedby="<?= $id ?>-translation-size"></textarea>
+            <p id="<?= $id ?>-translation-size" class="policy-size admin-muted"></p>
+            <div class="policy-preview-row">
+              <button class="secondary-button" type="button" data-policy-preview aria-expanded="false" aria-controls="<?= $id ?>-translation-preview">Preview translation</button>
+            </div>
+            <div id="<?= $id ?>-translation-preview" class="policy-preview policy-content hidden" aria-live="polite" tabindex="0" aria-label="Preview of the translation"></div>
+          </div>
         </div>
         <div class="policy-external hidden">
-          <label for="<?= $kind ?>-url">Address of the page</label>
-          <input id="<?= $kind ?>-url" class="policy-url" type="url" inputmode="url" placeholder="https://example.org/<?= $kind ?>" autocomplete="off">
+          <label for="<?= $id ?>-url">Address of the page</label>
+          <input id="<?= $id ?>-url" class="policy-url" type="url" inputmode="url" placeholder="<?= $form['placeholder'] ?>" autocomplete="off">
         </div>
         <p class="policy-meta admin-muted" data-path="<?= $form['path'] ?>"></p>
+<?php if ($form['versioned']): ?>
         <fieldset class="policy-change hidden">
           <legend>When you save a change</legend>
-          <label><input type="radio" name="<?= $kind ?>-material" value="0" checked> <?= $form['small'] ?></label>
-          <label><input type="radio" name="<?= $kind ?>-material" value="1"> <?= $form['material'] ?></label>
+          <label><input type="radio" name="<?= $id ?>-material" value="0" checked> <?= $form['small'] ?></label>
+          <label><input type="radio" name="<?= $id ?>-material" value="1"> <?= $form['material'] ?></label>
           <label class="policy-summary hidden">What changed <span class="optional-label">optional, shown to members</span>
             <input class="policy-summary-input" type="text" maxlength="200" autocomplete="off">
           </label>
         </fieldset>
         <p class="policy-first admin-muted hidden"><?= $form['first'] ?></p>
+<?php endif; ?>
         <p class="policy-none-warning hidden" role="status"><?= $form['none'] ?></p>
         <p class="error-text" role="alert"></p>
         <button class="secondary-button" type="submit">Save <?= strtolower($form['title']) ?></button>
       </form>
 <?php endforeach; ?>
-      <form id="legal-notice-form" class="policy-form form-stack" novalidate>
-        <label for="legal-notice-url" class="policy-title">Legal notice <span class="optional-label">optional link, for example an imprint</span></label>
-        <input id="legal-notice-url" type="url" inputmode="url" placeholder="https://example.org/imprint" autocomplete="off">
-        <p class="error-text" role="alert"></p>
-        <button class="secondary-button" type="submit">Save legal notice link</button>
-      </form>
     </section>
 
     <!-- #219: where "Report an accessibility problem" leads. admin-accessibility-feedback.js; shown once it loads. -->
