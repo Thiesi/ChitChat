@@ -64,21 +64,15 @@ async function axe(page, label) {
 }
 
 /**
- * #432: after the switch to dark, WebKit sometimes still reports the greeting's colour as the
- * light theme's ink, though it paints the dark one, and axe then measures a contrast that isn't
- * on screen. Wait, a frame at a time, until the greeting's computed colour is the page's own
- * --text (read from a fresh element); a greeting that really keeps the wrong colour fails here.
+ * #432: on a loaded page, WebKit on a slow machine can go on reporting some elements' computed
+ * colour from the old scheme after a switch to dark (the light ink on the dark card), though it
+ * paints the new one, and axe measures what it reads: the sign-in greeting and the You page's
+ * text both did. The dark pass therefore loads the page afresh in the dark scheme, so every
+ * style is computed in it from the start; the caller then brings the page back to its state.
  */
-async function greetingSettled(page) {
-  await expect.poll(() => page.evaluate(async () => {
-    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    const probe = document.createElement('span');
-    probe.style.color = 'var(--text)';
-    document.body.append(probe);
-    const text = getComputedStyle(probe).color;
-    probe.remove();
-    return getComputedStyle(document.getElementById('auth-greeting')).color === text;
-  }), { message: '#auth-greeting takes the colour scheme’s --text', timeout: 5000 }).toBe(true);
+async function reloadInDark(page) {
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await page.reload();
 }
 
 async function signIn(page, width = 1280) {
@@ -125,8 +119,10 @@ test('sign-in: "Also on Android", the badge as the link, the trademark line on i
   await page.locator('#register-tab').click();
   await expect(slot).toBeVisible();
   await axe(page, 'sign-in, light');
-  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
-  await greetingSettled(page);
+  await reloadInDark(page);
+  await expect(page.locator('#auth-shell')).toBeVisible();
+  await page.locator('#register-tab').click();
+  await expect(slot).toBeVisible();
   await axe(page, 'sign-in, dark');
 });
 
@@ -175,7 +171,10 @@ test('You: the badge, the server address and Copy, which copies exactly that add
   await expect(copy).toBeFocused();
   expect(await page.evaluate(() => window.__copied)).toEqual(['chat.example.org']);
   await axe(page, 'You, light');
-  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await reloadInDark(page);
+  await expect(page.locator('#account-loading')).toBeHidden();
+  await copy.click();
+  await expect(status).toHaveText('Copied.');
   await axe(page, 'You, dark');
 });
 
