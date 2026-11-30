@@ -6,6 +6,10 @@ The project uses semantic versioning. Release-candidate versions are pre-release
 
 ## [Unreleased]
 
+### Added
+
+- A Super-Administrator can give the sign-in page a short description of the installation (Operational settings → Sign-in description): plain text, up to 1000 characters, in English or German. It is rendered by the server after the sign-in form, so it is in the first HTML, and session.php publishes it as `sign_in_description` and `sign_in_description_lang`. The same Super-Administrator can hide the lockup's "on ChitChat" line under a renamed installation's name (Operational settings → Application name). Migration `0064`. With nothing set, nothing changes (#429).
+
 ## [3.16.0] - 2026-11-29
 
 A security update for two cryptography libraries, the prepared ChitChat for Android promotion (off), and sign-in pages that reflow at 200% text. One forward-only migration (`0062`), so back up before upgrading. No configuration changes, additive API changes only, and nobody is signed out. See the [`v3.16.0` release notes](docs/releases/v3.16.0.md).

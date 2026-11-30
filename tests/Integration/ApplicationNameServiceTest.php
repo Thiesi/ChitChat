@@ -16,7 +16,8 @@ final class ApplicationNameServiceTest extends DatabaseTestCase
         $service = new ApplicationNameService($this->pdo, $this->config);
 
         self::assertSame(
-            ['override' => null, 'default' => $this->config->applicationName, 'effective' => $this->config->applicationName],
+            ['override' => null, 'default' => $this->config->applicationName, 'effective' => $this->config->applicationName,
+                'show_platform_line' => true],
             $service->get($root),
         );
 

@@ -441,3 +441,24 @@
 }
 .auth-android-app[hidden] { display: none; }
 .auth-android-app .android-app-lead { font-weight: 600; }
+
+/* #429: the installation's own description, after the form so a phone still opens on it. */
+.auth-description { justify-self: center; width: min(100%, 30rem); min-width: 0; padding-inline: 0.5rem; line-height: 1.55; overflow-wrap: anywhere; }
+.auth-description-title { margin: 0 0 0.5rem; color: var(--text-muted); font-size: 0.78rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.auth-description-text p { margin: 0 0 0.75em; }
+.auth-description-text p:last-child { margin-bottom: 0; }
+
+/* Desktop: under the lockup, in the intro's column; the art gives way to the words. */
+.auth-layout:has(> .auth-description) { grid-template-rows: auto auto; row-gap: 1.5rem; }
+.auth-layout:has(> .auth-description) > .auth-intro { grid-column: 1; grid-row: 1; align-self: end; }
+.auth-layout:has(> .auth-description) > .auth-card { grid-column: 2; grid-row: 1 / span 2; }
+.auth-layout:has(> .auth-description) > .auth-description { grid-column: 1; grid-row: 2; align-self: start; }
+.auth-layout:has(> .auth-description) .auth-art { display: none; }
+
+@container auth (max-width: 63.99rem) {
+  /* The same selectors as above, so this wins at band width and below (a bare `> *` would lose to them). */
+  .auth-layout:has(> .auth-description) > .auth-intro,
+  .auth-layout:has(> .auth-description) > .auth-card,
+  .auth-layout:has(> .auth-description) > .auth-description { grid-column: auto; grid-row: auto; align-self: auto; }
+  .auth-layout:has(> .auth-description) { row-gap: 1rem; }
+}

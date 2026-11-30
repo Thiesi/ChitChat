@@ -192,6 +192,11 @@ $appName = htmlspecialchars(\ChitChat\Admin\ApplicationNameService::resolve($con
         <label>Application name <span id="app-name-default" class="optional-label"></span>
           <input id="app-name" type="text" maxlength="64" autocomplete="off">
         </label>
+        <!-- #429: shown once the server offers it; whether the signed-out pages say "on ChitChat" under the name. -->
+        <label id="app-name-platform-field" class="check-row hidden">
+          <input id="app-name-platform" type="checkbox">
+          Say “on ChitChat” under the name on the sign-in pages
+        </label>
         <button id="save-application-name" class="secondary-button" type="submit">Save application name</button>
       </section>
     </form>
@@ -439,13 +444,38 @@ foreach ($policyForms as $kind => $form):
         <div class="auth-season" data-decoration-layer hidden></div>
         <span class="lockup lockup-horizontal">
           <span class="lockup-mark"><img id="decoration-preview-icon" src="<?= htmlspecialchars(\ChitChat\InstallationIcon\IconService::resolve($config)['mark_url'] ?? '/assets/app-icons/icon-192.png', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" alt="" width="48" height="48"></span>
+          <?php // #429: the line under the name follows the sign-in page's lockup (Lockup::html). ?>
+          <?php if (\ChitChat\View\Lockup::showsPlatform(\ChitChat\Admin\ApplicationNameService::resolve($config)) && \ChitChat\Admin\ApplicationNameService::showsPlatformLine($config)): ?>
+          <span class="lockup-text"><span class="lockup-name"><?= $appName ?></span><span class="lockup-sub">on ChitChat</span></span>
+          <?php else: ?>
           <span class="lockup-name"><?= $appName ?></span>
+          <?php endif; ?>
         </span>
       </div>
       <button id="decoration-save" class="secondary-button" type="button">Save decoration</button>
       <p id="decoration-status" class="admin-muted" role="status" aria-live="polite"></p>
       <p id="decoration-error" class="error-text" role="alert"></p>
     </section>
+
+    <!-- #429: the installation's own words on the sign-in page. admin-sign-in-description.js; shown once it loads. -->
+    <form id="description-settings" class="admin-card form-stack description-settings" aria-labelledby="description-heading" novalidate hidden>
+      <h2 id="description-heading">Sign-in description</h2>
+      <p class="admin-muted">
+        A few words for people who aren’t signed in: who runs this installation and what it’s for. Shown on the sign-in
+        page, after the form. Plain text; leave a blank line between paragraphs. Leave it empty to show nothing.
+      </p>
+      <label for="description-lang">Language of the text</label>
+      <select id="description-lang">
+        <option value="en" lang="en">English</option>
+        <option value="de" lang="de">Deutsch</option>
+      </select>
+      <label for="description-text">Description <span class="optional-label">optional, up to 1000 characters</span></label>
+      <textarea id="description-text" rows="8" maxlength="1000" spellcheck="true" aria-describedby="description-count"></textarea>
+      <p id="description-count" class="admin-muted"></p>
+      <button id="description-save" class="secondary-button" type="submit">Save description</button>
+      <p id="description-status" class="admin-muted" role="status" aria-live="polite"></p>
+      <p id="description-error" class="error-text" role="alert"></p>
+    </form>
     </div>
     <?= \ChitChat\View\PoweredBy::html($config) ?>
   </main>
@@ -457,6 +487,7 @@ foreach ($policyForms as $kind => $form):
   <script type="module" src="/assets/js/admin-icon.js"></script>
   <script type="module" src="/assets/js/admin-totp.js"></script>
   <script type="module" src="/assets/js/admin-decoration.js"></script>
+  <script type="module" src="/assets/js/admin-sign-in-description.js"></script>
   <script type="module" src="/assets/js/admin-accessibility-feedback.js"></script>
   <script type="module" src="/assets/js/shell.js"></script>
 </body>

@@ -236,6 +236,11 @@ function renderApplicationName(name) {
   elements['app-name'].value = name.override ?? '';
   elements['app-name'].placeholder = name.default;
   elements['app-name-default'].textContent = `server default ${name.default}`;
+  // #429: whether the sign-in pages say "on ChitChat" under the name; older servers don't offer it.
+  const offered = typeof name.show_platform_line === 'boolean';
+  document.getElementById('app-name-platform-field')?.classList.toggle('hidden', !offered);
+  const box = document.getElementById('app-name-platform');
+  if (box && offered) box.checked = name.show_platform_line;
 }
 
 function renderLockdown(lockdown) {
@@ -296,8 +301,12 @@ async function saveApplicationName(event) {
 
   setFormBusy(elements['application-name-form'], true);
   try {
+    const platformField = document.getElementById('app-name-platform-field');
     const response = await apiPost('/api/v1/admin/settings/application-name/update.php', {
       application_name: value === '' ? null : value,
+      ...(platformField && !platformField.classList.contains('hidden')
+        ? { show_platform_line: document.getElementById('app-name-platform').checked }
+        : {}),
     });
     renderApplicationName(response.application_name);
     toast('Application name saved. Pages show it the next time they load.');

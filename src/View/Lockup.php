@@ -12,7 +12,8 @@ use InvalidArgumentException;
  * The installation's lockup on the signed-out pages (S3, #169; #227, web only):
  * the installation's own icon, unchanged, with its name beside it as the page
  * heading. "on ChitChat" follows whenever the name isn't ChitChat, so a
- * renamed installation always says what it runs on.
+ * renamed installation says what it runs on, unless a Super-Administrator
+ * hid that line (#429).
  *
  * Stacked on wide sign-in screens and horizontal elsewhere (auth.css decides
  * by width; `horizontal` keeps it horizontal at every width). The icon is
@@ -28,16 +29,17 @@ final class Lockup
             is_string($icon['mark_url'] ?? null) ? $icon['mark_url'] : '/assets/app-icons/icon-192.png',
             $headingId,
             $horizontal,
+            ApplicationNameService::showsPlatformLine($config),
         );
     }
 
     /** The markup for a name and an icon URL (the default mark, a #226 preset or an upload). */
-    public static function render(string $name, string $src, string $headingId, bool $horizontal = false): string
+    public static function render(string $name, string $src, string $headingId, bool $horizontal = false, bool $platformLine = true): string
     {
         if (preg_match('/^[a-z][a-z0-9-]*$/', $headingId) !== 1) {
             throw new InvalidArgumentException('Invalid lockup heading id.');
         }
-        $sub = self::showsPlatform($name)
+        $sub = $platformLine && self::showsPlatform($name)
             ? '<p class="lockup-sub">on ChitChat</p>'
             : '';
 

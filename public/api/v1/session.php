@@ -34,7 +34,8 @@ Endpoint::run($config, static function () use ($config): ApiResult {
         : null;
     $statement = $pdo->query(<<<'SQL'
 SELECT registration_enabled::int, direct_message_retention_days, sign_in_decoration,
-       accessibility_feedback_enabled::int, accessibility_feedback_url, android_app_promotion::int
+       accessibility_feedback_enabled::int, accessibility_feedback_url, android_app_promotion::int,
+       sign_in_description, sign_in_description_lang
 FROM system_settings
 WHERE id = 1
 SQL);
@@ -85,6 +86,9 @@ SQL);
         // only from APP_ORIGIN, never the request's Host.
         'android_app' => \ChitChat\Admin\AndroidAppPromotion::toPublic((int) $policy['android_app_promotion'] === 1, $config),
         'registration_enabled' => (int) $policy['registration_enabled'] === 1 && !(new LockdownService($pdo))->status()['enabled'],
+        // #429: the installation's own words for the sign-in page; both null without them.
+        ...\ChitChat\Admin\SignInDescriptionService::toPublic(is_string($policy['sign_in_description'])
+            ? ['text' => $policy['sign_in_description'], 'lang' => (string) $policy['sign_in_description_lang']] : null),
         // Public, so the sign-in page can explain a maintenance lockdown.
         'lockdown' => (static function (array $status): array {
             return ['enabled' => $status['enabled'], 'message' => $status['enabled'] ? $status['message'] : null];

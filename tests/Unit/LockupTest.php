@@ -28,6 +28,15 @@ final class LockupTest extends TestCase
         self::assertStringContainsString('src="/installation-icon.php?v=3&amp;size=mark"', $html);
     }
 
+    public function testASuperAdministratorMayHideTheLine(): void
+    {
+        // #429: the installation's own choice; the heading and icon stay exactly as they were.
+        $shown = Lockup::render('TalkSquare', '/icon.png', 'auth-title');
+        $hidden = Lockup::render('TalkSquare', '/icon.png', 'auth-title', platformLine: false);
+        self::assertStringNotContainsString('lockup-sub', $hidden);
+        self::assertSame(str_replace('<p class="lockup-sub">on ChitChat</p>', '', $shown), $hidden);
+    }
+
     public function testOnlyChitChatItselfLeavesOutTheLine(): void
     {
         self::assertFalse(Lockup::showsPlatform('chitchat'));

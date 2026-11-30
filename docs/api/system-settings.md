@@ -108,7 +108,9 @@ Both require a Super-Administrator; the update also requires active privileged s
 { "application_name": "Harbor Chat" }
 ```
 
-`null` removes the override. Names are trimmed and must contain 1–64 characters with no control characters. Both endpoints return `{"application_name": {"override": …, "default": …, "effective": …}}`. Changes are audited as `system.application_name_updated` without notifying every account.
+`null` removes the override. Names are trimmed and must contain 1–64 characters with no control characters. Both endpoints return `{"application_name": {"override": …, "default": …, "effective": …, "show_platform_line": true}}`. Changes are audited as `system.application_name_updated` without notifying every account.
+
+`show_platform_line` (#429) is whether the signed-out pages' lockup says "on ChitChat" under the name. The line only ever appears when the effective name isn't ChitChat, and it is shown by default. The update request may include `"show_platform_line": false` (or `true`); omitted, it stays as it is. Anything other than a boolean is `400 validation_error`. A change is audited separately as `system.platform_line_updated` with `old` and `new`. It is not in the public session data.
 
 The effective name appears in page titles and headings (and the `<meta name="application-name">` tag that scripts read), passkey prompts, push notifications, personal-data exports, backup manifests, and the system-status page. `/health.php` and the metrics authentication realm report `APP_NAME`, because they must not depend on the database. Machine identifiers such as the `chitchat-backup` and `chitchat-personal-data-export` format names never change.
 
@@ -126,6 +128,25 @@ Both require a Super-Administrator; the update also requires the current `X-CSRF
 ```
 
 The value is `off`, `winter`, `spring` or `celebration`; anything else is `400 validation_error`. Both endpoints return `{"sign_in_decoration": {"value": "winter", "options": ["off", "winter", "spring", "celebration"]}}`, with `options` in the order a select offers them. A change is audited as `system.sign_in_decoration_updated` with `old` and `new`; saving the current value again is a successful no-op without an audit entry. No account is notified. `session.php` publishes the choice as `sign_in_decoration` (see [Session bootstrap](session.md)).
+
+## Sign-in description
+
+```text
+GET  /api/v1/admin/settings/sign-in-description/get.php
+POST /api/v1/admin/settings/sign-in-description/update.php
+```
+
+Both require a Super-Administrator; the update also requires the current `X-CSRF-Token` and active privileged step-up, as for the application name (#429). It sets a short public description of the installation that the sign-in page shows signed-out visitors, rendered by the server into the page's first HTML.
+
+```json
+{ "text": "Who runs this and what it is for.\n\nA second paragraph.", "lang": "en" }
+```
+
+- `text` is plain text, never Markdown or HTML: it is always escaped, and links are not made clickable. `null`, or text that is empty after trimming, removes the description.
+- The server stores what the administrator typed with `\r\n` (and a lone `\r`) normalised to `\n` and surrounding spaces, tabs and line breaks trimmed. After that it must be valid UTF-8, at most **1000 characters** (Unicode code points, not bytes) and contain no control characters other than line breaks and tabs; otherwise `400 validation_error`.
+- `lang` is the text's language, `"de"` or `"en"`; omitted, it is `"en"`. Anything else is `400 validation_error`.
+
+Both endpoints return `{"sign_in_description": {"text": … or null, "lang": "en", "maximum_length": 1000}}`. A change is audited as `system.sign_in_description_updated` with the old and new lengths and languages, never the text; saving the same text and language again is a successful no-op without an audit entry. No account is notified. `session.php` publishes it as `sign_in_description` and `sign_in_description_lang` (see [Session bootstrap](session.md#sign-in-description)).
 
 ## Accessibility feedback
 

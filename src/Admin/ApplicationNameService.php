@@ -16,6 +16,9 @@ use Throwable;
  * The name the installation presents to people: page titles and headings,
  * passkey prompts, push notifications, exports and status output. It is an
  * optional Super-Administrator override; without one, APP_NAME applies.
+ *
+ * With it goes whether the signed-out pages' lockup says "on ChitChat" under a
+ * renamed installation's name (#429): shown by default, hidden on request.
  */
 final class ApplicationNameService
 {
@@ -58,12 +61,25 @@ final class ApplicationNameService
         return $trimmed;
     }
 
+    /**
+     * Whether the lockup may say "on ChitChat" (#429). Pages must still render
+     * when the database is unavailable, so a lookup failure keeps the line.
+     */
+    public static function showsPlatformLine(Config $config): bool
+    {
+        try {
+            return (new self(Database::connect($config), $config))->platformLine();
+        } catch (Throwable) {
+            return true;
+        }
+    }
+
     public function effective(): string
     {
         return $this->override() ?? $this->config->applicationName;
     }
 
-    /** @return array{override: string|null, default: string, effective: string} */
+    /** @return array{override: string|null, default: string, effective: string, show_platform_line: bool} */
     public function get(AuthenticatedUser $actor): array
     {
         $this->requireSuperAdministrator($actor);
@@ -72,9 +88,10 @@ final class ApplicationNameService
 
     /**
      * @param string|null $name null restores the APP_NAME server default
-     * @return array{override: string|null, default: string, effective: string, icon_notice:?string}
+     * @param bool|null $showPlatformLine null leaves the "on ChitChat" choice unchanged (#429)
+     * @return array{override: string|null, default: string, effective: string, show_platform_line: bool, icon_notice:?string}
      */
-    public function update(AuthenticatedUser $actor, ?string $name, string $ipAddress): array
+    public function update(AuthenticatedUser $actor, ?string $name, string $ipAddress, ?bool $showPlatformLine = null): array
     {
         $this->requireSuperAdministrator($actor);
         $name = $name === null ? null : self::normalize($name);
@@ -102,6 +119,23 @@ final class ApplicationNameService
                 metadata: ['old' => $old, 'new' => $name],
                 ipAddress: $ipAddress,
             );
+            $oldLine = $this->platformLine();
+            if ($showPlatformLine !== null && $showPlatformLine !== $oldLine) {
+                $line = $this->pdo->prepare('UPDATE system_settings SET show_platform_line = :show WHERE id = 1');
+                if ($line === false) {
+                    throw new RuntimeException('Unable to prepare platform-line update.');
+                }
+                $line->bindValue(':show', $showPlatformLine, PDO::PARAM_BOOL);
+                $line->execute();
+                $this->audit->log(
+                    actorUserId: $actor->id,
+                    action: 'system.platform_line_updated',
+                    subjectType: 'system_settings',
+                    subjectId: '1',
+                    metadata: ['old' => $oldLine, 'new' => $showPlatformLine],
+                    ipAddress: $ipAddress,
+                );
+            }
             $this->pdo->commit();
         } catch (Throwable $exception) {
             if ($this->pdo->inTransaction()) {
@@ -113,7 +147,7 @@ final class ApplicationNameService
         return $this->describe() + ['icon_notice' => $iconNotice];
     }
 
-    /** @return array{override: string|null, default: string, effective: string} */
+    /** @return array{override: string|null, default: string, effective: string, show_platform_line: bool} */
     private function describe(): array
     {
         $override = $this->override();
@@ -121,7 +155,21 @@ final class ApplicationNameService
             'override' => $override,
             'default' => $this->config->applicationName,
             'effective' => $override ?? $this->config->applicationName,
+            'show_platform_line' => $this->platformLine(),
         ];
+    }
+
+    private function platformLine(): bool
+    {
+        $statement = $this->pdo->query('SELECT show_platform_line FROM system_settings WHERE id = 1');
+        if ($statement === false) {
+            throw new RuntimeException('Unable to query the platform line setting.');
+        }
+        $value = $statement->fetchColumn();
+        if ($value === false) {
+            throw new RuntimeException('System settings are missing.');
+        }
+        return in_array($value, [true, 1, '1', 't', 'true'], true);
     }
 
     private function override(): ?string
