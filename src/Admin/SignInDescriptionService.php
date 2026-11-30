@@ -6,8 +6,6 @@ namespace ChitChat\Admin;
 
 use ChitChat\Audit\AuditLogger;
 use ChitChat\Auth\AuthenticatedUser;
-use ChitChat\Config;
-use ChitChat\Database;
 use ChitChat\Http\ApiException;
 use PDO;
 use RuntimeException;
@@ -32,21 +30,6 @@ final class SignInDescriptionService
 
     public function __construct(private readonly PDO $pdo)
     {
-    }
-
-    /**
-     * The description for rendering the sign-in page, or null. The page must
-     * still render when the database is unavailable, so a failure means none.
-     *
-     * @return ?array{text:string, lang:string}
-     */
-    public static function resolve(Config $config): ?array
-    {
-        try {
-            return (new self(Database::connect($config)))->current();
-        } catch (Throwable) {
-            return null;
-        }
     }
 
     /**
@@ -170,6 +153,7 @@ final class SignInDescriptionService
             }
             throw $exception;
         }
+        \ChitChat\View\SignInPageSettings::forget();
 
         return self::describe($text, $lang);
     }

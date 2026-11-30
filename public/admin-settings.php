@@ -445,7 +445,8 @@ foreach ($policyForms as $kind => $form):
         <span class="lockup lockup-horizontal">
           <span class="lockup-mark"><img id="decoration-preview-icon" src="<?= htmlspecialchars(\ChitChat\InstallationIcon\IconService::resolve($config)['mark_url'] ?? '/assets/app-icons/icon-192.png', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" alt="" width="48" height="48"></span>
           <?php // #429: the line under the name follows the sign-in page's lockup (Lockup::html). ?>
-          <?php if (\ChitChat\View\Lockup::showsPlatform(\ChitChat\Admin\ApplicationNameService::resolve($config)) && \ChitChat\Admin\ApplicationNameService::showsPlatformLine($config)): ?>
+          <?php $signInPage = \ChitChat\View\SignInPageSettings::read($config); ?>
+          <?php if ($signInPage['platform_line'] && \ChitChat\View\Lockup::showsPlatform($signInPage['name'])): ?>
           <span class="lockup-text"><span class="lockup-name"><?= $appName ?></span><span class="lockup-sub">on ChitChat</span></span>
           <?php else: ?>
           <span class="lockup-name"><?= $appName ?></span>

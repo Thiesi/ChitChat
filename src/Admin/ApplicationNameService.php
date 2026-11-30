@@ -61,19 +61,6 @@ final class ApplicationNameService
         return $trimmed;
     }
 
-    /**
-     * Whether the lockup may say "on ChitChat" (#429). Pages must still render
-     * when the database is unavailable, so a lookup failure keeps the line.
-     */
-    public static function showsPlatformLine(Config $config): bool
-    {
-        try {
-            return (new self(Database::connect($config), $config))->platformLine();
-        } catch (Throwable) {
-            return true;
-        }
-    }
-
     public function effective(): string
     {
         return $this->override() ?? $this->config->applicationName;
@@ -143,6 +130,7 @@ final class ApplicationNameService
             }
             throw $exception;
         }
+        \ChitChat\View\SignInPageSettings::forget();
 
         return $this->describe() + ['icon_notice' => $iconNotice];
     }
@@ -165,11 +153,12 @@ final class ApplicationNameService
         if ($statement === false) {
             throw new RuntimeException('Unable to query the platform line setting.');
         }
-        $value = $statement->fetchColumn();
-        if ($value === false) {
+        // fetch(), not fetchColumn(): a stored FALSE would come back as false, which also means "no row".
+        $row = $statement->fetch(PDO::FETCH_ASSOC);
+        if (!is_array($row)) {
             throw new RuntimeException('System settings are missing.');
         }
-        return in_array($value, [true, 1, '1', 't', 'true'], true);
+        return in_array($row['show_platform_line'], [true, 1, '1', 't', 'true'], true);
     }
 
     private function override(): ?string

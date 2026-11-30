@@ -19,7 +19,8 @@ if (!in_array($requestPath, ['/', '/index.php'], true)) {
     \ChitChat\View\StatusPage::respond(404, \ChitChat\View\StatusPage::applicationName($config));
     return;
 }
-$appName = htmlspecialchars(\ChitChat\Admin\ApplicationNameService::resolve($config), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+// #429: one read for the name, the lockup's line and the description (one connection, not three).
+$appName = htmlspecialchars(\ChitChat\View\SignInPageSettings::read($config)['name'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 ?><!doctype html>
 <html lang="en">
 <head>
@@ -209,7 +210,7 @@ $appName = htmlspecialchars(\ChitChat\Admin\ApplicationNameService::resolve($con
         <p id="auth-error" class="error-text" role="alert"></p>
       </section>
 <?php // #429: the installation's own description, server-rendered after the card; nothing without one. ?>
-      <?= \ChitChat\View\SignInDescription::html(\ChitChat\Admin\SignInDescriptionService::resolve($config), $appName) ?>
+      <?= \ChitChat\View\SignInDescription::html(\ChitChat\View\SignInPageSettings::read($config)['description'], $appName) ?>
     </div>
     <!-- #417: "Also on Android", filled from session.php's android_app; stays hidden while that's null. -->
     <p class="auth-android-app" data-android-app="sign-in" hidden></p>

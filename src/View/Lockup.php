@@ -3,7 +3,6 @@
 declare(strict_types=1);
 namespace ChitChat\View;
 
-use ChitChat\Admin\ApplicationNameService;
 use ChitChat\Config;
 use ChitChat\InstallationIcon\IconService;
 use InvalidArgumentException;
@@ -24,12 +23,14 @@ final class Lockup
     public static function html(Config $config, string $headingId, bool $horizontal = false): string
     {
         $icon = IconService::resolve($config);
+        // One read per request for the name and the line (#429), shared with the description.
+        $settings = SignInPageSettings::read($config);
         return self::render(
-            ApplicationNameService::resolve($config),
+            $settings['name'],
             is_string($icon['mark_url'] ?? null) ? $icon['mark_url'] : '/assets/app-icons/icon-192.png',
             $headingId,
             $horizontal,
-            ApplicationNameService::showsPlatformLine($config),
+            $settings['platform_line'],
         );
     }
 

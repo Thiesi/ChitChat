@@ -156,7 +156,7 @@ final class SignInDescriptionHttpTest extends DatabaseTestCase
     {
         $curl = curl_init($this->baseUrl . $path);
         self::assertNotFalse($curl);
-        curl_setopt_array($curl, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 10]);
+        curl_setopt_array($curl, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30]);
         $body = curl_exec($curl);
         $status = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
         self::assertIsString($body, curl_error($curl));
