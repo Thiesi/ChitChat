@@ -122,7 +122,7 @@ final class SignInDescriptionHttpTest extends DatabaseTestCase
             self::assertSame(200, $this->request('root', '/api/v1/admin/settings/application-name/update.php', $rename())[0]);
             self::assertStringContainsString('<p class="lockup-sub">on ChitChat</p>', $this->raw('/')[1]);
             [$status, $named] = $this->request('root', '/api/v1/admin/settings/application-name/update.php', $rename(['show_platform_line' => false]));
-            self::assertSame(200, $status);
+            self::assertSame(200, $status, json_encode($named, JSON_UNESCAPED_SLASHES) . "\n" . (string) @file_get_contents($log));
             self::assertFalse($named['application_name']['show_platform_line']);
             self::assertStringNotContainsString('lockup-sub', $this->raw('/')[1]);
             self::assertStringNotContainsString('lockup-sub', $this->raw('/restore-account.php')[1]);
