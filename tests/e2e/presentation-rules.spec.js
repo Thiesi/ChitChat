@@ -422,8 +422,10 @@ test('terms without rules: one sentence carries the links, and there is no box t
   await expect(sentence).toHaveText(/^By creating an account, you agree to .+'s terms of service.* and acknowledge its privacy policy.*\.$/s, { useInnerText: true });
   await expect(sentence.getByRole('link', { name: /'s terms of service/ })).toHaveAttribute('href', terms.url);
   await expect(sentence.getByRole('link', { name: /privacy policy/ })).toHaveAttribute('href', policies.privacy.url);
-  // Each link once: the links line and the privacy-only sentence stay out of the way.
+  // Each link once: the links line and the privacy-only sentence stay out of the way, and the
+  // empty links line takes no row (and no gap) in the agreement.
   expect(await agreementLinks(page)).toEqual([]);
+  await expect(page.locator('#register-links')).toHaveClass(/\bhidden\b/);
   await expect(page.locator('#register-privacy-only')).toBeHidden();
   await expect(page.locator('.guest-entry [data-guest-rules]')).toHaveText(/^By looking around, you agree to the terms of service.*\.$/s, { useInnerText: true });
   await accessible(page);
@@ -442,6 +444,17 @@ test('terms alone, without privacy, leave out the privacy clause', async ({ page
   await page.goto('/?register=1');
   await expect(page.locator('#register-terms-only')).toHaveText(/^By creating an account, you agree to .+'s terms of service[^.]*\.$/, { useInnerText: true });
   await expect(page.locator('#register-terms-privacy')).toBeHidden();
+  await expect(page.locator('#register-links')).toHaveClass(/\bhidden\b/);
+});
+
+test('a privacy policy alone: one sentence, and its link only once', async ({ page }) => {
+  await fixture(page, { user: signedOut, sessionPolicies: { rules: null, privacy: policies.privacy, legal_notice: null, terms: null } });
+  await page.goto('/?register=1');
+  await expect(page.locator('#register-rules-field')).toBeHidden();
+  await expect(page.locator('#register-privacy-only')).toHaveText(/^See how your data is handled in the privacy policy.*\.$/s, { useInnerText: true });
+  await expect(page.locator('#register-links')).toHaveClass(/\bhidden\b/);
+  await expect(page.locator('#register-agreement a:visible')).toHaveCount(1);
+  await accessible(page);
 });
 
 test('a German text keeps its language in the rules dialog, with the English translation after it', async ({ page }) => {
@@ -503,6 +516,9 @@ for (const theme of ['dark', 'light']) {
     await page.screenshot({ path: testInfo.outputPath(`policy-translation-${theme}.png`), fullPage: true });
     await page.setViewportSize({ width: 320, height: 740 });
     await noOverflow(page);
+    // The translation's divider and the jump link hold up in forced colours too.
+    await page.emulateMedia({ forcedColors: 'active' });
+    await accessible(page);
   });
 }
 
