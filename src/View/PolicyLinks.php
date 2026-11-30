@@ -10,12 +10,14 @@ use Throwable;
 
 /**
  * The installation's public documents as the pages need them (#160): the
- * footer links on every page and the documents behind /rules.php and
- * /privacy.php. This is the only page-side place that reads them, so the
- * service it reads from can change without touching the templates.
+ * footer links on every page and the documents behind /rules.php,
+ * /privacy.php, /legal-notice.php and /terms.php. This is the only page-side
+ * place that reads them, so the service it reads from can change without
+ * touching the templates.
  *
  * A document is an array with `source` ('hosted' or 'external'), `url`,
- * `html` (hosted only, already rendered and sanitised by the server),
+ * `html` and `markdown` (hosted only, the HTML already rendered and sanitised
+ * by the server), `lang`, `translation` (null or `lang`, `html`, `markdown`),
  * `version`, `updated_at` and `change_summary`; a missing document is null.
  */
 final class PolicyLinks
@@ -23,9 +25,12 @@ final class PolicyLinks
     public const RULES = 'rules';
     public const PRIVACY = 'privacy';
     public const LEGAL_NOTICE = 'legal_notice';
+    public const TERMS = 'terms';
 
+    /** Footer order (#429): what you agree to, how your data is handled, who runs the place. */
     private const LABELS = [
         self::RULES => 'Community rules',
+        self::TERMS => 'Terms',
         self::PRIVACY => 'Privacy',
         self::LEGAL_NOTICE => 'Legal notice',
     ];
@@ -54,8 +59,7 @@ final class PolicyLinks
             if (!is_string($url) || $url === '') {
                 continue;
             }
-            $external = ($documents[$kind]['source'] ?? 'hosted') === 'external' || $kind === self::LEGAL_NOTICE;
-            $links[] = self::link($url, $label, $external);
+            $links[] = self::link($url, $label, ($documents[$kind]['source'] ?? 'hosted') === 'external');
         }
 
         return implode('<span class="footer-separator" aria-hidden="true"> · </span>', $links);
@@ -77,21 +81,20 @@ final class PolicyLinks
     }
 
     /**
-     * Reads the documents from the policy service: rules and privacy as
-     * published documents, the legal notice as an external link only.
+     * Reads every document from the policy service; each may be hosted or an
+     * external link (#429).
      *
      * @return array<string, array<string, mixed>|null>
      */
     private static function read(Config $config): array
     {
         $service = new PolicyService(Database::connect($config), $config);
-        $legalNotice = $service->legalNoticeUrl();
+        $documents = [];
+        foreach (array_keys(self::LABELS) as $kind) {
+            $documents[$kind] = $service->publicDocument($kind);
+        }
 
-        return [
-            self::RULES => $service->publicDocument(self::RULES),
-            self::PRIVACY => $service->publicDocument(self::PRIVACY),
-            self::LEGAL_NOTICE => $legalNotice === null ? null : ['source' => 'external', 'url' => $legalNotice],
-        ];
+        return $documents;
     }
 
     private static function link(string $url, string $label, bool $external): string

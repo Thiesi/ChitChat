@@ -15,7 +15,7 @@ import {
 
 const DIALOG_SHOWN_KEY = 'chitchat-rules-dialog-shown';
 
-let policies = { rules: null, privacy: null, legalNotice: null };
+let policies = { rules: null, privacy: null, legalNotice: null, terms: null };
 let signedIn = null;
 let gated = false;
 let dialog = null;
@@ -27,23 +27,42 @@ export function renderSignedOutAgreements(session) {
   policies = readPolicies(session);
   const block = document.getElementById('register-agreement');
   const checkbox = document.getElementById('register-rules-accept');
+  const { rules, terms, privacy } = policies;
   if (block && checkbox) {
-    const rules = policies.rules;
-    block.classList.toggle('hidden', !rules && !policies.privacy);
+    block.classList.toggle('hidden', !rules && !terms && !privacy);
     document.getElementById('register-rules-field')?.classList.toggle('hidden', !rules);
+    // The owner's wording names the terms only when there are terms (#429); the
+    // terms have no acceptance of their own, so the box still records the rules.
+    for (const text of block.querySelectorAll('[data-agreement-rules]')) text.classList.toggle('hidden', Boolean(terms));
+    for (const text of block.querySelectorAll('[data-agreement-rules-terms]')) text.classList.toggle('hidden', !terms);
     checkbox.required = Boolean(rules);
     checkbox.checked = false;
     checkbox.setCustomValidity('');
+    // Terms without rules: no box to tick, one sentence carries the terms (and privacy) links.
+    const termsOnly = Boolean(terms) && !rules;
+    // The links line, in the footer's order: rules · terms · privacy.
     setLink('register-rules-link', rules?.url);
-    setLink('register-privacy-link', policies.privacy?.url);
-    document.getElementById('register-links-separator')?.classList.toggle('hidden', !rules || !policies.privacy);
-    document.getElementById('register-privacy-only')?.classList.toggle('hidden', Boolean(rules) || !policies.privacy);
-    setLink('register-privacy-only-link', policies.privacy?.url);
+    setLink('register-terms-link', termsOnly ? null : terms?.url);
+    setLink('register-privacy-link', termsOnly ? null : privacy?.url);
+    document.getElementById('register-terms-separator')?.classList.toggle('hidden', !rules || !terms);
+    document.getElementById('register-links-separator')?.classList.toggle('hidden', !rules || !privacy);
+    document.getElementById('register-privacy-only')?.classList.toggle('hidden', Boolean(rules) || Boolean(terms) || !privacy);
+    setLink('register-privacy-only-link', privacy?.url);
+    document.getElementById('register-terms-only')?.classList.toggle('hidden', !termsOnly);
+    setLink('register-terms-only-link', termsOnly ? terms.url : null);
+    document.getElementById('register-terms-privacy')?.classList.toggle('hidden', !termsOnly || !privacy);
+    setLink('register-terms-privacy-link', termsOnly ? privacy?.url : null);
   }
+  // "By looking around, you agree to the community rules [and the terms of service]."
   for (const note of document.querySelectorAll('[data-guest-rules]')) {
-    note.classList.toggle('hidden', !policies.rules);
-    const link = note.querySelector('a');
-    if (link && policies.rules) link.href = policies.rules.url;
+    note.classList.toggle('hidden', !rules && !terms);
+    const rulesLink = note.querySelector('[data-guest-rules-link]');
+    const termsLink = note.querySelector('[data-guest-terms-link]');
+    rulesLink?.classList.toggle('hidden', !rules);
+    if (rulesLink && rules) rulesLink.href = rules.url;
+    termsLink?.classList.toggle('hidden', !terms);
+    if (termsLink && terms) termsLink.href = terms.url;
+    note.querySelector('[data-guest-and]')?.classList.toggle('hidden', !rules || !terms);
   }
 }
 
@@ -228,6 +247,7 @@ async function loadRules({ updatedAgain = false } = {}) {
   error.textContent = '';
   accept.disabled = true;
   body.classList.remove('hidden');
+  body.removeAttribute('lang');
   body.replaceChildren(Object.assign(document.createElement('p'), {
     className: 'account-muted',
     textContent: 'Loading the community rules…',
@@ -257,13 +277,29 @@ async function loadRules({ updatedAgain = false } = {}) {
     external.querySelector('a').href = current.url ?? policies.rules?.url ?? '#';
   } else {
     // Server-rendered with raw HTML escaped and unsafe links dropped (#160).
-    body.innerHTML = current.html;
+    // The text keeps its own language, and a translation follows in its own (#429).
+    body.lang = current.lang;
+    body.innerHTML = current.html + translationSection(current.translation, current.lang);
     for (const link of body.querySelectorAll('a[href]')) {
       link.target = '_blank';
       link.rel = 'noopener';
     }
   }
   accept.disabled = !current.version;
+}
+
+/** A translation's heading, in the translation's own language. */
+const TRANSLATION_LABELS = { de: 'Deutsche Fassung', en: 'English version' };
+
+/**
+ * The translation after the binding text, as on the public page. Its HTML is
+ * server-rendered like the text, with headings one level lower; the language
+ * comes from a fixed list, so nothing here is unescaped user input.
+ */
+function translationSection(translation, documentLang) {
+  if (!translation?.html || !TRANSLATION_LABELS[translation.lang] || translation.lang === documentLang) return '';
+  return `<section class="policy-translation" lang="${translation.lang}">`
+    + `<h2>${TRANSLATION_LABELS[translation.lang]}</h2><div class="policy-content">${translation.html}</div></section>`;
 }
 
 async function agree() {

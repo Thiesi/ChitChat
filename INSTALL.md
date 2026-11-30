@@ -214,7 +214,7 @@ Browser pages:
 - `/moderation.php` serves the moderation queue for eligible moderators.
 - `/admin.php`, `/admin-settings.php`, `/admin-status.php`, `/admin-messages.php` and `/admin-message-revisions.php` serve administration, operational settings, system status, direct-message inspection and revision review for the roles that may use them.
 - `/restore-account.php`, `/choose-username.php`, `/step-up-complete.php` and `/native-auth.php` serve account restoration, choosing a new username after a moderator requires one, finishing a privileged re-confirmation through Google or Twitch, and the native-app sign-in hand-off.
-- `/rules.php` and `/privacy.php` serve the installation's community rules and privacy policy when configured.
+- `/rules.php`, `/terms.php`, `/privacy.php` and `/legal-notice.php` serve the installation's community rules, terms of service, privacy policy and legal notice when configured (Operational settings → Rules and legal documents).
 - `/installation-icon.php` (and `/favicon.ico` through the front controller) serve the installation icon, and `/manifest.php` the web app manifest; `/.well-known/assetlinks.json` serves Android credential association when native apps are configured.
 
 Operational endpoints:

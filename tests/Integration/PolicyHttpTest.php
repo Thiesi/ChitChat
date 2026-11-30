@@ -45,7 +45,7 @@ final class PolicyHttpTest extends DatabaseTestCase
             [$status, $public] = $this->request('anonymous', '/api/v1/session.php');
             self::assertSame(200, $status);
             self::assertNull($public['user']);
-            self::assertSame(['rules' => null, 'privacy' => null, 'legal_notice' => null], $public['policies']);
+            self::assertSame(['rules' => null, 'privacy' => null, 'legal_notice' => null, 'terms' => null], $public['policies']);
             $this->login('root', 'Root', 'a very secure password');
             $this->login('member', 'Member', 'another secure password');
             [$status, $error] = $this->request('member', '/api/v1/admin/policies/preview.php', ['markdown' => 'text']);
@@ -132,6 +132,46 @@ final class PolicyHttpTest extends DatabaseTestCase
             self::assertNull($external['document']['markdown']);
             self::assertSame(200, $this->request('root', '/api/v1/admin/policies/update.php', ['document' => 'rules', 'source' => 'none'])[0]);
             self::assertSame(404, $this->request('anonymous', '/api/v1/policies/show.php?document=rules')[0]);
+
+            // #429: a legal notice saved the old way, with only `url`, still becomes an external link.
+            [$status, $legal] = $this->request('root', '/api/v1/admin/policies/update.php', ['document' => 'legal_notice', 'url' => 'https://example.org/imprint']);
+            self::assertSame(200, $status);
+            self::assertSame('external', $legal['document']['source']);
+            self::assertSame(['url' => 'https://example.org/imprint'], $this->request('anonymous', '/api/v1/session.php')[1]['policies']['legal_notice']);
+            // Terms: hosted in German with an English translation, through the real endpoints.
+            $terms = ['document' => 'terms', 'source' => 'hosted', 'markdown' => '# Nutzungsbedingungen', 'lang' => 'de',
+                'translation' => ['lang' => 'en', 'markdown' => '# Terms of service']];
+            [$status, $error] = $this->request('member', '/api/v1/admin/policies/update.php', $terms);
+            self::assertSame(403, $status);
+            self::assertSame('forbidden', $error['error']['code']);
+            [$status, $saved] = $this->request('root', '/api/v1/admin/policies/update.php', $terms);
+            self::assertSame(200, $status);
+            self::assertSame(['lang' => 'en', 'markdown' => '# Terms of service'], $saved['document']['translation']);
+            [$status, $shown] = $this->request('anonymous', '/api/v1/policies/show.php?document=terms');
+            self::assertSame(200, $status);
+            self::assertSame('hosted', $shown['document']['source']);
+            self::assertSame('# Nutzungsbedingungen', $shown['document']['markdown']);
+            self::assertSame('de', $shown['document']['lang']);
+            self::assertSame('en', $shown['document']['translation']['lang']);
+            self::assertSame('# Terms of service', $shown['document']['translation']['markdown']);
+            self::assertSame(0, $shown['document']['version']);
+            [$status, $session] = $this->request('anonymous', '/api/v1/session.php');
+            self::assertStringEndsWith('/terms.php', $session['policies']['terms']['url']);
+            foreach ([
+                ['translation' => 'not an object'] + $terms,
+                ['lang' => 'fr'] + $terms,
+                ['translation' => ['lang' => 'de', 'markdown' => 'Same language']] + $terms,
+                ['translation' => ['lang' => 'en', 'markdown' => str_repeat('b', 65537)]] + $terms,
+                ['document' => 'terms', 'source' => 'external', 'url' => 'http://example.org/terms'],
+            ] as $invalid) {
+                [$status, $error] = $this->request('root', '/api/v1/admin/policies/update.php', $invalid);
+                self::assertSame(400, $status, json_encode($invalid, JSON_THROW_ON_ERROR));
+                self::assertSame('validation_error', $error['error']['code']);
+            }
+            self::assertSame(200, $this->request('root', '/api/v1/admin/policies/update.php', ['document' => 'terms', 'source' => 'none'])[0]);
+            [$status, $missing] = $this->request('anonymous', '/api/v1/policies/show.php?document=terms');
+            self::assertSame(404, $status);
+            self::assertSame('policy_document_not_found', $missing['error']['code']);
         } finally {
             if (proc_get_status($process)['running']) {
                 proc_terminate($process);

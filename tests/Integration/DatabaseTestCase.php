@@ -23,7 +23,7 @@ abstract class DatabaseTestCase extends TestCase
         parent::setUp();
         $this->config = Config::fromEnvironment();
         $this->pdo = Database::connect($this->config);
-        $this->pdo->exec("UPDATE policy_documents SET source = 'none', markdown = NULL, url = NULL, version = 0, change_summary = NULL, updated_at = NULL");
+        $this->pdo->exec("UPDATE policy_documents SET source = 'none', markdown = NULL, url = NULL, version = 0, change_summary = NULL, updated_at = NULL, language = 'en', translation_markdown = NULL, translation_language = NULL");
         $this->pdo->exec(<<<'SQL'
 UPDATE system_settings
 SET registration_enabled = TRUE,
