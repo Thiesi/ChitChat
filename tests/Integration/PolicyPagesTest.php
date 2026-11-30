@@ -78,7 +78,7 @@ final class PolicyPagesTest extends DatabaseTestCase
         $config = $this->configWith(['applicationOrigin' => 'https://chat.test']);
         $root = (new AuthService($this->pdo, $config))->register('Root', 'a very secure password', '127.0.0.1');
         (new PolicyService($this->pdo, $config))->update($root, 'terms', 'hosted', "# Nutzungsbedingungen\n\nVerbindlich.", null, false, null,
-            '127.0.0.1', 'de', "# Terms of service\n\nA translation. <b>escaped</b>", 'en');
+            '127.0.0.1', 'de', ['lang' => 'en', 'markdown' => "# Terms of service\n\nA translation. <b>escaped</b>"]);
         PolicyLinks::useDocuments(null);
 
         $terms = PolicyLinks::document($config, PolicyLinks::TERMS);
@@ -100,7 +100,7 @@ final class PolicyPagesTest extends DatabaseTestCase
 
         // The other way round, the heading and link are in German.
         (new PolicyService($this->pdo, $config))->update($root, 'legal_notice', 'hosted', '# Legal notice', null, false, null,
-            '127.0.0.1', 'en', '# Impressum', 'de');
+            '127.0.0.1', 'en', ['lang' => 'de', 'markdown' => '# Impressum']);
         PolicyLinks::useDocuments(null);
         $legal = PolicyPage::render($config, PolicyLinks::LEGAL_NOTICE, (array) PolicyLinks::document($config, PolicyLinks::LEGAL_NOTICE));
         self::assertStringContainsString('<h1>Legal notice</h1>', $legal);

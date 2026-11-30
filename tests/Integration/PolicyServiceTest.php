@@ -342,6 +342,12 @@ final class PolicyServiceTest extends DatabaseTestCase
         self::assertSame(['url' => 'https://chat.test/legal-notice.php'], $discovery['legal_notice']);
         self::assertSame('https://chat.test/legal-notice.php', $policies->legalNoticeUrl());
         self::assertSame("<h2>Terms</h2>\n", $policies->publicDocument('terms')['html'] ?? null);
+        // The footer's read: where each document is, nothing rendered.
+        self::assertSame([
+            'rules' => null, 'privacy' => null,
+            'legal_notice' => ['source' => 'hosted', 'url' => 'https://chat.test/legal-notice.php'],
+            'terms' => ['source' => 'hosted', 'url' => 'https://chat.test/terms.php'],
+        ], $policies->publicLinks());
         self::assertSame('hosted', $policies->publicDocument('legal_notice')['source'] ?? null);
         self::assertSame('hosted', $policies->administration($root)['legal_notice']['source']);
         self::assertSame('# Terms', $policies->administration($root)['terms']['markdown']);
@@ -373,9 +379,25 @@ final class PolicyServiceTest extends DatabaseTestCase
         self::assertNull($plain['translation']);
 
         $policies->update($root, 'privacy', 'hosted', "# Datenschutz\n\nVerbindlich.", null, false, null, '127.0.0.1',
-            'de', "# Privacy\n\n## Data\n\nA translation.", 'en');
+            'de', ['lang' => 'en', 'markdown' => "# Privacy\n\n## Data\n\nA translation."]);
         $document = $policies->publicDocument('privacy');
         self::assertSame('de', $document['lang']);
+        // An older client that knows neither field keeps both (omitted means unchanged)...
+        $policies->update($root, 'privacy', 'hosted', "# Datenschutz\n\nNeu gefasst.", null, false, null, '127.0.0.1');
+        $kept = $policies->publicDocument('privacy');
+        self::assertSame('de', $kept['lang']);
+        self::assertSame("# Datenschutz\n\nNeu gefasst.", $kept['markdown']);
+        self::assertSame("# Privacy\n\n## Data\n\nA translation.", $kept['translation']['markdown'] ?? null);
+        // ...a language alone keeps the translation, and only an explicit null removes it.
+        $policies->update($root, 'privacy', 'hosted', "# Datenschutz\n\nVerbindlich.", null, false, null, '127.0.0.1', 'de');
+        self::assertSame('en', $policies->publicDocument('privacy')['translation']['lang'] ?? null);
+        $this->assertApi(400, 'validation_error', fn () => $policies->update($root, 'privacy', 'hosted', 'Text', null, false, null, '127.0.0.1', 'en'));
+        $policies->update($root, 'privacy', 'hosted', "# Datenschutz\n\nVerbindlich.", null, false, null, '127.0.0.1', null, null);
+        self::assertNull($policies->publicDocument('privacy')['translation']);
+        self::assertSame('de', $policies->publicDocument('privacy')['lang']);
+        $policies->update($root, 'privacy', 'hosted', "# Datenschutz\n\nVerbindlich.", null, false, null, '127.0.0.1',
+            'de', ['lang' => 'en', 'markdown' => "# Privacy\n\n## Data\n\nA translation."]);
+        $document = $policies->publicDocument('privacy');
         // The main text stays in `markdown`/`html`; the translation is never merged into it.
         self::assertSame("# Datenschutz\n\nVerbindlich.", $document['markdown']);
         self::assertSame('en', $document['translation']['lang'] ?? null);
@@ -392,18 +414,18 @@ final class PolicyServiceTest extends DatabaseTestCase
         self::assertStringNotContainsString('Datenschutz', $audit);
 
         $this->assertApi(400, 'validation_error', fn () => $policies->update($root, 'privacy', 'hosted', 'Text', null, false, null, '127.0.0.1', 'fr'));
-        $this->assertApi(400, 'validation_error', fn () => $policies->update($root, 'privacy', 'hosted', 'Text', null, false, null, '127.0.0.1', 'de', 'Text', 'de'));
-        $this->assertApi(400, 'validation_error', fn () => $policies->update($root, 'privacy', 'hosted', 'Text', null, false, null, '127.0.0.1', 'de', 'Text', null));
-        $this->assertApi(400, 'validation_error', fn () => $policies->update($root, 'privacy', 'hosted', 'Text', null, false, null, '127.0.0.1', 'de', 'Text', 'fr'));
+        $this->assertApi(400, 'validation_error', fn () => $policies->update($root, 'privacy', 'hosted', 'Text', null, false, null, '127.0.0.1', 'de', ['lang' => 'de', 'markdown' => 'Text']));
+        $this->assertApi(400, 'validation_error', fn () => $policies->update($root, 'privacy', 'hosted', 'Text', null, false, null, '127.0.0.1', 'de', ['lang' => null, 'markdown' => 'Text']));
+        $this->assertApi(400, 'validation_error', fn () => $policies->update($root, 'privacy', 'hosted', 'Text', null, false, null, '127.0.0.1', 'de', ['lang' => 'fr', 'markdown' => 'Text']));
         // The limit applies to each text separately: two texts just under it are fine, one over it is not.
-        $policies->update($root, 'terms', 'hosted', str_repeat('a', 65536), null, false, null, '127.0.0.1', 'de', str_repeat('b', 65536), 'en');
+        $policies->update($root, 'terms', 'hosted', str_repeat('a', 65536), null, false, null, '127.0.0.1', 'de', ['lang' => 'en', 'markdown' => str_repeat('b', 65536)]);
         self::assertSame(65536, strlen((string) ($policies->publicDocument('terms')['translation']['markdown'] ?? '')));
-        $this->assertApi(400, 'validation_error', fn () => $policies->update($root, 'terms', 'hosted', 'Text', null, false, null, '127.0.0.1', 'de', str_repeat('b', 65537), 'en'));
+        $this->assertApi(400, 'validation_error', fn () => $policies->update($root, 'terms', 'hosted', 'Text', null, false, null, '127.0.0.1', 'de', ['lang' => 'en', 'markdown' => str_repeat('b', 65537)]));
 
         // A blank translation is none, and a linked document keeps no translation.
-        $policies->update($root, 'privacy', 'hosted', 'Text', null, false, null, '127.0.0.1', 'de', "  \n", null);
+        $policies->update($root, 'privacy', 'hosted', 'Text', null, false, null, '127.0.0.1', 'de', ['lang' => 'en', 'markdown' => "  \n"]);
         self::assertNull($policies->publicDocument('privacy')['translation']);
-        $policies->update($root, 'privacy', 'external', null, 'https://example.org/privacy', false, null, '127.0.0.1', 'de', 'Text', 'en');
+        $policies->update($root, 'privacy', 'external', null, 'https://example.org/privacy', false, null, '127.0.0.1', 'de', ['lang' => 'en', 'markdown' => 'Text']);
         self::assertNull($policies->publicDocument('privacy')['translation']);
         self::assertNull($policies->publicDocument('privacy')['html']);
         // The database refuses a translation in the document's own language even past the service.

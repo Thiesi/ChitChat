@@ -35,24 +35,46 @@ final class PolicyLinks
         self::LEGAL_NOTICE => 'Legal notice',
     ];
 
-    /** @var array<string, array<string, mixed>|null>|null */
-    private static ?array $cache = null;
+    /**
+     * Documents supplied by tests, or null to read from the database.
+     *
+     * @var array<string, array<string, mixed>|null>|null
+     */
+    private static ?array $supplied = null;
+
+    /** @var array<string, array{source:string, url:string}|null>|null */
+    private static ?array $links = null;
+
+    /** @var array<string, array<string, mixed>|null> */
+    private static array $documents = [];
 
     /**
-     * One document, or null when the installation has not configured it or
-     * the documents cannot be read (pages then simply show no link).
+     * One document as its public page shows it, rendered by the server, or null
+     * when the installation has not configured it or it cannot be read. Only
+     * the page that shows a document asks for it, so only that one is rendered.
      *
      * @return array<string, mixed>|null
      */
     public static function document(Config $config, string $kind): ?array
     {
-        return self::all($config)[$kind] ?? null;
+        if (self::$supplied !== null) {
+            return self::$supplied[$kind] ?? null;
+        }
+        if (!array_key_exists($kind, self::$documents)) {
+            try {
+                self::$documents[$kind] = (new PolicyService(Database::connect($config), $config))->publicDocument($kind);
+            } catch (Throwable) {
+                self::$documents[$kind] = null;
+            }
+        }
+
+        return self::$documents[$kind];
     }
 
     /** The footer links for every configured document, in a fixed order. */
     public static function footerHtml(Config $config): string
     {
-        $documents = self::all($config);
+        $documents = self::links($config);
         $links = [];
         foreach (self::LABELS as $kind => $label) {
             $url = $documents[$kind]['url'] ?? null;
@@ -65,36 +87,33 @@ final class PolicyLinks
         return implode('<span class="footer-separator" aria-hidden="true"> · </span>', $links);
     }
 
-    /** @return array<string, array<string, mixed>|null> */
-    private static function all(Config $config): array
+    /**
+     * Where each document is, without rendering any of it (#429 review): the
+     * footer is on every page, signed out too, and needs only the addresses.
+     *
+     * @return array<string, array{source:string, url:string}|null>
+     */
+    private static function links(Config $config): array
     {
-        if (self::$cache !== null) {
-            return self::$cache;
+        if (self::$links !== null) {
+            return self::$links;
+        }
+        if (self::$supplied !== null) {
+            $links = [];
+            foreach (self::$supplied as $kind => $document) {
+                $links[$kind] = is_array($document) && is_string($document['url'] ?? null)
+                    ? ['source' => (string) ($document['source'] ?? 'hosted'), 'url' => $document['url']] : null;
+            }
+
+            return self::$links = $links;
         }
         try {
-            self::$cache = self::read($config);
+            self::$links = (new PolicyService(Database::connect($config), $config))->publicLinks();
         } catch (Throwable) {
-            self::$cache = [];
+            self::$links = [];
         }
 
-        return self::$cache;
-    }
-
-    /**
-     * Reads every document from the policy service; each may be hosted or an
-     * external link (#429).
-     *
-     * @return array<string, array<string, mixed>|null>
-     */
-    private static function read(Config $config): array
-    {
-        $service = new PolicyService(Database::connect($config), $config);
-        $documents = [];
-        foreach (array_keys(self::LABELS) as $kind) {
-            $documents[$kind] = $service->publicDocument($kind);
-        }
-
-        return $documents;
+        return self::$links;
     }
 
     private static function link(string $url, string $label, bool $external): string
@@ -115,6 +134,8 @@ final class PolicyLinks
      */
     public static function useDocuments(?array $documents): void
     {
-        self::$cache = $documents;
+        self::$supplied = $documents;
+        self::$links = null;
+        self::$documents = [];
     }
 }

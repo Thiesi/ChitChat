@@ -50,6 +50,27 @@ final readonly class PolicyService
         ];
     }
 
+    /**
+     * Where every published document is, in one query and without rendering
+     * any Markdown: what the footer on every page needs (#429 review).
+     *
+     * @return array<string, ?array{source:string, url:string}>
+     */
+    public function publicLinks(): array
+    {
+        $statement = $this->prepare('SELECT document, source, url FROM policy_documents');
+        $statement->execute();
+        $links = array_fill_keys(array_keys(self::HOSTED_PATHS), null);
+        foreach ($statement->fetchAll() as $row) {
+            $kind = (string) $row['document'];
+            if (array_key_exists($kind, self::HOSTED_PATHS) && $row['source'] !== 'none') {
+                $links[$kind] = ['source' => (string) $row['source'], 'url' => $this->publicUrl($kind, $row)];
+            }
+        }
+
+        return $links;
+    }
+
     /** The legal notice's public address: its hosted page or the external link. */
     public function legalNoticeUrl(): ?string
     {
@@ -245,15 +266,19 @@ SQL);
 
     /**
      * Publishes, changes or removes one document. Language and translation
-     * matter only while it is hosted (#429); omitted, they mean English and
-     * no translation. `material` and the change summary are ignored for the
-     * legal notice and the terms, which have no version and no notice.
+     * matter only while it is hosted (#429). Omitted (null and false, the
+     * defaults), they keep what is stored, so a client that doesn't know them
+     * never resets them; `$translation` null removes the translation, and
+     * `['lang' => …, 'markdown' => …]` sets it. `material` and the change
+     * summary are ignored for the legal notice and the terms, which have no
+     * version and no notice.
      *
+     * @param array{lang?:mixed, markdown?:mixed}|false|null $translation
      * @return array<string,mixed>
      */
     public function update(AuthenticatedUser $actor, string $kind, string $source, ?string $markdown,
-        ?string $url, bool $material, ?string $summary, string $ipAddress, string $language = 'en',
-        ?string $translationMarkdown = null, ?string $translationLanguage = null): array
+        ?string $url, bool $material, ?string $summary, string $ipAddress, ?string $language = null,
+        array|false|null $translation = false): array
     {
         self::requireAdministrator($actor);
         $this->requireDocument($kind);
@@ -268,16 +293,22 @@ SQL);
             }
             (new PolicyMarkdownRenderer())->convert($markdown);
         }
-        self::requireLanguage($language, 'lang');
-        if ($source !== 'hosted' || $translationMarkdown === null || trim($translationMarkdown) === '') {
-            $translationMarkdown = null;
-            $translationLanguage = null;
-        } else {
-            self::requireLanguage($translationLanguage, 'translation.lang');
-            if ($translationLanguage === $language) {
-                throw new ApiException(400, 'validation_error', 'A translation must be in a different language from the document.');
+        if ($language !== null) {
+            self::requireLanguage($language, 'lang');
+        }
+        if (is_array($translation)) {
+            $translationMarkdown = $translation['markdown'] ?? null;
+            if ($translationMarkdown !== null && !is_string($translationMarkdown)) {
+                throw new ApiException(400, 'validation_error', 'translation.markdown must be a string.');
             }
-            (new PolicyMarkdownRenderer())->convert($translationMarkdown);
+            if ($translationMarkdown === null || trim($translationMarkdown) === '') {
+                $translation = null; // A blank translation is none.
+            } else {
+                $translationLang = $translation['lang'] ?? null;
+                self::requireLanguage(is_string($translationLang) ? $translationLang : null, 'translation.lang');
+                (new PolicyMarkdownRenderer())->convert($translationMarkdown);
+                $translation = ['lang' => (string) $translationLang, 'markdown' => $translationMarkdown];
+            }
         }
         $versioned = !in_array($kind, self::UNVERSIONED, true);
         $summary = !$versioned || $summary === null || trim($summary) === '' ? null : trim($summary);
@@ -285,8 +316,22 @@ SQL);
             throw new ApiException(400, 'validation_error', 'change_summary must contain at most 200 characters.');
         }
         return $this->transaction(function () use ($actor, $kind, $source, $markdown, $url, $material, $summary, $ipAddress,
-            $language, $translationMarkdown, $translationLanguage, $versioned): array {
+            $language, $translation, $versioned): array {
             $old = $this->raw($kind, 'FOR UPDATE');
+            // Omitted means unchanged (#429 review): an older client saving the text keeps both.
+            $language ??= (string) $old['language'];
+            if ($translation === false) {
+                $translation = $old['translation_markdown'] === null ? null
+                    : ['lang' => (string) $old['translation_language'], 'markdown' => (string) $old['translation_markdown']];
+            }
+            if ($source !== 'hosted') {
+                $translation = null; // Only hosted text has a translation.
+            }
+            if ($translation !== null && $translation['lang'] === $language) {
+                throw new ApiException(400, 'validation_error', 'A translation must be in a different language from the document.');
+            }
+            $translationMarkdown = $translation['markdown'] ?? null;
+            $translationLanguage = $translation['lang'] ?? null;
             $effectiveMaterial = $versioned && ($material || ($source !== 'none' && $old['source'] === 'none'));
             $version = (int) $old['version'];
             if ($source !== 'none' && $effectiveMaterial) {

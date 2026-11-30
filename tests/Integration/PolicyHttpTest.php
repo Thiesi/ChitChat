@@ -155,6 +155,19 @@ final class PolicyHttpTest extends DatabaseTestCase
             self::assertSame('en', $shown['document']['translation']['lang']);
             self::assertSame('# Terms of service', $shown['document']['translation']['markdown']);
             self::assertSame(0, $shown['document']['version']);
+            // A save that sends neither `lang` nor `translation` (an older admin page) keeps both.
+            self::assertSame(200, $this->request('root', '/api/v1/admin/policies/update.php',
+                ['document' => 'terms', 'source' => 'hosted', 'markdown' => '# Nutzungsbedingungen, neu'])[0]);
+            [, $kept] = $this->request('anonymous', '/api/v1/policies/show.php?document=terms');
+            self::assertSame('# Nutzungsbedingungen, neu', $kept['document']['markdown']);
+            self::assertSame('de', $kept['document']['lang']);
+            self::assertSame('# Terms of service', $kept['document']['translation']['markdown']);
+            // Only an explicit null removes the translation; the language stays.
+            self::assertSame(200, $this->request('root', '/api/v1/admin/policies/update.php',
+                ['document' => 'terms', 'source' => 'hosted', 'markdown' => '# Nutzungsbedingungen, neu', 'translation' => null])[0]);
+            [, $cleared] = $this->request('anonymous', '/api/v1/policies/show.php?document=terms');
+            self::assertNull($cleared['document']['translation']);
+            self::assertSame('de', $cleared['document']['lang']);
             [$status, $session] = $this->request('anonymous', '/api/v1/session.php');
             self::assertStringEndsWith('/terms.php', $session['policies']['terms']['url']);
             foreach ([

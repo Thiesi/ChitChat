@@ -150,11 +150,14 @@ role, consistent with other installation settings:
   for every document.
   Body: `{"document":"rules","source":"hosted","markdown":"# Rules","url":null,"lang":"en","translation":null,"material":true,"change_summary":"What changed"}`.
   `document` is rules, privacy, legal_notice or terms; `source` is none, hosted
-  or external. The request replaces the whole document: `lang` (`"de"` or
-  `"en"`) defaults to `"en"` when omitted, and `translation` (`null` or
-  `{"lang":"en","markdown":"…"}`) to none. A translation must be in the other
-  language than `lang`; a blank translation means none, and a translation is
-  dropped unless the source is hosted. `material` and `change_summary` are
+  or external. `lang` (`"de"` or `"en"`) and `translation` (`null` or
+  `{"lang":"en","markdown":"…"}`) are optional, and **omitted means
+  unchanged**: a client that doesn't send them (one written before #429) keeps
+  the stored language and translation. Only an explicit `"translation": null`
+  (or a blank translation) removes the translation. A translation must be in
+  the other language than `lang`, so changing `lang` alone to the
+  translation's language is `400 validation_error`; a translation is dropped
+  unless the source is hosted. `material` and `change_summary` are
   ignored for legal_notice and terms. For older clients, a legal_notice request
   without `source` derives it from `url` as before #429 (a URL makes it external,
   null or empty removes it). Returns `{"document":{...}}` in the administration
