@@ -25,7 +25,13 @@ export function feedbackDestination(url) {
 /** The link itself: "Report an accessibility problem (opens GitHub)". */
 function feedbackLink(destination) {
   const link = document.createElement('a');
+  link.className = 'feedback-link';
   link.href = destination.href;
+  // The words carry the link's underline themselves, so it stops at "problem" instead of
+  // running on under the space before the hint (app.css: .feedback-words).
+  const words = document.createElement('span');
+  words.className = 'feedback-words';
+  words.textContent = 'Report an accessibility problem';
   const where = document.createElement('span');
   where.className = 'feedback-where';
   if (destination.newTab) {
@@ -39,7 +45,7 @@ function feedbackLink(destination) {
   } else {
     where.append(`(${destination.where})`);
   }
-  link.append('Report an accessibility problem ', where);
+  link.append(words, ' ', where);
   return link;
 }
 
