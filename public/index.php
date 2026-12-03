@@ -163,7 +163,7 @@ $appName = htmlspecialchars(\ChitChat\Admin\ApplicationNameService::resolve($con
               </label>
               <p id="register-rules-error" class="field-error hidden" role="alert"></p>
             </div>
-            <p class="register-agreement-links">
+            <p id="register-links" class="register-agreement-links">
               <a id="register-rules-link" class="hidden" href="#" target="_blank" rel="noopener">Read the community rules<span class="visually-hidden"> (opens in a new tab)</span></a><span id="register-terms-separator" class="hidden" aria-hidden="true"> · </span><a id="register-terms-link" class="hidden" href="#" target="_blank" rel="noopener">Read the terms of service<span class="visually-hidden"> (opens in a new tab)</span></a><span id="register-links-separator" class="hidden" aria-hidden="true"> · </span><a id="register-privacy-link" class="hidden" href="#" target="_blank" rel="noopener">How your data is handled<span class="visually-hidden"> (opens in a new tab)</span></a>
             </p>
             <p id="register-privacy-only" class="register-agreement-links hidden">See how your data is handled in the <a id="register-privacy-only-link" href="#" target="_blank" rel="noopener">privacy policy<span class="visually-hidden"> (opens in a new tab)</span></a>.</p>

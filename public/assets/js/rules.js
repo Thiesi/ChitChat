@@ -40,10 +40,13 @@ export function renderSignedOutAgreements(session) {
     checkbox.setCustomValidity('');
     // Terms without rules: no box to tick, one sentence carries the terms (and privacy) links.
     const termsOnly = Boolean(terms) && !rules;
-    // The links line, in the footer's order: rules · terms · privacy.
+    // The links line goes with the box, so only with rules, in the footer's order: rules · terms · privacy.
+    // Without rules a sentence of its own carries the links (the terms, or the privacy policy alone), so
+    // each link shows once and the empty line takes no row in the agreement.
+    document.getElementById('register-links')?.classList.toggle('hidden', !rules);
     setLink('register-rules-link', rules?.url);
-    setLink('register-terms-link', termsOnly ? null : terms?.url);
-    setLink('register-privacy-link', termsOnly ? null : privacy?.url);
+    setLink('register-terms-link', rules ? terms?.url : null);
+    setLink('register-privacy-link', rules ? privacy?.url : null);
     document.getElementById('register-terms-separator')?.classList.toggle('hidden', !rules || !terms);
     document.getElementById('register-links-separator')?.classList.toggle('hidden', !rules || !privacy);
     document.getElementById('register-privacy-only')?.classList.toggle('hidden', Boolean(rules) || Boolean(terms) || !privacy);

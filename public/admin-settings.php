@@ -305,8 +305,8 @@ $appName = htmlspecialchars(\ChitChat\Admin\ApplicationNameService::resolve($con
       <h2 id="policies-heading">Rules and legal documents</h2>
       <p class="admin-muted">
         Publish this installation's community rules, terms of service, privacy policy and legal notice. Write them here in
-        Markdown, or link to a page you host elsewhere. Members agree to the rules when they register; the other documents
-        are linked, never ticked.
+        Markdown, or link to a page you host elsewhere. People agree to the rules and the terms of service when they register
+        or start a guest visit; the privacy policy and the legal notice are only linked.
       </p>
       <p id="policies-unavailable" class="admin-muted hidden">These settings aren't available on this server yet.</p>
 <?php
@@ -326,7 +326,7 @@ $policyForms = [
     ],
     'terms' => [
         'title' => 'Terms of service',
-        'help' => 'Linked in every page footer and at registration, where the agreement names them with the community rules. Changes aren’t announced, and nobody is asked to agree again.',
+        'help' => 'Linked in every page footer. People agree to them when they register or start a guest visit. Changes aren’t announced, and nobody is asked to agree again.',
         'path' => '/terms.php',
         'placeholder' => 'https://example.org/terms',
         'versioned' => false,
