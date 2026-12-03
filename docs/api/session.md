@@ -64,6 +64,18 @@ The independent top-level `attachments` policy is documented in
 
 `sign_in_decoration` is `null` (none), `"winter"`, `"spring"` or `"celebration"`: the seasonal decoration a Super-Administrator chose for the signed-out sign-in screen ([system settings](system-settings.md#sign-in-decoration)). It is present in every payload, signed out and signed in. Clients render nothing for `null` and for values they do not recognise, so later options are additive; on older servers a missing field means no decoration.
 
+## Sign-in description
+
+`sign_in_description` is a string or `null`, and `sign_in_description_lang` is `"de"`, `"en"` or `null` (#429). They are the installation's own short description for signed-out visitors, set by a Super-Administrator ([system settings](system-settings.md#sign-in-description)). Both are present in every payload, signed out and signed in. `sign_in_description_lang` is `null` exactly when `sign_in_description` is `null`. On older servers, missing fields mean no description.
+
+The string is plain text of at most 1000 characters, exactly as stored: what the administrator typed, with line endings normalised to `\n` and trimmed. Render it the way the web sign-in page does:
+- split it into paragraphs at blank lines, that is, one or more lines that are empty or contain only spaces or tabs;
+- inside a paragraph, each remaining `\n` is a line break;
+- never interpret it as Markdown or HTML, and don't make URLs clickable;
+- mark it with `sign_in_description_lang`, for screen readers.
+
+The web page heads it "About {application name}" in the interface language.
+
 ## Accessibility feedback
 
 `accessibility_feedback` is `{"url": "…"}` or `null`: where "Report an accessibility problem" leads ([system settings](system-settings.md#accessibility-feedback)). The `url` is already resolved: the ChitChat project's issue form unless a Super-Administrator saved their own `https:` page or `mailto:` address. It is `null` only when the link has been switched off. It is present in every payload, signed out, signed in and for guests, because the problem may be with signing in. Clients open it outside the app (a new browser tab with `noopener noreferrer`, or the system's mail app for `mailto:`) and show nothing for `null`. On older servers a missing field means no link.

@@ -16,6 +16,9 @@ use Throwable;
  * The name the installation presents to people: page titles and headings,
  * passkey prompts, push notifications, exports and status output. It is an
  * optional Super-Administrator override; without one, APP_NAME applies.
+ *
+ * With it goes whether the signed-out pages' lockup says "on ChitChat" under a
+ * renamed installation's name (#429): shown by default, hidden on request.
  */
 final class ApplicationNameService
 {
@@ -63,7 +66,7 @@ final class ApplicationNameService
         return $this->override() ?? $this->config->applicationName;
     }
 
-    /** @return array{override: string|null, default: string, effective: string} */
+    /** @return array{override: string|null, default: string, effective: string, show_platform_line: bool} */
     public function get(AuthenticatedUser $actor): array
     {
         $this->requireSuperAdministrator($actor);
@@ -71,13 +74,15 @@ final class ApplicationNameService
     }
 
     /**
-     * @param string|null $name null restores the APP_NAME server default
-     * @return array{override: string|null, default: string, effective: string, icon_notice:?string}
+     * @param string|false|null $name null restores the APP_NAME server default; false (omitted) keeps the name (#429)
+     * @param bool|null $showPlatformLine null leaves the "on ChitChat" choice unchanged (#429)
+     * @return array{override: string|null, default: string, effective: string, show_platform_line: bool, icon_notice:?string}
      */
-    public function update(AuthenticatedUser $actor, ?string $name, string $ipAddress): array
+    public function update(AuthenticatedUser $actor, string|false|null $name, string $ipAddress, ?bool $showPlatformLine = null): array
     {
         $this->requireSuperAdministrator($actor);
-        $name = $name === null ? null : self::normalize($name);
+        $name = is_string($name) ? self::normalize($name) : $name;
+        $iconNotice = null;
 
         $this->pdo->beginTransaction();
         try {
@@ -85,23 +90,42 @@ final class ApplicationNameService
             if ($lock === false || $lock->fetchColumn() === false) {
                 throw new RuntimeException('Unable to lock system settings.');
             }
-            $old = $this->override();
-            $statement = $this->pdo->prepare('UPDATE system_settings SET application_name = :name WHERE id = 1');
-            if ($statement === false) {
-                throw new RuntimeException('Unable to prepare application-name update.');
+            if ($name !== false) {
+                $old = $this->override();
+                $statement = $this->pdo->prepare('UPDATE system_settings SET application_name = :name WHERE id = 1');
+                if ($statement === false) {
+                    throw new RuntimeException('Unable to prepare application-name update.');
+                }
+                $statement->bindValue(':name', $name, $name === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
+                $statement->execute();
+                $iconNotice = (new \ChitChat\InstallationIcon\IconService($this->pdo, $this->config))->renameInitial(
+                    $actor, $name ?? $this->config->applicationName, $ipAddress);
+                $this->audit->log(
+                    actorUserId: $actor->id,
+                    action: 'system.application_name_updated',
+                    subjectType: 'system_settings',
+                    subjectId: '1',
+                    metadata: ['old' => $old, 'new' => $name],
+                    ipAddress: $ipAddress,
+                );
             }
-            $statement->bindValue(':name', $name, $name === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
-            $statement->execute();
-            $iconNotice = (new \ChitChat\InstallationIcon\IconService($this->pdo, $this->config))->renameInitial(
-                $actor, $name ?? $this->config->applicationName, $ipAddress);
-            $this->audit->log(
-                actorUserId: $actor->id,
-                action: 'system.application_name_updated',
-                subjectType: 'system_settings',
-                subjectId: '1',
-                metadata: ['old' => $old, 'new' => $name],
-                ipAddress: $ipAddress,
-            );
+            $oldLine = $this->platformLine();
+            if ($showPlatformLine !== null && $showPlatformLine !== $oldLine) {
+                $line = $this->pdo->prepare('UPDATE system_settings SET show_platform_line = :show WHERE id = 1');
+                if ($line === false) {
+                    throw new RuntimeException('Unable to prepare platform-line update.');
+                }
+                $line->bindValue(':show', $showPlatformLine, PDO::PARAM_BOOL);
+                $line->execute();
+                $this->audit->log(
+                    actorUserId: $actor->id,
+                    action: 'system.platform_line_updated',
+                    subjectType: 'system_settings',
+                    subjectId: '1',
+                    metadata: ['old' => $oldLine, 'new' => $showPlatformLine],
+                    ipAddress: $ipAddress,
+                );
+            }
             $this->pdo->commit();
         } catch (Throwable $exception) {
             if ($this->pdo->inTransaction()) {
@@ -109,11 +133,12 @@ final class ApplicationNameService
             }
             throw $exception;
         }
+        \ChitChat\View\SignInPageSettings::forget();
 
         return $this->describe() + ['icon_notice' => $iconNotice];
     }
 
-    /** @return array{override: string|null, default: string, effective: string} */
+    /** @return array{override: string|null, default: string, effective: string, show_platform_line: bool} */
     private function describe(): array
     {
         $override = $this->override();
@@ -121,7 +146,22 @@ final class ApplicationNameService
             'override' => $override,
             'default' => $this->config->applicationName,
             'effective' => $override ?? $this->config->applicationName,
+            'show_platform_line' => $this->platformLine(),
         ];
+    }
+
+    private function platformLine(): bool
+    {
+        $statement = $this->pdo->query('SELECT show_platform_line FROM system_settings WHERE id = 1');
+        if ($statement === false) {
+            throw new RuntimeException('Unable to query the platform line setting.');
+        }
+        // fetch(), not fetchColumn(): a stored FALSE would come back as false, which also means "no row".
+        $row = $statement->fetch(PDO::FETCH_ASSOC);
+        if (!is_array($row)) {
+            throw new RuntimeException('System settings are missing.');
+        }
+        return in_array($row['show_platform_line'], [true, 1, '1', 't', 'true'], true);
     }
 
     private function override(): ?string

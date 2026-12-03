@@ -9,6 +9,7 @@ The project uses semantic versioning. Release-candidate versions are pre-release
 ### Added
 
 - An installation can host its own legal notice and terms of service, not only link to them. Operational settings → "Rules and legal documents" has a form for each of the four documents. Hosted pages are `/legal-notice.php` and `/terms.php`, and "Terms" joins the footer between the community rules and privacy. When terms are published, registration and the guest note name them with the community rules. Terms have no version and no acceptance record of their own. Each hosted document has a language (English or German) and an optional translation in the other language, and every part of the page carries its own `lang`. Migration `0063`. With nothing configured, nothing changes. API: discovery has a new `terms` (`null` by default), and `show.php` accepts `terms` and `legal_notice` and adds `lang` and `translation` (#429).
+- A Super-Administrator can give the sign-in page a short description of the installation (Operational settings → Sign-in description): plain text, up to 1000 characters, in English or German. It is rendered by the server after the sign-in form, so it is in the first HTML, and session.php publishes it as `sign_in_description` and `sign_in_description_lang`. The same Super-Administrator can hide the lockup's "on ChitChat" line under a renamed installation's name (Operational settings → Application name). Migration `0064`. With nothing set, nothing changes (#429).
 
 ### Fixed
 
