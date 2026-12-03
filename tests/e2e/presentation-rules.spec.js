@@ -531,6 +531,7 @@ test('administrators host the terms and the legal notice, each with a language a
       'admin/settings/sign-in-decoration/get.php': { sign_in_decoration: { value: 'off', options: ['off', 'winter', 'spring', 'celebration'] } },
       'admin/settings/accessibility-feedback/get.php': { accessibility_feedback: { enabled: true, url: null, default_url: 'https://github.com/Thiesi/ChitChat/issues/new?template=accessibility.yml', effective_url: 'https://github.com/Thiesi/ChitChat/issues/new?template=accessibility.yml' } },
       'admin/settings/application-icon/get.php': { application_icon: null },
+      'admin/settings/sign-in-description/get.php': { status: 404, json: { error: { code: 'not_found', message: 'Not found.' } } },
       'admin/settings/totp/get.php': { totp: { mode: 'unavailable', available: false, database_key_enabled: false, database_key_switch_available: true, database_key_references: 0, warning: '' } },
       'admin/settings/registration-protection/get.php': { registration_protection: { overrides: { rate_limit_max_attempts: null, rate_limit_window_seconds: null, min_fill_seconds: null, proof_of_work_bits: null }, defaults: { rate_limit_max_attempts: 5, rate_limit_window_seconds: 3600, min_fill_seconds: 3, proof_of_work_bits: 16 }, effective: { rate_limit_max_attempts: 5, rate_limit_window_seconds: 3600, min_fill_seconds: 3, proof_of_work_bits: 16 } } },
       'admin/policies.php': { policies: {
