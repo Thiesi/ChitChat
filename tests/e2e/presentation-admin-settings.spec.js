@@ -56,7 +56,10 @@ async function fixture(page, { current = settings({ username_reservation_days: 3
       'admin/settings/lockdown/get.php': { lockdown: { enabled: false, custom_message: null, since: null } },
       'admin/settings/lockdown/update.php': { lockdown: { enabled: true, custom_message: null, since: '2026-11-12T10:00:00Z', signed_out: 3 } },
       'admin/system-status.php': { status },
-      'admin/settings/application-name/get.php': { application_name: { default: 'ChitChat', override: null } },
+      // #429 part B: the "on ChitChat" checkbox and the Sign-in description card show only when the
+      // server offers them, so the fixture offers both: the axe passes and the baseline then cover them.
+      'admin/settings/application-name/get.php': { application_name: { default: 'ChitChat', override: null, show_platform_line: true } },
+      'admin/settings/sign-in-description/get.php': { sign_in_description: { text: '', lang: 'en', maximum_length: 1000 } },
       'admin/settings/registration-protection/get.php': { registration_protection: { overrides: { rate_limit_max_attempts: null, rate_limit_window_seconds: null, min_fill_seconds: null, proof_of_work_bits: null }, defaults: { rate_limit_max_attempts: 5, rate_limit_window_seconds: 3600, min_fill_seconds: 3, proof_of_work_bits: 16 }, effective: { rate_limit_max_attempts: 5, rate_limit_window_seconds: 3600, min_fill_seconds: 3, proof_of_work_bits: 16 } } },
       'admin/policies.php': { policies: { rules: { source: 'none', markdown: '', url: null, version: 0, updated_at: null }, privacy: { source: 'none', markdown: '', url: null, version: 0, updated_at: null }, legal_notice: { url: null } } },
       'admin/settings/sign-in-decoration/get.php': { sign_in_decoration: { value: 'off', options: ['off', 'winter', 'spring', 'celebration'] } },
@@ -258,6 +261,11 @@ for (const [scheme, theme] of [['lantern', 'light'], ['lantern', 'dark'], ['dusk
         await page.setViewportSize({ width, height: 900 });
         await page.goto(path);
         await expect(page.locator('main')).toBeVisible();
+        if (path === '/admin-settings.php') {
+          // #429 part B: axe and the reflow check include both controls.
+          await expect(page.locator('#description-settings')).toBeVisible();
+          await expect(page.getByRole('checkbox', { name: /Say “on ChitChat” under the name/ })).toBeVisible();
+        }
         await page.waitForLoadState('networkidle');
         await page.mouse.move(0, 0);
         await page.waitForTimeout(250);
