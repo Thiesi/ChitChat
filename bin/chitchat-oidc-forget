@@ -6,8 +6,9 @@ declare(strict_types=1);
 // Forgets a sign-in provider account that was deleted there (#441):
 //   php bin/chitchat-oidc-forget <provider> <subject>
 // The NetWork XXIII account tool calls it with `networkxxiii` and the account's sub.
-// Exit 0: forgotten, or nothing to forget (safe to repeat). Exit 2: bad arguments.
-// Exit 1: anything else. Prints the ChitChat account number, never the subject.
+// Exit 0: forgotten, or nothing to forget (safe to repeat). Exit 2: bad arguments, so
+// don't retry. Exit 1: anything else, such as configuration or the database (retry).
+// Prints the ChitChat account number, never the subject.
 
 require dirname(__DIR__) . '/vendor/autoload.php';
 
@@ -17,16 +18,22 @@ if (count($argv) !== 3) {
 }
 [, $provider, $subject] = $argv;
 
+// The arguments are checked before the configuration is read, so a broken
+// configuration can never look like bad arguments.
+try {
+    ChitChat\Auth\Oidc\IdentityForgetter::validate($provider, $subject);
+} catch (ChitChat\Auth\Oidc\ForgetArgumentException $error) {
+    fwrite(STDERR, $error->getMessage() . "\n");
+    exit(2);
+}
+
 try {
     /** @var ChitChat\Config $config */
     $config = require dirname(__DIR__) . '/bootstrap/app.php';
     $result = (new ChitChat\Auth\Oidc\IdentityForgetter(ChitChat\Database::connect($config)))->forget($provider, $subject);
-} catch (InvalidArgumentException $error) {
-    fwrite(STDERR, $error->getMessage() . "\n");
-    exit(2);
 } catch (Throwable) {
-    // Never dump a trace or SQL detail into the account tool's logs.
-    fwrite(STDERR, "Forgetting the sign-in failed. Nothing was changed.\n");
+    // Never dump a trace, configuration or SQL detail into the account tool's logs.
+    fwrite(STDERR, "Forgetting the sign-in failed. Nothing was changed. Check the configuration and the database, then try again.\n");
     exit(1);
 }
 

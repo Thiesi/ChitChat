@@ -6,8 +6,8 @@ namespace ChitChat\Tests\Integration;
 
 use ChitChat\Auth\AuthService;
 use ChitChat\Auth\LoginSessionRepository;
+use ChitChat\Auth\Oidc\ForgetArgumentException;
 use ChitChat\Auth\Oidc\IdentityForgetter;
-use InvalidArgumentException;
 
 /** The central login's forget hook (#441): bin/chitchat-oidc-forget. */
 final class IdentityForgetterTest extends DatabaseTestCase
@@ -72,7 +72,7 @@ final class IdentityForgetterTest extends DatabaseTestCase
             try {
                 (new IdentityForgetter($this->pdo))->forget($provider, $subject);
                 self::fail("Expected bad arguments: {$provider}");
-            } catch (InvalidArgumentException) {
+            } catch (ForgetArgumentException) {
             }
         }
         self::assertFalse($this->pdo->inTransaction());
@@ -95,6 +95,14 @@ final class IdentityForgetterTest extends DatabaseTestCase
 
         self::assertSame(2, $this->runCommand('facebook', 'x')[0]);
         self::assertSame(2, $this->runCommand('networkxxiii')[0]);
+
+        // A broken configuration is not "bad arguments": exit 1, so the account tool retries.
+        $this->connect($user->id, 'networkxxiii', 'nx-secret-subject');
+        [$status, $out, $error] = $this->runCommand('networkxxiii', 'nx-secret-subject', environment: ['APP_ENV' => 'production', 'APP_ORIGIN' => 'http://chat.example']);
+        self::assertSame(1, $status, $out . $error);
+        self::assertStringNotContainsString('nx-secret-subject', $out . $error);
+        self::assertStringNotContainsString('APP_ORIGIN', $error, 'No configuration detail in the output.');
+        self::assertSame(1, $this->countRows('SELECT COUNT(*) FROM user_identities'), 'Nothing was changed.');
     }
 
     private function connect(int $userId, string $provider, string $subject): void
@@ -109,11 +117,14 @@ final class IdentityForgetterTest extends DatabaseTestCase
         return (int) $this->pdo->query($sql)?->fetchColumn();
     }
 
-    /** @return array{int, string, string} exit status, stdout, stderr */
-    private function runCommand(string ...$arguments): array
+    /**
+     * @param array<string, string> $environment overrides
+     * @return array{int, string, string} exit status, stdout, stderr
+     */
+    private function runCommand(string $provider, ?string $subject = null, array $environment = []): array
     {
-        $environment = getenv();
-        self::assertIsArray($environment);
+        $arguments = $subject === null ? [$provider] : [$provider, $subject];
+        $environment = [...getenv(), ...$environment];
         $process = proc_open([PHP_BINARY, dirname(__DIR__, 2) . '/bin/chitchat-oidc-forget', ...$arguments],
             [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, dirname(__DIR__, 2), $environment);
         self::assertIsResource($process);

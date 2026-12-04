@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace ChitChat\Auth\Oidc;
 
 use ChitChat\Audit\AuditLogger;
-use InvalidArgumentException;
 use PDO;
 use RuntimeException;
 use Throwable;
@@ -25,31 +24,59 @@ final class IdentityForgetter
     {
     }
 
+    /** Checks the arguments without touching the configuration or the database. */
+    public static function validate(string $provider, string $subject): void
+    {
+        if (!OidcProvider::isKnown($provider)) {
+            throw new ForgetArgumentException('Unknown sign-in provider.');
+        }
+        if ($subject === '' || strlen($subject) > 255) {
+            throw new ForgetArgumentException('The subject must be 1-255 bytes.');
+        }
+    }
+
     /**
      * @return array{forgotten:bool, user_id:?int, last_sign_in_method:bool}
      *         last_sign_in_method: the account now has no password and no other provider
      */
     public function forget(string $provider, string $subject): array
     {
-        if (!OidcProvider::isKnown($provider)) {
-            throw new InvalidArgumentException('Unknown sign-in provider.');
-        }
-        if ($subject === '' || strlen($subject) > 255) {
-            throw new InvalidArgumentException('The subject must be 1-255 bytes.');
-        }
+        self::validate($provider, $subject);
 
         $this->pdo->beginTransaction();
         try {
-            $userId = $this->scalar(
-                'SELECT user_id FROM user_identities WHERE provider = :provider AND subject = :subject FOR UPDATE',
-                ['provider' => $provider, 'subject' => $subject],
-            );
-            if ($userId === false) {
+            // The account first, then its identity: the order sign-in, the native
+            // flow and account closure lock in, so none of them can deadlock with it.
+            $userId = null;
+            $gone = false;
+            for ($attempt = 0; $attempt < 3 && $userId === null && !$gone; $attempt++) {
+                $candidate = $this->scalar('SELECT user_id FROM user_identities WHERE provider = :provider AND subject = :subject',
+                    ['provider' => $provider, 'subject' => $subject]);
+                if ($candidate === false) {
+                    $gone = true;
+                    break;
+                }
+                // NO KEY UPDATE: no key changes here, so audit and event rows' FK KEY SHARE
+                // locks on the account stay unblocked (AccountLocks, #248).
+                $this->scalar('SELECT id FROM users WHERE id = :id FOR NO KEY UPDATE', ['id' => (int) $candidate]);
+                // Still connected to that account? (It may have moved meanwhile; then look again.)
+                $locked = $this->scalar('SELECT user_id FROM user_identities WHERE provider = :provider AND subject = :subject FOR UPDATE',
+                    ['provider' => $provider, 'subject' => $subject]);
+                if ($locked === false) {
+                    $gone = true;
+                } elseif ((int) $locked === (int) $candidate) {
+                    $userId = (int) $locked;
+                }
+            }
+            if ($userId === null && !$gone) {
+                // Moving between accounts under our feet: fail (exit 1), so the caller retries.
+                throw new RuntimeException('The sign-in kept changing accounts; try again.');
+            }
+            if ($userId === null) {
                 $this->pdo->commit();
 
                 return ['forgotten' => false, 'user_id' => null, 'last_sign_in_method' => false];
             }
-            $userId = (int) $userId;
             $this->execute('DELETE FROM user_identities WHERE provider = :provider AND subject = :subject',
                 ['provider' => $provider, 'subject' => $subject]);
             // 0051's trigger revokes every registered login and the push subscriptions.

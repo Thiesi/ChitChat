@@ -8,6 +8,7 @@
 DO $$
 DECLARE
     target record;
+    dropped integer := 0;
 BEGIN
     FOR target IN
         SELECT conrelid::regclass AS table_name, conname
@@ -18,7 +19,13 @@ BEGIN
           AND pg_get_constraintdef(oid) LIKE '%twitch%'
     LOOP
         EXECUTE format('ALTER TABLE %s DROP CONSTRAINT %I', target.table_name, target.conname);
+        dropped := dropped + 1;
     END LOOP;
+    -- One each from 0031 (two tables) and 0049. Anything else means a hand-edited
+    -- schema, which would keep a check that refuses networkxxiii: stop here instead.
+    IF dropped <> 3 THEN
+        RAISE EXCEPTION 'Expected to replace 3 sign-in provider checks, found %', dropped;
+    END IF;
 END;
 $$;
 
