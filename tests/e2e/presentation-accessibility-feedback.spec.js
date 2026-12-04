@@ -280,11 +280,14 @@ test.describe('Operational settings', () => {
 
   for (const theme of ['light', 'dark']) {
     test(`${theme}: the card passes axe with the address open`, async ({ page }) => {
+      // The theme is stored as well: Firefox drops a scheme emulated before the first page load (#447).
+      await page.addInitScript((choice) => localStorage.setItem('chitchat-theme', choice), theme);
       await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
       await fixture(page, { user: root, saved: { enabled: true, url: 'https://help.example.org/accessibility' } });
       await openSettings(page);
       await expect(radio(page, 'My own address')).toBeChecked();
       await expect(address(page)).toHaveValue('https://help.example.org/accessibility');
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       await page.mouse.move(0, 0);
       const result = await new AxeBuilder({ page }).include('#accessibility-feedback-settings').withTags(WCAG).analyze();
       expect(result.violations).toEqual([]);
@@ -294,10 +297,13 @@ test.describe('Operational settings', () => {
 
 for (const theme of ['light', 'dark']) {
   test(`${theme}: the sign-in footer passes axe with the link`, async ({ page }) => {
+    // The theme is stored as well: Firefox drops a scheme emulated before the first page load (#447).
+    await page.addInitScript((choice) => localStorage.setItem('chitchat-theme', choice), theme);
     await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
     await fixture(page);
     await page.goto('/');
     await expect(signInLink(page)).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await page.mouse.move(0, 0);
     expect((await new AxeBuilder({ page }).include('#auth-shell .powered-by').withTags(WCAG).analyze()).violations).toEqual([]);
   });
