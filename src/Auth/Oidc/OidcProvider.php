@@ -30,11 +30,11 @@ final readonly class OidcProvider
             'token' => 'https://id.twitch.tv/oauth2/token',
             'jwks' => 'https://id.twitch.tv/oauth2/keys',
         ],
-        // The NetWork XXIII central login (Ory Hydra, #441). Copied from its live
+        // The NETWORK XXIII central login (Ory Hydra, #441). Copied from its live
         // discovery document (https://login.networkxxiii.de/.well-known/openid-configuration),
         // as read by ops on 2026-12-03. The issuer's trailing slash is part of it.
         'networkxxiii' => [
-            'label' => 'NetWork XXIII',
+            'label' => 'NETWORK XXIII',
             'issuer' => 'https://login.networkxxiii.de/',
             'authorization' => 'https://login.networkxxiii.de/oauth2/auth',
             'token' => 'https://login.networkxxiii.de/oauth2/token',

@@ -90,7 +90,7 @@ final class IdTokenVerifierTest extends TestCase
 
     public function testClaimsKeepTheirJsonTypeSoAnObjectCannotPassForAList(): void
     {
-        $central = new OidcProvider('networkxxiii', 'NetWork XXIII', 'chitchat-client', 'secret', ['https://accounts.google.com'],
+        $central = new OidcProvider('networkxxiii', 'NETWORK XXIII', 'chitchat-client', 'secret', ['https://accounts.google.com'],
             'https://idp.test/authorize', 'https://idp.test/token', 'https://idp.test/keys');
         $list = $this->verify($this->token(['nx_services' => ['newsstand', 'chitchat']]));
         self::assertSame(['newsstand', 'chitchat'], $list['nx_services']);

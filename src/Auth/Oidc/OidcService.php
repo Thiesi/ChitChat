@@ -22,7 +22,7 @@ use PDOException;
 use RuntimeException;
 
 /**
- * Signing in with NetWork XXIII, Google or Twitch via OpenID Connect: the authorization-code
+ * Signing in with NETWORK XXIII, Google or Twitch via OpenID Connect: the authorization-code
  * flow with PKCE, a state bound to this browser session, and a nonce bound
  * into the ID token. Only the "openid" scope is requested and only the
  * provider plus its subject identifier is stored.
