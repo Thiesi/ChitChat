@@ -6,8 +6,13 @@ The project uses semantic versioning. Release-candidate versions are pre-release
 
 ## [Unreleased]
 
+## [3.18.0] - 2026-12-04
+
+Sign in with the NETWORK XXIII central login (off until configured), one step-up rule for the web and the native app, a security update for `web-token/jwt-library`, and room and conversation rows that read in the order they appear. One forward-only migration (`0065`), so back up before upgrading. Two new optional settings for the new provider, additive API changes only, and nobody is signed out. See the [`v3.18.0` release notes](docs/releases/v3.18.0.md).
+
 ### Security and privacy
 
+- `web-token/jwt-library` 4.2.10, a patch-level update for GHSA-9wrh-rc32-f9pr and GHSA-47cp-rxmj-fwr5, which made `composer audit` fail. Neither is reachable from outside in ChitChat: the library comes in only through the Web Push library, to sign the server's own VAPID tokens, and ChitChat processes no JOSE input with it (#455).
 - Confirming a sensitive action through a sign-in provider follows one rule on the web and in the native app (#445):
   - The NETWORK XXIII central login must report when it asked again (`auth_time`).
   - Neither Google's nor Twitch's discovery document lists such a claim, so they may report none. Confirming through Google then proves a current Google session for the connected account, not a fresh sign-in. The docs now say so, and recommend a passkey for confirmations that need a fresh sign-in.
@@ -16,6 +21,16 @@ The project uses semantic versioning. Release-candidate versions are pre-release
 ### Added
 
 - Sign in with the NETWORK XXIII central login, a third fixed OpenID Connect provider (`networkxxiii`, "Continue with NETWORK XXIII", with its red 23). It's off until `NETWORKXXIII_OIDC_CLIENT_ID` and `_SECRET` are set, requests only `openid`, and lets in only accounts whose `nx_services` claim lists `chitchat`: anyone else is refused on every round trip and audited as `auth.oidc_service_denied`. A step-up through it must carry a fresh `auth_time`. The central login's account tool calls `bin/chitchat-oidc-forget networkxxiii <sub>` when it deletes an account: it disconnects the identity and ends that account's ChitChat sessions, keeps the account, and is safe to repeat. Sign-in buttons now come in the order NETWORK XXIII, Google, Twitch. Migration `0065` allows the new provider name. API: `sign_in_providers` may list `{"id":"networkxxiii","label":"NETWORK XXIII"}` first, and `account/identities/list.php` adds `picture_import` to each provider (#441).
+
+### Fixed
+
+- Room and conversation rows give screen readers their parts in the order they appear: a room's name, who's here, then the badges left to right; a direct message's person, their state, then unread. The parts are separated by spaces. Nothing moves on screen (#439, #450).
+
+### Internal
+
+- `@axe-core/playwright` 4.14.1. Its Label in Name check runs on every surface except room and conversation rows, whose names start with the visible name; #449 asks whether they should change (#439, #450).
+- The accessibility-feedback spec's two dark-theme tests run dark in Firefox too (#447, #448).
+- Library updates: `league/commonmark` 2.10.10 (#437) and `nyholm/psr7` 1.8.3 (#438), whose security fixes don't reach ChitChat (see the release notes), and PHPStan 2.3.7 (#416).
 
 ## [3.17.0] - 2026-12-04
 
