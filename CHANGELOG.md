@@ -8,10 +8,11 @@ The project uses semantic versioning. Release-candidate versions are pre-release
 
 ## [3.18.0] - 2026-12-04
 
-Sign in with the NETWORK XXIII central login (off until configured), one step-up rule for the web and the native app, and room and conversation rows that read in the order they appear. One forward-only migration (`0065`), so back up before upgrading. Two new optional settings for the new provider, additive API changes only, and nobody is signed out. See the [`v3.18.0` release notes](docs/releases/v3.18.0.md).
+Sign in with the NETWORK XXIII central login (off until configured), one step-up rule for the web and the native app, a security update for `web-token/jwt-library`, and room and conversation rows that read in the order they appear. One forward-only migration (`0065`), so back up before upgrading. Two new optional settings for the new provider, additive API changes only, and nobody is signed out. See the [`v3.18.0` release notes](docs/releases/v3.18.0.md).
 
 ### Security and privacy
 
+- `web-token/jwt-library` 4.2.10, a patch-level update for GHSA-9wrh-rc32-f9pr and GHSA-47cp-rxmj-fwr5, which made `composer audit` fail. Neither is reachable from outside in ChitChat: the library comes in only through the Web Push library, to sign the server's own VAPID tokens, and ChitChat processes no JOSE input with it (#455).
 - Confirming a sensitive action through a sign-in provider follows one rule on the web and in the native app (#445):
   - The NETWORK XXIII central login must report when it asked again (`auth_time`).
   - Neither Google's nor Twitch's discovery document lists such a claim, so they may report none. Confirming through Google then proves a current Google session for the connected account, not a fresh sign-in. The docs now say so, and recommend a passkey for confirmations that need a fresh sign-in.
