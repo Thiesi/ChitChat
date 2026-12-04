@@ -16,7 +16,7 @@ final class IdentityForgetterTest extends DatabaseTestCase
     {
         $auth = new AuthService($this->pdo, $this->config);
         $member = $auth->register('Member', 'another secure password', '127.0.0.2');
-        $other = $auth->register('Other', 'yet another secure password', '127.0.0.3');
+        $other = $auth->register('Other', 'a different secure passphrase', '127.0.0.3');
         $this->connect($member->id, 'networkxxiii', 'nx-member');
         $this->connect($member->id, 'google', 'google-member');
         $this->connect($other->id, 'networkxxiii', 'nx-other');
@@ -40,8 +40,11 @@ final class IdentityForgetterTest extends DatabaseTestCase
         self::assertCount(1, $audit);
         self::assertNull($audit[0]['actor_user_id']);
         self::assertSame((string) $member->id, $audit[0]['subject_id']);
-        self::assertSame(['provider' => 'networkxxiii', 'source' => 'cli', 'last_sign_in_method' => false],
-            json_decode((string) $audit[0]['metadata'], true, 8, JSON_THROW_ON_ERROR), 'No subject in the audit.');
+        // jsonb keeps no key order, so compare sorted.
+        $metadata = json_decode((string) $audit[0]['metadata'], true, 8, JSON_THROW_ON_ERROR);
+        self::assertIsArray($metadata);
+        ksort($metadata);
+        self::assertSame(['last_sign_in_method' => false, 'provider' => 'networkxxiii', 'source' => 'cli'], $metadata, 'No subject in the audit.');
 
         // Again, or for a subject nobody has: nothing changes.
         foreach (['nx-member', 'nx-nobody'] as $subject) {

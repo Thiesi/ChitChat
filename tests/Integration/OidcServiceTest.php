@@ -369,6 +369,9 @@ final class OidcServiceTest extends DatabaseTestCase
         self::assertNull($audits[$expected - 1]['actor_user_id'], 'A refused sign-in has no actor.');
         foreach ($audits as $audit) {
             $metadata = json_decode((string) $audit['metadata'], true, 8, JSON_THROW_ON_ERROR);
+            self::assertIsArray($metadata);
+            ksort($metadata);
+            // jsonb keeps no key order, so compare sorted.
             self::assertSame(['provider', 'purpose'], array_keys($metadata), 'No subject and no claims in the audit.');
             self::assertSame('networkxxiii', $metadata['provider']);
         }
