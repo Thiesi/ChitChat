@@ -304,7 +304,7 @@ final class OidcServiceTest extends DatabaseTestCase
         }
     }
 
-    /** The central login (#441): an OidcService that offers only NetWork XXIII, at the fake provider. */
+    /** The central login (#441): an OidcService that offers only NETWORK XXIII, at the fake provider. */
     private function networkXxiii(): OidcService
     {
         $config = $this->configWith([
@@ -330,7 +330,7 @@ final class OidcServiceTest extends DatabaseTestCase
         $query = $this->authorize('link', $member, $oidc, 'networkxxiii');
         self::assertSame('openid', $query['scope'], 'Only openid: nx_services comes with every ID token.');
         self::assertSame('/account.php?connected=networkxxiii', $oidc->complete(['state' => $query['state'], 'code' => 'c'], '127.0.0.2'));
-        self::assertSame('NetWork XXIII', $oidc->identities($member->id)[0]['label']);
+        self::assertSame('NETWORK XXIII', $oidc->identities($member->id)[0]['label']);
 
         $refusals = [
             'no claim' => [],
@@ -406,7 +406,7 @@ final class OidcServiceTest extends DatabaseTestCase
             self::fail('A native proof without the grant must be refused.');
         } catch (OidcRedirectException $exception) {
             self::assertSame('/native-auth.php', $exception->returnTo);
-            self::assertSame("Your NetWork XXIII account doesn't have access to ChitChat.", $exception->getMessage());
+            self::assertSame("Your NETWORK XXIII account doesn't have access to ChitChat.", $exception->getMessage());
         }
     }
 
@@ -455,7 +455,7 @@ final class OidcServiceTest extends DatabaseTestCase
             $oidc->complete(['state' => $state, 'code' => 'c'], '127.0.0.2');
             self::fail("Expected no access: {$case}");
         } catch (OidcRedirectException $exception) {
-            self::assertSame("Your NetWork XXIII account doesn't have access to ChitChat.", $exception->getMessage(), $case);
+            self::assertSame("Your NETWORK XXIII account doesn't have access to ChitChat.", $exception->getMessage(), $case);
             self::assertSame($returnTo, $exception->returnTo, $case);
         }
     }

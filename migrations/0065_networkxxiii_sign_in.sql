@@ -1,4 +1,4 @@
--- Sign-in with the NetWork XXIII central login (#441): a third fixed OpenID
+-- Sign-in with the NETWORK XXIII central login (#441): a third fixed OpenID
 -- Connect provider, `networkxxiii`. As for Google and Twitch, only the provider
 -- and its subject identifier are stored.
 --

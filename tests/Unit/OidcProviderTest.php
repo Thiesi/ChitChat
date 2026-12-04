@@ -53,7 +53,7 @@ final class OidcProviderTest extends TestCase
         $provider = OidcProvider::configured($this->config(['networkxxiii' => [
             'client_id' => 'chitchat', 'client_secret' => 'secret', 'endpoint_override' => '',
         ]]))['networkxxiii'];
-        self::assertSame('NetWork XXIII', $provider->label);
+        self::assertSame('NETWORK XXIII', $provider->label);
         // The trailing slash is part of the issuer, and no other form is accepted.
         self::assertSame(['https://login.networkxxiii.de/'], $provider->issuers);
         self::assertSame('https://login.networkxxiii.de/oauth2/auth', $provider->authorizationEndpoint);
@@ -62,7 +62,7 @@ final class OidcProviderTest extends TestCase
         self::assertFalse($provider->offersPictures());
         self::assertTrue($provider->stepUpRequiresAuthTime());
         self::assertNull($provider->pictureUrl('https://login.networkxxiii.de/picture.png'));
-        self::assertSame('NetWork XXIII', OidcProvider::labelFor('networkxxiii'));
+        self::assertSame('NETWORK XXIII', OidcProvider::labelFor('networkxxiii'));
         self::assertSame('Twitch', OidcProvider::labelFor('twitch'));
         self::assertSame('other', OidcProvider::labelFor('other'));
     }

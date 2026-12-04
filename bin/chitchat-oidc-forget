@@ -5,7 +5,7 @@ declare(strict_types=1);
 
 // Forgets a sign-in provider account that was deleted there (#441):
 //   php bin/chitchat-oidc-forget <provider> <subject>
-// The NetWork XXIII account tool calls it with `networkxxiii` and the account's sub.
+// The NETWORK XXIII account tool calls it with `networkxxiii` and the account's sub.
 // Exit 0: forgotten, or nothing to forget (safe to repeat). Exit 2: bad arguments, so
 // don't retry. Exit 1: anything else, such as configuration or the database (retry).
 // Prints the ChitChat account number, never the subject.

@@ -307,19 +307,19 @@ test('parity: guest start, the provider link, the honeypot out of reach, and res
 });
 
 for (const scheme of ['light', 'dark']) {
-  test(`${scheme}: the NetWork XXIII button comes first, with the red 23, and passes axe in forced colours too`, async ({ page, browserName }) => {
+  test(`${scheme}: the NETWORK XXIII button comes first, with the red 23, and passes axe in forced colours too`, async ({ page, browserName }) => {
     // The stored theme too: Firefox drops an emulated scheme at the first navigation (#446).
     await page.addInitScript((choice) => localStorage.setItem('chitchat-theme', choice), scheme);
     await page.emulateMedia({ colorScheme: scheme });
     // The server lists the providers in the owner's order (#441): the central login first.
     await fixture(page, { session: { sign_in_providers: [
-      { id: 'networkxxiii', label: 'NetWork XXIII' }, { id: 'google', label: 'Google' }, { id: 'twitch', label: 'Twitch' },
+      { id: 'networkxxiii', label: 'NETWORK XXIII' }, { id: 'google', label: 'Google' }, { id: 'twitch', label: 'Twitch' },
     ] } });
     await open(page);
     await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);
     const links = page.locator('#auth-shell a[href^="/api/v1/oidc/start.php"]');
-    await expect(links).toHaveText(['Continue with NetWork XXIII', 'Continue with Google', 'Continue with Twitch']);
-    const central = page.getByRole('link', { name: 'Continue with NetWork XXIII' });
+    await expect(links).toHaveText(['Continue with NETWORK XXIII', 'Continue with Google', 'Continue with Twitch']);
+    const central = page.getByRole('link', { name: 'Continue with NETWORK XXIII' });
     await expect(central).toHaveAttribute('href', '/api/v1/oidc/start.php?provider=networkxxiii');
     // Decorative and in the brand's own red: the text names the provider.
     const mark = central.locator('svg.provider-icon');
