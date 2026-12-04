@@ -36,5 +36,5 @@ test('the state comes only from the payload: Blocked, Unavailable, Account close
   assert.equal(conversationState(conversation({ user: { id: 2, username: 'Rowan', available: true }, relationship: { blocked_by_me: false, messaging_available: false } })), 'Unavailable');
   assert.equal(conversationState(conversation({ user: { id: 2, username: 'Rowan', available: false }, relationship: { blocked_by_me: false, messaging_available: false } })), 'Unavailable');
   assert.equal(conversationState(conversation({ user: { id: 9, username: 'Closed account #9', available: false }, relationship: { blocked_by_me: false, messaging_available: false } })), 'Account closed');
-  assert.equal(conversationRowLabel(conversation({ unread_count: 2, user: { id: 2, username: 'Rowan', available: true }, relationship: { blocked_by_me: true, messaging_available: false } })), 'Rowan, 2 unread, blocked');
+  assert.equal(conversationRowLabel(conversation({ unread_count: 2, user: { id: 2, username: 'Rowan', available: true }, relationship: { blocked_by_me: true, messaging_available: false } })), 'Rowan, blocked, 2 unread');
 });

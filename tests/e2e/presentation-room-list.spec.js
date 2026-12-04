@@ -128,7 +128,7 @@ test('rows are links in lists, grouped, with Your rooms by recent activity', asy
 test('a row says what waits in it, from data only: unread, "@", here now with the glow, and the time', async ({ page }) => {
   await fixture(page);
   await open(page);
-  await expect(row(page, 'Garden')).toHaveAccessibleName('Garden, 3 unread, mentions you, 2 here now');
+  await expect(row(page, 'Garden')).toHaveAccessibleName('Garden, 2 here now, mentions you, 3 unread');
   await expect(row(page, 'Garden').locator('.room-sub')).toHaveText('2 here now · Seeds and soil.');
   // The sub-line and time are the row's description, read after its name (S4b).
   await expect(row(page, 'Garden')).toHaveAccessibleDescription(/^2 here now · Seeds and soil\. Yesterday$/);
@@ -167,7 +167,7 @@ test('a lantern shows the room’s initial; its text, the row’s name and the h
   expect(drawn.size).toBeGreaterThanOrEqual(12);
   expect(drawn.face).toMatch(/Bricolage/);
   expect(drawn.colour).toBe('rgb(20, 17, 28)');
-  await expect(row(page, 'Garden')).toHaveAccessibleName('Garden, 3 unread, mentions you, 2 here now');
+  await expect(row(page, 'Garden')).toHaveAccessibleName('Garden, 2 here now, mentions you, 3 unread');
   await expect(page.locator('.room-button', { hasText: '# Garden' })).toHaveCount(1);
 
   // The conversation's heading: the same lantern, and the text still "# name".

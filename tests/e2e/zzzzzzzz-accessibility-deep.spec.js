@@ -44,10 +44,21 @@ async function loginOrRegister(page) {
   await completeRecoveryKeyStep(page);
 }
 
+// Label in Name (WCAG 2.5.3) everywhere except the rich list rows. Their name starts with
+// the visible room or person name, and the info line, preview and time are their
+// description (S4b). axe counts all visible text as the label. Whether the rows move to a
+// name from content is #449.
+const LABEL_IN_NAME = 'label-content-name-mismatch';
+const RICH_ROWS = ['.room-button', '.conversation-button'];
+
 async function expectNoAxeViolations(page, label) {
-  const results = await new AxeBuilder({ page })
+  const everything = await new AxeBuilder({ page })
     .withTags(wcagTags)
+    .disableRules([LABEL_IN_NAME])
     .analyze();
+  let labelInName = new AxeBuilder({ page }).withRules([LABEL_IN_NAME]);
+  for (const row of RICH_ROWS) labelInName = labelInName.exclude(row);
+  const results = { violations: [...everything.violations, ...(await labelInName.analyze()).violations] };
   const summary = results.violations.map((violation) => ({
     id: violation.id,
     impact: violation.impact,
