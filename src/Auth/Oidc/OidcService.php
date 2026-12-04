@@ -397,9 +397,13 @@ final class OidcService
         } catch (ApiException $exception) {
             throw new OidcRedirectException($returnTo, $exception->getMessage());
         }
+        // The same window as the native flow (#445): from the start of this attempt to now,
+        // with the skew on both sides. A provider that must report auth_time (Google, the
+        // central login) is refused without it; Twitch, which has none, relies on force_verify.
         $authTime = $claims['auth_time'] ?? null;
         $fresh = (!isset($claims['auth_time']) && !$provider->stepUpRequiresAuthTime())
-            || (is_int($authTime) && $authTime >= $startedAt - self::AUTH_TIME_SKEW_SECONDS);
+            || (is_int($authTime) && $authTime >= $startedAt - self::AUTH_TIME_SKEW_SECONDS
+                && $authTime <= time() + self::AUTH_TIME_SKEW_SECONDS);
         if ($this->userIdFor($provider->name, (string) $claims['sub']) !== $current->id || !$fresh) {
             $this->audit->log($current->id, 'auth.privileged_step_up_failed', 'user', (string) $current->id, ['method' => $provider->name], $ipAddress);
             throw new OidcRedirectException($returnTo, $fresh

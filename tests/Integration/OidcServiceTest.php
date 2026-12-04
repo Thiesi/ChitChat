@@ -197,12 +197,22 @@ final class OidcServiceTest extends DatabaseTestCase
         // An old provider session does not count.
         $this->provider->authTime = time() - 3600;
         $this->assertStepUpRefused($member, 'did not ask you to sign in again');
+        // Nor does a token that doesn't say when, or says a time in the future (#445).
+        $this->provider->authTime = null;
+        $this->assertStepUpRefused($member, 'did not ask you to sign in again');
+        $this->provider->authTime = time() + 3600;
+        $this->assertStepUpRefused($member, 'did not ask you to sign in again');
+        // The skew is allowed on both sides, as in the native flow.
+        $this->provider->authTime = time() + 30;
+        $query = $this->authorize('step_up', $member);
+        self::assertSame('/step-up-complete.php?confirmed=1', $this->oidc->complete(['state' => $query['state'], 'code' => 'c'], '127.0.0.2'));
+        unset($_SESSION['privileged_step_up']);
         // Nor does somebody else's provider account.
         $this->provider->authTime = time();
         $this->provider->subject = 'google-someone-else';
         $this->assertStepUpRefused($member, 'is not the one connected to your account');
         self::assertFalse(SessionManager::privilegedStepUpStatus($member, $this->config)['active']);
-        self::assertSame(2, (int) $this->pdo->query("SELECT COUNT(*) FROM audit_log WHERE action = 'auth.privileged_step_up_failed'")?->fetchColumn());
+        self::assertSame(4, (int) $this->pdo->query("SELECT COUNT(*) FROM audit_log WHERE action = 'auth.privileged_step_up_failed'")?->fetchColumn());
     }
 
     public function testRestoringThroughAProviderNeedsAClosingAccount(): void
@@ -302,6 +312,42 @@ final class OidcServiceTest extends DatabaseTestCase
         } catch (OidcRedirectException $exception) {
             self::assertStringContainsString($message, $exception->getMessage());
         }
+    }
+
+    public function testATwitchStepUpWithoutAuthTimeReliesOnItsScreenButAReportedTimeMustFit(): void
+    {
+        $oidc = $this->onlyProvider('twitch');
+        [, $member] = $this->users();
+        $this->provider->subject = 'twitch-member';
+        $this->signInAs($member);
+        $oidc->complete(['state' => $this->authorize('link', $member, $oidc, 'twitch')['state'], 'code' => 'c'], '127.0.0.2');
+
+        // Twitch reports no auth_time: its confirmation screen (force_verify) is the check.
+        $this->provider->authTime = null;
+        $query = $this->authorize('step_up', $member, $oidc, 'twitch');
+        self::assertSame('true', $query['force_verify']);
+        self::assertSame('/step-up-complete.php?confirmed=1', $oidc->complete(['state' => $query['state'], 'code' => 'c'], '127.0.0.2'));
+        unset($_SESSION['privileged_step_up']);
+        // A time that is reported must fall in the same window as Google's (#445).
+        $this->provider->authTime = time() + 3600;
+        $this->assertStepUpRefused($member, 'did not ask you to sign in again', $oidc, 'twitch');
+        $this->provider->authTime = time() - 3600;
+        $this->assertStepUpRefused($member, 'did not ask you to sign in again', $oidc, 'twitch');
+    }
+
+    /** An OidcService that offers only the given provider, at the fake provider. */
+    private function onlyProvider(string $name): OidcService
+    {
+        $config = $this->configWith([
+            'oidcProviders' => [$name => [
+                'client_id' => FakeProvider::CLIENT_ID,
+                'client_secret' => FakeProvider::CLIENT_SECRET,
+                'endpoint_override' => FakeProvider::ISSUER,
+            ]],
+            'oidcRedirectOrigin' => 'https://chat.test',
+        ]);
+
+        return new OidcService($this->pdo, $config, $this->provider);
     }
 
     /** The central login (#441): an OidcService that offers only NETWORK XXIII, at the fake provider. */

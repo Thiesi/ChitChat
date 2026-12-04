@@ -80,8 +80,10 @@ final class OidcProviderTest extends TestCase
         foreach (['google', 'twitch'] as $name) {
             self::assertTrue($this->provider($name)->grantsAccess([]), $name);
             self::assertTrue($this->provider($name)->offersPictures(), $name);
-            self::assertFalse($this->provider($name)->stepUpRequiresAuthTime(), $name);
         }
+        // Google's step-up must report auth_time too, as in the native flow (#445); Twitch has none.
+        self::assertTrue($this->provider('google')->stepUpRequiresAuthTime());
+        self::assertFalse($this->provider('twitch')->stepUpRequiresAuthTime());
     }
 
     /** @param array<string, array{client_id:string, client_secret:string, endpoint_override:string}> $providers */

@@ -125,13 +125,14 @@ final readonly class OidcProvider
     }
 
     /**
-     * Whether a step-up through this provider must report auth_time. The central
-     * login always does, and only auth_time shows that it asked again (#441).
-     * Twitch has no such claim; Google's web step-up keeps its old rule.
+     * Whether a step-up through this provider must report auth_time. Google (asked
+     * with max_age=0) and the central login (#441) always do, and only auth_time
+     * shows that they asked again; the native flow has required it all along (#445).
+     * Twitch has no such claim.
      */
     public function stepUpRequiresAuthTime(): bool
     {
-        return $this->name === 'networkxxiii';
+        return in_array($this->name, ['google', 'networkxxiii'], true);
     }
 
     /**
