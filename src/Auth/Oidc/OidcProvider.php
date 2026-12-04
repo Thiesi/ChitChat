@@ -30,7 +30,24 @@ final readonly class OidcProvider
             'token' => 'https://id.twitch.tv/oauth2/token',
             'jwks' => 'https://id.twitch.tv/oauth2/keys',
         ],
+        // The NetWork XXIII central login (Ory Hydra, #441). Copied from its live
+        // discovery document (https://login.networkxxiii.de/.well-known/openid-configuration),
+        // as read by ops on 2026-12-03. The issuer's trailing slash is part of it.
+        'networkxxiii' => [
+            'label' => 'NetWork XXIII',
+            'issuer' => 'https://login.networkxxiii.de/',
+            'authorization' => 'https://login.networkxxiii.de/oauth2/auth',
+            'token' => 'https://login.networkxxiii.de/oauth2/token',
+            'jwks' => 'https://login.networkxxiii.de/.well-known/jwks.json',
+        ],
     ];
+
+    /**
+     * The central login grants access per service and lists an account's grants in
+     * this ID-token claim; ChitChat's grant is SERVICE_GRANT (#441).
+     */
+    private const SERVICE_GRANT_CLAIM = 'nx_services';
+    private const SERVICE_GRANT = 'chitchat';
 
     /** @param list<string> $issuers */
     public function __construct(
@@ -88,6 +105,58 @@ final readonly class OidcProvider
         }
 
         return $provider;
+    }
+
+    public static function isKnown(string $name): bool
+    {
+        return isset(self::KNOWN[$name]);
+    }
+
+    /** A known provider's label, or its name for anything else (old rows, say). */
+    public static function labelFor(string $name): string
+    {
+        return self::KNOWN[$name]['label'] ?? $name;
+    }
+
+    /** Whether "Use my … picture" can fetch a picture from this provider. */
+    public function offersPictures(): bool
+    {
+        return $this->name !== 'networkxxiii';
+    }
+
+    /**
+     * Whether a step-up through this provider must report auth_time. The central
+     * login always does, and only auth_time shows that it asked again (#441).
+     * Twitch has no such claim; Google's web step-up keeps its old rule.
+     */
+    public function stepUpRequiresAuthTime(): bool
+    {
+        return $this->name === 'networkxxiii';
+    }
+
+    /**
+     * Whether verified ID-token claims allow this account into ChitChat. Only the
+     * central login grants access per service: its nx_services claim must be a list
+     * of strings that holds ChitChat's grant. Anything else, missing included, is no.
+     *
+     * @param array<string, mixed> $claims
+     */
+    public function grantsAccess(array $claims): bool
+    {
+        if ($this->name !== 'networkxxiii') {
+            return true;
+        }
+        $services = $claims[self::SERVICE_GRANT_CLAIM] ?? null;
+        if (!is_array($services) || !array_is_list($services)) {
+            return false;
+        }
+        foreach ($services as $service) {
+            if (!is_string($service)) {
+                return false;
+            }
+        }
+
+        return in_array(self::SERVICE_GRANT, $services, true);
     }
 
     public static function redirectUri(Config $config): string

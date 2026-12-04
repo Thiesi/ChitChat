@@ -14,7 +14,7 @@ Multipart form with the image in the `avatar` field, at most 5 MB; authenticatio
 
 ### Using the Google or Twitch picture
 
-`POST /api/v1/oidc/begin.php` with `{"provider":"google","purpose":"picture"}` (CSRF, signed in) starts one provider round trip that, unlike sign-in, asks for the picture: Google's `profile` scope, or Twitch's `picture` claim. Only a provider account connected to the signed-in account counts; every other claim the token carries (such as a name) is ignored. The server downloads the picture once, only from the provider's own image host over HTTPS (`*.googleusercontent.com`, `static-cdn.jtvnw.net`; no redirects, at most 5 MB, JPEG/PNG/WebP judged by content), keeps it for up to 15 minutes, and returns the browser to `/account.php?picture=ready` (or `?picture=failed&sign_in_error=…`). Audited as `account.avatar_imported`.
+`POST /api/v1/oidc/begin.php` with `{"provider":"google","purpose":"picture"}` (CSRF, signed in) starts one provider round trip that, unlike sign-in, asks for the picture: Google's `profile` scope, or Twitch's `picture` claim. Only a provider account connected to the signed-in account counts; every other claim the token carries (such as a name) is ignored. The server downloads the picture once, only from the provider's own image host over HTTPS (`*.googleusercontent.com`, `static-cdn.jtvnw.net`; no redirects, at most 5 MB, JPEG/PNG/WebP judged by content), keeps it for up to 15 minutes, and returns the browser to `/account.php?picture=ready` (or `?picture=failed&sign_in_error=…`). Audited as `account.avatar_imported`. The NetWork XXIII central login serves no pictures: `purpose: "picture"` with `networkxxiii` is `400 validation_error`.
 
 ### `GET /api/v1/account/avatar/imported.php`
 
@@ -84,13 +84,13 @@ Requires authentication.
 
 ```json
 {
-  "providers": [{ "id": "google", "label": "Google" }],
+  "providers": [{ "id": "google", "label": "Google", "picture_import": true }],
   "identities": [{ "provider": "google", "label": "Google", "linked_at": "2026-10-04T12:00:00+00:00", "last_used_at": null }],
   "has_password": true
 }
 ```
 
-`providers` lists the providers this installation offers; `has_password` is `false` for an account created through Google or Twitch that has not set a password.
+`providers` lists the providers this installation offers; `picture_import` (#441) says whether "Use my … picture" can fetch from it (`false` for `networkxxiii`). `has_password` is `false` for an account created through Google or Twitch that has not set a password.
 
 ### `POST /api/v1/account/identities/unlink.php`
 

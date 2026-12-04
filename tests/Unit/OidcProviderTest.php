@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ChitChat\Tests\Unit;
 
 use ChitChat\Auth\Oidc\OidcProvider;
+use ChitChat\Config;
 use PHPUnit\Framework\TestCase;
 
 final class OidcProviderTest extends TestCase
@@ -45,6 +46,59 @@ final class OidcProviderTest extends TestCase
         self::assertSame('http://127.0.0.1:9177/picture.png', $mock->pictureUrl('http://127.0.0.1:9177/picture.png'));
         self::assertNull($mock->pictureUrl('http://127.0.0.1:9178/picture.png'));
         self::assertNull($mock->pictureUrl('https://lh3.googleusercontent.com/a/x'));
+    }
+
+    public function testTheCentralLoginUsesItsDiscoveryEndpointsAndExactIssuer(): void
+    {
+        $provider = OidcProvider::configured($this->config(['networkxxiii' => [
+            'client_id' => 'chitchat', 'client_secret' => 'secret', 'endpoint_override' => '',
+        ]]))['networkxxiii'];
+        self::assertSame('NetWork XXIII', $provider->label);
+        // The trailing slash is part of the issuer, and no other form is accepted.
+        self::assertSame(['https://login.networkxxiii.de/'], $provider->issuers);
+        self::assertSame('https://login.networkxxiii.de/oauth2/auth', $provider->authorizationEndpoint);
+        self::assertSame('https://login.networkxxiii.de/oauth2/token', $provider->tokenEndpoint);
+        self::assertSame('https://login.networkxxiii.de/.well-known/jwks.json', $provider->jwksUri);
+        self::assertFalse($provider->offersPictures());
+        self::assertTrue($provider->stepUpRequiresAuthTime());
+        self::assertNull($provider->pictureUrl('https://login.networkxxiii.de/picture.png'));
+        self::assertSame('NetWork XXIII', OidcProvider::labelFor('networkxxiii'));
+        self::assertSame('Twitch', OidcProvider::labelFor('twitch'));
+        self::assertSame('other', OidcProvider::labelFor('other'));
+    }
+
+    public function testOnlyTheCentralLoginChecksAServiceGrant(): void
+    {
+        $central = $this->provider('networkxxiii');
+        self::assertTrue($central->grantsAccess(['nx_services' => ['chitchat']]));
+        self::assertTrue($central->grantsAccess(['nx_services' => ['newsstand', 'chitchat', 'edict']]));
+        foreach ([[], ['nx_services' => null], ['nx_services' => []], ['nx_services' => 'chitchat'],
+            ['nx_services' => ['newsstand']], ['nx_services' => ['chitchat', 1]], ['nx_services' => ['chitchat' => 'chitchat']],
+            ['nx_services' => [['chitchat']]], ['nx_services' => ['CHITCHAT']], ['nx_services' => [' chitchat']]] as $claims) {
+            self::assertFalse($central->grantsAccess($claims), json_encode($claims, JSON_THROW_ON_ERROR));
+        }
+        foreach (['google', 'twitch'] as $name) {
+            self::assertTrue($this->provider($name)->grantsAccess([]), $name);
+            self::assertTrue($this->provider($name)->offersPictures(), $name);
+            self::assertFalse($this->provider($name)->stepUpRequiresAuthTime(), $name);
+        }
+    }
+
+    /** @param array<string, array{client_id:string, client_secret:string, endpoint_override:string}> $providers */
+    private function config(array $providers): Config
+    {
+        $base = Config::fromEnvironment();
+        $arguments = [];
+        foreach ((new \ReflectionClass(Config::class))->getConstructor()?->getParameters() ?? [] as $parameter) {
+            $name = $parameter->getName();
+            $arguments[$name] = match ($name) {
+                'oidcProviders' => $providers,
+                'oidcRedirectOrigin' => 'https://chat.test',
+                default => $base->{$name},
+            };
+        }
+
+        return new Config(...$arguments);
     }
 
     private function provider(string $name, ?string $override = null): OidcProvider

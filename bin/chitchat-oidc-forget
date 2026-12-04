@@ -1,0 +1,41 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+// Forgets a sign-in provider account that was deleted there (#441):
+//   php bin/chitchat-oidc-forget <provider> <subject>
+// The NetWork XXIII account tool calls it with `networkxxiii` and the account's sub.
+// Exit 0: forgotten, or nothing to forget (safe to repeat). Exit 2: bad arguments.
+// Exit 1: anything else. Prints the ChitChat account number, never the subject.
+
+require dirname(__DIR__) . '/vendor/autoload.php';
+
+if (count($argv) !== 3) {
+    fwrite(STDERR, "Usage: php bin/chitchat-oidc-forget <provider> <subject>\n");
+    exit(2);
+}
+[, $provider, $subject] = $argv;
+
+try {
+    /** @var ChitChat\Config $config */
+    $config = require dirname(__DIR__) . '/bootstrap/app.php';
+    $result = (new ChitChat\Auth\Oidc\IdentityForgetter(ChitChat\Database::connect($config)))->forget($provider, $subject);
+} catch (InvalidArgumentException $error) {
+    fwrite(STDERR, $error->getMessage() . "\n");
+    exit(2);
+} catch (Throwable) {
+    // Never dump a trace or SQL detail into the account tool's logs.
+    fwrite(STDERR, "Forgetting the sign-in failed. Nothing was changed.\n");
+    exit(1);
+}
+
+if (!$result['forgotten']) {
+    fwrite(STDOUT, "Nothing to forget: no ChitChat account is connected to that {$provider} account.\n");
+    exit(0);
+}
+fwrite(STDOUT, "Forgotten: the {$provider} account is disconnected from ChitChat account {$result['user_id']}, and its ChitChat sessions have ended.\n");
+if ($result['last_sign_in_method']) {
+    fwrite(STDOUT, "That was the account's only way to sign in: it has no password and no other provider. The account itself was kept.\n");
+}
+exit(0);

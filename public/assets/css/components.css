@@ -373,7 +373,7 @@ form:has(.attachment-selection > button:not(.hidden)) .attachment-button {
   .danger-button { padding-inline: 0.7rem; }
 }
 
-/* Google and Twitch buttons carry their logo before the text. The doubled
+/* Sign-in provider buttons carry their logo before the text. The doubled
    class outranks a.secondary-button and similar display rules. */
 .has-provider-icon.has-provider-icon {
   display: inline-flex;

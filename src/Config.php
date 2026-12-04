@@ -213,7 +213,7 @@ final readonly class Config
     }
 
     /**
-     * Google and Twitch sign-in, each enabled only when both its client ID
+     * NetWork XXIII, Google and Twitch sign-in, each enabled only when both its client ID
      * and secret are set. An endpoint override (for a local mock provider)
      * is refused outside development and test environments.
      *
@@ -222,7 +222,10 @@ final readonly class Config
     private static function oidcProviders(string $environment): array
     {
         $providers = [];
-        foreach (['google', 'twitch'] as $name) {
+        // This order is the order of the sign-in buttons everywhere, the native
+        // app's sign_in_providers included. The central login comes first: the
+        // owner's standard for every NetWork XXIII service (#441).
+        foreach (['networkxxiii', 'google', 'twitch'] as $name) {
             $prefix = strtoupper($name) . '_OIDC_';
             $clientId = self::env($prefix . 'CLIENT_ID', '');
             $clientSecret = self::env($prefix . 'CLIENT_SECRET', '');

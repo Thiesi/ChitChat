@@ -19,7 +19,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     submit.textContent = hasPassword ? 'Change password' : 'Set a password';
     intro.textContent = hasPassword
       ? 'Changing your password signs you out everywhere else.'
-      : 'You sign in with Google or Twitch. Set a password to also sign in with your username.';
+      : 'You sign in with another service. Set a password to also sign in with your username.';
   };
 
   form.addEventListener('submit', async (event) => {

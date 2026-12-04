@@ -1,5 +1,6 @@
-// The Account page's "Sign-in methods" card: connect or disconnect Google and
-// Twitch. Connecting leaves for the provider and comes back here.
+// The Account page's "Sign-in methods" card: connect or disconnect the
+// installation's sign-in providers. Connecting leaves for the provider and
+// comes back here.
 import { apiGet, apiPost } from './api.js';
 import { formatDateTime } from './datetime.js';
 import { withProviderIcon } from './provider-icons.js';
@@ -22,6 +23,8 @@ window.addEventListener('DOMContentLoaded', async () => {
     window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}`);
   }
 
+  // Each provider's label, from the server, for the message after connecting.
+  const labels = new Map();
   const render = async () => {
     let response;
     try {
@@ -30,6 +33,7 @@ window.addEventListener('DOMContentLoaded', async () => {
       return;
     }
     const providers = Array.isArray(response.providers) ? response.providers : [];
+    for (const provider of providers) labels.set(provider.id, provider.label);
     card.classList.toggle('hidden', providers.length === 0);
     const identities = new Map((response.identities ?? []).map((identity) => [identity.provider, identity]));
     list.replaceChildren();
@@ -80,7 +84,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   if (failure) {
     status.textContent = failure;
   } else if (connected) {
-    const label = { google: 'Google', twitch: 'Twitch' }[connected] ?? connected;
+    const label = labels.get(connected) ?? connected;
     status.textContent = `${label} is now connected. You can use it to sign in.`;
   }
 });

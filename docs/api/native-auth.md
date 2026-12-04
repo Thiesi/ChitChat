@@ -3,7 +3,7 @@
 API v1 is additive. Check `session.php` → `capabilities.native_auth_handoff === true`
 before offering this flow. A missing or false flag means unavailable. The flag
 requires an explicitly configured HTTPS `APP_ORIGIN`, a matching
-`OIDC_REDIRECT_ORIGIN`, an enabled Google/Twitch provider, trusted
+`OIDC_REDIRECT_ORIGIN`, an enabled sign-in provider (NetWork XXIII, Google or Twitch), trusted
 `NATIVE_ANDROID_APPS`, and the integrated browser confirmation page. It does not
 attest the running APK or prove Android Digital Asset Links delivery.
 

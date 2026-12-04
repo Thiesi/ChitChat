@@ -21,7 +21,11 @@ Endpoint::run($config, static function () use ($config): ApiResult {
     $service = new OidcService($pdo, $config);
 
     return ApiResult::ok([
-        'providers' => $service->providers(),
+        // Which providers "Use my … picture" can fetch from (#441); discovery keeps {id, label}.
+        'providers' => array_map(
+            static fn (array $provider): array => [...$provider, 'picture_import' => \ChitChat\Auth\Oidc\OidcProvider::require($config, $provider['id'])->offersPictures()],
+            $service->providers(),
+        ),
         'identities' => $service->identities($actor->id),
         'has_password' => $users->hasPassword($actor->id),
     ]);

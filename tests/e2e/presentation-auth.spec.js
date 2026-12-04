@@ -306,6 +306,31 @@ test('parity: guest start, the provider link, the honeypot out of reach, and res
   await expect(page.locator('.lockup.lockup-horizontal')).toBeVisible();
 });
 
+for (const scheme of ['light', 'dark']) {
+  test(`${scheme}: the NetWork XXIII button comes first, with the red 23, and passes axe in forced colours too`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    // The server lists the providers in the owner's order (#441): the central login first.
+    await fixture(page, { session: { sign_in_providers: [
+      { id: 'networkxxiii', label: 'NetWork XXIII' }, { id: 'google', label: 'Google' }, { id: 'twitch', label: 'Twitch' },
+    ] } });
+    await open(page);
+    const links = page.locator('#auth-shell a[href^="/api/v1/oidc/start.php"]');
+    await expect(links).toHaveText(['Continue with NetWork XXIII', 'Continue with Google', 'Continue with Twitch']);
+    const central = page.getByRole('link', { name: 'Continue with NetWork XXIII' });
+    await expect(central).toHaveAttribute('href', '/api/v1/oidc/start.php?provider=networkxxiii');
+    // Decorative and in the brand's own red: the text names the provider.
+    const mark = central.locator('svg.provider-icon');
+    await expect(mark).toHaveAttribute('aria-hidden', 'true');
+    await expect(mark.locator('path')).toHaveCount(1);
+    await expect(mark.locator('path')).toHaveAttribute('fill', '#cd2127');
+    await axe(page, `${scheme} providers`);
+    await page.emulateMedia({ colorScheme: scheme, forcedColors: 'active' });
+    await axe(page, `${scheme} providers, forced colours`);
+    await page.setViewportSize({ width: 320, height: 740 });
+    await noOverflow(page);
+  });
+}
+
 test('MFA after a password: the authenticator code first, then passkey, then a recovery code; no toggle on the code', async ({ page }) => {
   await fixture(page, { overrides: { 'login.php': { mfa_required: true, methods: ['totp', 'passkey'] } } });
   await open(page);

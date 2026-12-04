@@ -227,7 +227,10 @@ window.addEventListener('DOMContentLoaded', async () => {
     } catch {
       return;
     }
-    const configured = new Map((methods.providers ?? []).map((provider) => [provider.id, provider.label]));
+    // Only providers that have pictures to give (#441: the central login has none).
+    const configured = new Map((methods.providers ?? [])
+      .filter((provider) => provider.picture_import !== false)
+      .map((provider) => [provider.id, provider.label]));
     for (const identity of methods.identities ?? []) {
       const label = configured.get(identity.provider);
       if (!label) continue;

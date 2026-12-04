@@ -43,7 +43,7 @@ sign-in and remain present for members and guests; every existing v1 field stays
   It describes configured server support, not proof of Digital Asset Links
   deployment or trust in any particular APK. See the [MFA API](mfa.md#native-android-passkey-clients).
 - **native_auth_handoff** is true only with trusted Android apps, an enabled
-  Google/Twitch provider, explicit HTTPS **APP_ORIGIN**, the same
+  sign-in provider, explicit HTTPS **APP_ORIGIN**, the same
   **OIDC_REDIRECT_ORIGIN**, and the integrated browser confirmation page.
   It describes server support, not APK attestation, app delivery or a completed
   sign-in. See [Native browser authentication](native-auth.md).

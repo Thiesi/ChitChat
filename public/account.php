@@ -353,7 +353,7 @@ $appName = htmlspecialchars(\ChitChat\Admin\ApplicationNameService::resolve($con
           <div>
             <h3 id="sign-in-methods-heading">Sign-in methods</h3>
           </div>
-          <p>Sign in with Google or Twitch instead of your password.</p>
+          <p>Sign in with an account from another service instead of your password.</p>
           <details class="you-more">
             <summary>Learn more<span class="visually-hidden"> about sign-in methods</span></summary>
             <p>ChitChat only receives an account number from the provider: no email address, name or picture.</p>
