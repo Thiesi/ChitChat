@@ -103,19 +103,25 @@ final class IdTokenVerifier
         return null;
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * The top level as an array. Nested JSON objects stay objects and JSON arrays stay
+     * arrays, so a claim such as nx_services keeps its exact JSON type: {"0":"chitchat"}
+     * can't pass for ["chitchat"] (#441).
+     *
+     * @return array<string, mixed>
+     */
     private function json(string $encoded): array
     {
         try {
-            $decoded = json_decode($this->base64Url($encoded), true, 32, JSON_THROW_ON_ERROR);
+            $decoded = json_decode($this->base64Url($encoded), false, 32, JSON_THROW_ON_ERROR);
         } catch (JsonException) {
             throw $this->invalid('The sign-in token is malformed.');
         }
-        if (!is_array($decoded)) {
+        if (!$decoded instanceof \stdClass) {
             throw $this->invalid('The sign-in token is malformed.');
         }
 
-        return $decoded;
+        return get_object_vars($decoded);
     }
 
     private function base64Url(string $value): string

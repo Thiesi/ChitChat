@@ -6,6 +6,10 @@ The project uses semantic versioning. Release-candidate versions are pre-release
 
 ## [Unreleased]
 
+### Added
+
+- Sign in with the NetWork XXIII central login, a third fixed OpenID Connect provider (`networkxxiii`, "Continue with NetWork XXIII", with its red 23). It's off until `NETWORKXXIII_OIDC_CLIENT_ID` and `_SECRET` are set, requests only `openid`, and lets in only accounts whose `nx_services` claim lists `chitchat`: anyone else is refused on every round trip and audited as `auth.oidc_service_denied`. A step-up through it must carry a fresh `auth_time`. The central login's account tool calls `bin/chitchat-oidc-forget networkxxiii <sub>` when it deletes an account: it disconnects the identity and ends that account's ChitChat sessions, keeps the account, and is safe to repeat. Sign-in buttons now come in the order NetWork XXIII, Google, Twitch. Migration `0065` allows the new provider name. API: `sign_in_providers` may list `{"id":"networkxxiii","label":"NetWork XXIII"}` first, and `account/identities/list.php` adds `picture_import` to each provider (#441).
+
 ## [3.17.0] - 2026-12-04
 
 An installation can present itself in its own words: hosted legal notice and terms of service, document languages and translations, a sign-in description, and hiding "on ChitChat". Two forward-only migrations (`0063`, `0064`), so back up before upgrading. No configuration changes, additive API changes only, and nobody is signed out. Until the new settings are filled in, nothing visible changes apart from two small fixes. See the [`v3.17.0` release notes](docs/releases/v3.17.0.md).

@@ -136,7 +136,7 @@ SQL, ['marker' => json_encode(['claim' => hash('sha256', $claim)], JSON_THROW_ON
     private function verifyAndStage(array $snapshot, #[\SensitiveParameter] array $query, #[\SensitiveParameter] string $claim, string $ip): void
     {
         try {
-            $verified = (new OidcService($this->pdo, $this->config, $this->http))->verifyCallback($query);
+            $verified = (new OidcService($this->pdo, $this->config, $this->http))->verifyCallback($query, $ip);
             if ($verified->nativeTransaction !== $snapshot['id'] || $verified->purpose !== $snapshot['purpose']
                 || $verified->provider->name !== $snapshot['provider']
                 || $verified->userId !== (in_array($snapshot['purpose'], ['link', 'step_up', 'picture'], true) ? (int) $snapshot['user_id'] : null)) {

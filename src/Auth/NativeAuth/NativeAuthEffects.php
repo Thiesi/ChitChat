@@ -73,7 +73,8 @@ final readonly class NativeAuthEffects
                     if ((new MfaService($this->pdo, $this->config))->requiresMfaForLogin($user)) {
                         throw new ApiException(403, 'passkey_step_up_required', 'Use your passkey or recovery code in the app.');
                     }
-                    if (($provider === 'google' && $proof['auth_time'] === null)
+                    // Google and the central login (#441) always report auth_time on a step-up.
+                    if ((in_array($provider, ['google', 'networkxxiii'], true) && $proof['auth_time'] === null)
                         || ($proof['auth_time'] !== null && ($proof['auth_time'] < $proof['started_at'] - 60
                             || $proof['auth_time'] > $this->guard->now()->getTimestamp() + 60))) {
                         throw new ApiException(403, 'provider_reauthentication_required', 'Confirm with the provider again.');

@@ -154,7 +154,7 @@ final class OidcServiceTest extends DatabaseTestCase
         self::assertNull($this->oidc->pendingSignUp());
         $_SESSION['oidc_sign_up'] = ['provider' => 'google', 'subject' => 'later', 'created_at' => time()];
         $this->oidc->cancelSignUp();
-        $this->expectExceptionObject(new ApiException(400, 'oidc_sign_up_expired', 'This sign-up has expired. Please continue with Google or Twitch again.'));
+        $this->expectExceptionObject(new ApiException(400, 'oidc_sign_up_expired', 'This sign-up has expired. Please continue with your sign-in provider again.'));
         $this->oidc->completeSignUp('Latecomer', null, '127.0.0.3');
     }
 
@@ -263,11 +263,12 @@ final class OidcServiceTest extends DatabaseTestCase
         }
     }
 
-    private function assertStepUpRefused(AuthenticatedUser $user, string $message): void
+    private function assertStepUpRefused(AuthenticatedUser $user, string $message, ?OidcService $oidc = null, string $provider = 'google'): void
     {
-        $state = $this->authorize('step_up', $user)['state'];
+        $oidc ??= $this->oidc;
+        $state = $this->authorize('step_up', $user, $oidc, $provider)['state'];
         try {
-            $this->oidc->complete(['state' => $state, 'code' => 'c'], '127.0.0.2');
+            $oidc->complete(['state' => $state, 'code' => 'c'], '127.0.0.2');
             self::fail("Expected: {$message}");
         } catch (OidcRedirectException $exception) {
             self::assertSame('/step-up-complete.php', $exception->returnTo);
@@ -281,9 +282,9 @@ final class OidcServiceTest extends DatabaseTestCase
      *
      * @return array<string, string>
      */
-    private function authorize(string $purpose, ?AuthenticatedUser $user): array
+    private function authorize(string $purpose, ?AuthenticatedUser $user, ?OidcService $oidc = null, string $provider = 'google'): array
     {
-        parse_str((string) parse_url($this->oidc->begin('google', $purpose, $user), PHP_URL_QUERY), $query);
+        parse_str((string) parse_url(($oidc ?? $this->oidc)->begin($provider, $purpose, $user), PHP_URL_QUERY), $query);
         $this->provider->nonce = (string) $query['nonce'];
         $this->provider->challenge = (string) $query['code_challenge'];
 
@@ -303,6 +304,161 @@ final class OidcServiceTest extends DatabaseTestCase
         }
     }
 
+    /** The central login (#441): an OidcService that offers only NetWork XXIII, at the fake provider. */
+    private function networkXxiii(): OidcService
+    {
+        $config = $this->configWith([
+            'oidcProviders' => ['networkxxiii' => [
+                'client_id' => FakeProvider::CLIENT_ID,
+                'client_secret' => FakeProvider::CLIENT_SECRET,
+                'endpoint_override' => FakeProvider::ISSUER,
+            ]],
+            'oidcRedirectOrigin' => 'https://chat.test',
+        ]);
+
+        return new OidcService($this->pdo, $config, $this->provider);
+    }
+
+    public function testTheCentralLoginLetsInOnlyAccountsWithTheChitChatGrant(): void
+    {
+        $oidc = $this->networkXxiii();
+        [, $member] = $this->users();
+        $this->provider->subject = 'nx-member';
+        $this->signInAs($member);
+        // The list holds all of the account's grants; ChitChat's is one of them.
+        $this->provider->extraClaims = ['nx_services' => ['newsstand', 'chitchat', 'edict']];
+        $query = $this->authorize('link', $member, $oidc, 'networkxxiii');
+        self::assertSame('openid', $query['scope'], 'Only openid: nx_services comes with every ID token.');
+        self::assertSame('/account.php?connected=networkxxiii', $oidc->complete(['state' => $query['state'], 'code' => 'c'], '127.0.0.2'));
+        self::assertSame('NetWork XXIII', $oidc->identities($member->id)[0]['label']);
+
+        $refusals = [
+            'no claim' => [],
+            'other services only' => ['nx_services' => ['newsstand', 'edict']],
+            'a string' => ['nx_services' => 'chitchat'],
+            'a space-separated string' => ['nx_services' => 'newsstand chitchat'],
+            'a non-string entry' => ['nx_services' => ['chitchat', 5]],
+            'an object' => ['nx_services' => ['chitchat' => true]],
+            'null' => ['nx_services' => null],
+            'a near miss' => ['nx_services' => ['ChitChat', 'chitchat ']],
+        ];
+        $expected = 0;
+        foreach ($refusals as $case => $claims) {
+            $this->provider->extraClaims = $claims;
+            foreach (['link', 'step_up'] as $purpose) {
+                $this->provider->authTime = time();
+                $state = $this->authorize($purpose, $member, $oidc, 'networkxxiii')['state'];
+                $this->assertNoAccess($oidc, $state, $case, $purpose === 'link' ? '/account.php' : '/step-up-complete.php');
+                $expected++;
+            }
+        }
+        $_SESSION = [];
+        $this->provider->extraClaims = ['nx_services' => ['newsstand']];
+        foreach (['login', 'restore'] as $purpose) {
+            $state = $this->authorize($purpose, null, $oidc, 'networkxxiii')['state'];
+            $this->assertNoAccess($oidc, $state, $purpose, $purpose === 'login' ? '/' : '/restore-account.php');
+            $expected++;
+        }
+        self::assertArrayNotHasKey('auth', $_SESSION, 'A refused sign-in signs nobody in.');
+        self::assertArrayNotHasKey('oidc_sign_up', $_SESSION, 'Nor offers a sign-up.');
+
+        $audits = $this->pdo->query("SELECT actor_user_id, metadata_json::text AS metadata FROM audit_log WHERE action = 'auth.oidc_service_denied' ORDER BY id")?->fetchAll();
+        self::assertIsArray($audits);
+        self::assertCount($expected, $audits);
+        self::assertSame($member->id, (int) $audits[0]['actor_user_id']);
+        self::assertNull($audits[$expected - 1]['actor_user_id'], 'A refused sign-in has no actor.');
+        foreach ($audits as $audit) {
+            $metadata = json_decode((string) $audit['metadata'], true, 8, JSON_THROW_ON_ERROR);
+            self::assertIsArray($metadata);
+            ksort($metadata);
+            // jsonb keeps no key order, so compare sorted.
+            self::assertSame(['provider', 'purpose'], array_keys($metadata), 'No subject and no claims in the audit.');
+            self::assertSame('networkxxiii', $metadata['provider']);
+        }
+
+        // With the grant, the connected account signs in. Signing in rotates the
+        // session identifier, which needs an active PHP session on the CLI too.
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            session_id(bin2hex(random_bytes(16)));
+            session_start();
+        }
+        $_SESSION = [];
+        try {
+            $this->provider->extraClaims = ['nx_services' => ['chitchat']];
+            $state = $this->authorize('login', null, $oidc, 'networkxxiii')['state'];
+            self::assertSame('/', $oidc->complete(['state' => $state, 'code' => 'c'], '127.0.0.2'));
+            self::assertSame($member->id, $_SESSION['auth']['user_id']);
+        } finally {
+            session_write_close();
+        }
+    }
+
+    public function testTheCentralLoginsNativeProofIsRefusedWithoutTheGrantToo(): void
+    {
+        $oidc = $this->networkXxiii();
+        $this->provider->extraClaims = ['nx_services' => ['newsstand']];
+        parse_str((string) parse_url($oidc->begin('networkxxiii', 'login', null,
+            \ChitChat\Auth\NativeAuth\NativeAuthConfiguration::token()), PHP_URL_QUERY), $query);
+        $this->provider->nonce = (string) $query['nonce'];
+        $this->provider->challenge = (string) $query['code_challenge'];
+        try {
+            $oidc->verifyCallback(['state' => $query['state'], 'code' => 'c'], '192.0.2.1');
+            self::fail('A native proof without the grant must be refused.');
+        } catch (OidcRedirectException $exception) {
+            self::assertSame('/native-auth.php', $exception->returnTo);
+            self::assertSame("Your NetWork XXIII account doesn't have access to ChitChat.", $exception->getMessage());
+        }
+    }
+
+    public function testAStepUpThroughTheCentralLoginMustShowItAskedAgain(): void
+    {
+        $oidc = $this->networkXxiii();
+        [, $member] = $this->users();
+        $this->provider->subject = 'nx-member';
+        $this->provider->extraClaims = ['nx_services' => ['chitchat']];
+        $this->signInAs($member);
+        $oidc->complete(['state' => $this->authorize('link', $member, $oidc, 'networkxxiii')['state'], 'code' => 'c'], '127.0.0.2');
+
+        $query = $this->authorize('step_up', $member, $oidc, 'networkxxiii');
+        self::assertSame('login', $query['prompt']);
+        self::assertSame('0', $query['max_age']);
+        self::assertArrayNotHasKey('force_verify', $query);
+        // Without auth_time nothing shows that the password was asked for again.
+        $this->provider->authTime = null;
+        $this->assertStepUpRefused($member, 'did not ask you to sign in again', $oidc, 'networkxxiii');
+        $this->provider->authTime = time() - 3600;
+        $this->assertStepUpRefused($member, 'did not ask you to sign in again', $oidc, 'networkxxiii');
+
+        $this->provider->authTime = time();
+        $query = $this->authorize('step_up', $member, $oidc, 'networkxxiii');
+        self::assertSame('/step-up-complete.php?confirmed=1', $oidc->complete(['state' => $query['state'], 'code' => 'c'], '127.0.0.2'));
+        self::assertSame('networkxxiii', SessionManager::privilegedStepUpStatus($member, $this->config)['method']);
+    }
+
+    public function testTheCentralLoginHasNoPictureToFetch(): void
+    {
+        $oidc = $this->networkXxiii();
+        [, $member] = $this->users();
+        $this->signInAs($member);
+        try {
+            $oidc->begin('networkxxiii', 'picture', $member);
+            self::fail('The central login has no picture round trip.');
+        } catch (ApiException $exception) {
+            self::assertSame('validation_error', $exception->errorCode);
+        }
+        self::assertArrayNotHasKey('oidc_flows', $_SESSION);
+    }
+
+    private function assertNoAccess(OidcService $oidc, string $state, string $case, string $returnTo): void
+    {
+        try {
+            $oidc->complete(['state' => $state, 'code' => 'c'], '127.0.0.2');
+            self::fail("Expected no access: {$case}");
+        } catch (OidcRedirectException $exception) {
+            self::assertSame("Your NetWork XXIII account doesn't have access to ChitChat.", $exception->getMessage(), $case);
+            self::assertSame($returnTo, $exception->returnTo, $case);
+        }
+    }
 
     public function testNativeVerificationStagesNoWebEffectsAndCannotFallThroughToWebCompletion(): void
     {
@@ -318,7 +474,7 @@ final class OidcServiceTest extends DatabaseTestCase
             $this->provider->nonce = (string) $query['nonce'];
             $this->provider->challenge = (string) $query['code_challenge'];
             self::assertStringStartsWith('native.', $query['state']);
-            $verified = $this->oidc->verifyCallback(['state' => $query['state'], 'code' => 'verified-code']);
+            $verified = $this->oidc->verifyCallback(['state' => $query['state'], 'code' => 'verified-code'], '192.0.2.1');
             self::assertSame($transaction, $verified->nativeTransaction);
             self::assertSame($purpose, $verified->purpose);
             self::assertSame($this->provider->subject, $verified->claims['sub']);
@@ -397,6 +553,8 @@ final class FakeProvider implements OidcHttpClient
     public ?string $nonceOverride = null;
     public ?int $authTime = null;
     public ?string $pictureClaim = null;
+    /** @var ?array<string, mixed> claims added to the next ID tokens, such as nx_services */
+    public ?array $extraClaims = null;
     public int $keyFetches = 0;
     private \OpenSSLAsymmetricKey $key;
 
@@ -427,6 +585,9 @@ final class FakeProvider implements OidcHttpClient
         ];
         if ($this->authTime !== null) {
             $claims['auth_time'] = $this->authTime;
+        }
+        if ($this->extraClaims !== null) {
+            $claims = [...$claims, ...$this->extraClaims];
         }
         if ($this->pictureClaim !== null) {
             $claims['picture'] = $this->pictureClaim;

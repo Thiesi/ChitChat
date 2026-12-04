@@ -88,6 +88,21 @@ final class IdTokenVerifierTest extends TestCase
         $this->assertRefused('not-a-token', 'oidc_invalid_token');
     }
 
+    public function testClaimsKeepTheirJsonTypeSoAnObjectCannotPassForAList(): void
+    {
+        $central = new OidcProvider('networkxxiii', 'NetWork XXIII', 'chitchat-client', 'secret', ['https://accounts.google.com'],
+            'https://idp.test/authorize', 'https://idp.test/token', 'https://idp.test/keys');
+        $list = $this->verify($this->token(['nx_services' => ['newsstand', 'chitchat']]));
+        self::assertSame(['newsstand', 'chitchat'], $list['nx_services']);
+        self::assertTrue($central->grantsAccess($list));
+        // {"0":"chitchat"} is an object, not a list.
+        $object = $this->verify($this->token(['nx_services' => (object) ['0' => 'chitchat']]));
+        self::assertIsObject($object['nx_services']);
+        self::assertFalse($central->grantsAccess($object));
+        // The standard claims read as before.
+        self::assertSame('subject-123', $list['sub']);
+    }
+
     /** @return array<string, mixed> */
     private function verify(string $token): array
     {

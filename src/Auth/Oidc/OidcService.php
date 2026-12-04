@@ -22,7 +22,7 @@ use PDOException;
 use RuntimeException;
 
 /**
- * Signing in with Google or Twitch via OpenID Connect: the authorization-code
+ * Signing in with NetWork XXIII, Google or Twitch via OpenID Connect: the authorization-code
  * flow with PKCE, a state bound to this browser session, and a nonce bound
  * into the ID token. Only the "openid" scope is requested and only the
  * provider plus its subject identifier is stored.
@@ -90,6 +90,9 @@ final class OidcService
         if (!in_array($purpose, self::PURPOSES, true) || $needsUser !== ($user !== null)) {
             throw new ApiException(400, 'validation_error', 'Unsupported sign-in purpose.');
         }
+        if ($purpose === 'picture' && !$provider->offersPictures()) {
+            throw new ApiException(400, 'validation_error', sprintf('%s has no profile picture to use.', $provider->label));
+        }
 
         if ($nativeTransaction === null && in_array($purpose, ['login', 'restore'], true)) {
             \ChitChat\Auth\NativeAuth\NativeAuthSession::invalidate();
@@ -125,7 +128,12 @@ final class OidcService
             // Ask for a fresh sign-in, not a silent pass on an old provider
             // session. Google reports auth_time, which complete() then checks;
             // Twitch has no such claim, so it shows its confirmation screen.
+            // The central login asks for the password (and TOTP) again on
+            // prompt=login; its auth_time, which must be fresh, is what proves it.
             if ($provider->name === 'google') {
+                $parameters['max_age'] = '0';
+            } elseif ($provider->name === 'networkxxiii') {
+                $parameters['prompt'] = 'login';
                 $parameters['max_age'] = '0';
             } else {
                 $parameters['force_verify'] = 'true';
@@ -149,7 +157,7 @@ final class OidcService
      *
      * @param array<string, mixed> $query
      */
-    public function verifyCallback(array $query): OidcVerification
+    public function verifyCallback(array $query, string $ipAddress): OidcVerification
     {
         $state = is_string($query['state'] ?? null) ? $query['state'] : '';
         $flows = $this->pendingFlows();
@@ -174,6 +182,14 @@ final class OidcService
         } catch (ApiException $exception) {
             throw new OidcRedirectException($returnTo, $exception->getMessage());
         }
+        // Every purpose, the native flow's included, passes here (#441).
+        if (!$provider->grantsAccess($claims)) {
+            // The provider and purpose only: no subject and no claims in the audit.
+            $this->audit->log($flow['user_id'], 'auth.oidc_service_denied', 'user',
+                $flow['user_id'] === null ? null : (string) $flow['user_id'],
+                ['provider' => $provider->name, 'purpose' => $flow['purpose']], $ipAddress);
+            throw new OidcRedirectException($returnTo, sprintf("Your %s account doesn't have access to ChitChat.", $provider->label));
+        }
         return new OidcVerification($provider, $flow['purpose'], $flow['user_id'],
             $flow['created_at'], $flow['native_transaction'], $claims);
     }
@@ -184,7 +200,7 @@ final class OidcService
      */
     public function complete(array $query, string $ipAddress): string
     {
-        $verified = $this->verifyCallback($query);
+        $verified = $this->verifyCallback($query, $ipAddress);
         if ($verified->nativeTransaction !== null) {
             throw new ApiException(403, 'native_flow_required', 'Finish this request through the native handoff.');
         }
@@ -231,7 +247,7 @@ final class OidcService
         }
         $pending = $this->signUpStash();
         if ($pending === null) {
-            throw new ApiException(400, 'oidc_sign_up_expired', 'This sign-up has expired. Please continue with Google or Twitch again.');
+            throw new ApiException(400, 'oidc_sign_up_expired', 'This sign-up has expired. Please continue with your sign-in provider again.');
         }
         if (isset($_SESSION['oidc_sign_up']['native_transaction'])) {
             throw new ApiException(403, 'native_flow_required', 'Finish this request through the native handoff.');
@@ -268,7 +284,6 @@ final class OidcService
             throw new RuntimeException('Unable to prepare identity lookup.');
         }
         $statement->execute(['user_id' => $userId]);
-        $labels = ['google' => 'Google', 'twitch' => 'Twitch'];
         $identities = [];
         foreach ($statement->fetchAll() as $row) {
             if (!is_array($row)) {
@@ -276,7 +291,7 @@ final class OidcService
             }
             $identities[] = [
                 'provider' => (string) $row['provider'],
-                'label' => $labels[(string) $row['provider']] ?? (string) $row['provider'],
+                'label' => OidcProvider::labelFor((string) $row['provider']),
                 'linked_at' => (string) $row['created_at'],
                 'last_used_at' => $row['last_used_at'] === null ? null : (string) $row['last_used_at'],
             ];
@@ -383,7 +398,7 @@ final class OidcService
             throw new OidcRedirectException($returnTo, $exception->getMessage());
         }
         $authTime = $claims['auth_time'] ?? null;
-        $fresh = !isset($claims['auth_time'])
+        $fresh = (!isset($claims['auth_time']) && !$provider->stepUpRequiresAuthTime())
             || (is_int($authTime) && $authTime >= $startedAt - self::AUTH_TIME_SKEW_SECONDS);
         if ($this->userIdFor($provider->name, (string) $claims['sub']) !== $current->id || !$fresh) {
             $this->audit->log($current->id, 'auth.privileged_step_up_failed', 'user', (string) $current->id, ['method' => $provider->name], $ipAddress);

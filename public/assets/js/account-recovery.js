@@ -50,7 +50,7 @@ function render() {
   const create = document.getElementById('recovery-create');
   row.classList.remove('hidden');
   if (status === null) {
-    line.textContent = 'You sign in with Google or Twitch. There’s no password to forget.';
+    line.textContent = 'You sign in with another service. There’s no password to forget.';
     create.classList.add('hidden');
     return;
   }

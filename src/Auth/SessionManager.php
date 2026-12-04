@@ -9,7 +9,7 @@ use DateTimeImmutable;
 
 final class SessionManager
 {
-    private const STEP_UP_METHODS = ['password', 'passkey', 'totp', 'recovery_code', 'google', 'twitch'];
+    private const STEP_UP_METHODS = ['password', 'passkey', 'totp', 'recovery_code', 'google', 'twitch', 'networkxxiii'];
     private const MFA_FLOWS = ['login', 'restore'];
 
     public static function start(Config $config): void
