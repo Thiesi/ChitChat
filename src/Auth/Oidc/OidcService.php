@@ -42,7 +42,6 @@ final class OidcService
     ];
     /** A provider-confirmed new account must be finished within this time. */
     private const SIGN_UP_TTL_SECONDS = 600;
-    /** Clock skew allowed when checking that a step-up login was fresh. */
     private const MAX_PENDING_FLOWS = 5;
     private const KEY_CACHE_SECONDS = 3600;
 

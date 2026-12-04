@@ -282,6 +282,8 @@ final class NativeAuthBrowserTest extends DatabaseTestCase
             self::assertArrayNotHasKey('privileged_step_up', $_SESSION, $case);
             $_SESSION = [];
         }
+        self::assertSame([['actor_user_id' => $this->member->id, 'metadata' => '{"method": "google"}']], $this->failedStepUps(2),
+            'Each refusal is audited like the web one.');
 
         // Not an integer: refused before anything is staged, as on the web.
         $start = $this->start($this->member, 'step_up');
@@ -289,6 +291,21 @@ final class NativeAuthBrowserTest extends DatabaseTestCase
         $this->provider->extraClaims = ['auth_time' => (string) time()];
         $this->flow->direct($this->enter($start), '198.51.100.1');
         self::assertSame('identity_mismatch', $this->browser->view()['phase']);
+        self::assertCount(1, $this->failedStepUps(3));
+    }
+
+    /**
+     * The refused step-ups' audit rows, distinct, after checking how many there are.
+     *
+     * @return list<array{actor_user_id:int, metadata:string}>
+     */
+    private function failedStepUps(int $expected): array
+    {
+        $rows = $this->pdo->query("SELECT actor_user_id, metadata_json::text AS metadata FROM audit_log WHERE action = 'auth.privileged_step_up_failed'")?->fetchAll();
+        self::assertIsArray($rows);
+        self::assertCount($expected, $rows);
+
+        return array_values(array_unique(array_map(static fn (array $row): array => ['actor_user_id' => (int) $row['actor_user_id'], 'metadata' => (string) $row['metadata']], $rows), SORT_REGULAR));
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('purposes')]

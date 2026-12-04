@@ -83,6 +83,13 @@ final readonly class NativeAuthExchange
             $this->pdo->commit();
         } catch (Throwable $exception) {
             $this->rollBack();
+            // Audited like the web's refused step-up (#445). After the rollback, which would
+            // otherwise take the audit row with it.
+            if ($snapshot['purpose'] === 'step_up' && $snapshot['user_id'] !== null && $exception instanceof ApiException
+                && $exception->errorCode === 'provider_reauthentication_required') {
+                (new AuditLogger($this->pdo))->log((int) $snapshot['user_id'], 'auth.privileged_step_up_failed', 'user',
+                    (string) $snapshot['user_id'], ['method' => (string) $snapshot['provider']], $ip);
+            }
             throw $exception;
         }
         // Deliberately outside PostgreSQL's transaction; a lost cookie/write cannot re-issue this grant.

@@ -47,8 +47,8 @@ replace an enabled/required passkey factor. Provider step-up follows the web
 rule (#445; see authentication.md): NETWORK XXIII must report an `auth_time`
 from this attempt; Google and Twitch don't list `auth_time` in their discovery
 documents, and a step-up through them without one proves a current provider
-session for the connected account, not a fresh sign-in; a reported `auth_time` must be an integer from the attempt's
-start (minus 60 s) to now (plus 60 s).
+session for the connected account, not a fresh sign-in; a reported `auth_time`
+must be an integer from the attempt's start (minus 60 s) to now (plus 60 s).
 
 200:
 
