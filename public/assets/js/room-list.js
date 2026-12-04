@@ -103,17 +103,31 @@ export function unreadRoomMentions(notifications) {
 }
 
 /** The row's spoken name: the room, then what's waiting in it. */
+// The parts follow the row's visual order (WCAG 2.5.3, #439): the name, who's here, then
+// the badges left to right. The info line and the time are the row's description (S4b).
 export function roomRowLabel(room, { unread = 0, mentioned = false, readOnly = false } = {}) {
   const parts = [room.name];
-  if (unread > 0) parts.push(`${unread >= 100 ? '99+' : unread} unread`);
-  if (mentioned) parts.push('mentions you');
   if ((room.active_count ?? 0) > 0) parts.push(`${room.active_count} here now`);
+  if (mentioned) parts.push('mentions you');
+  if (unread > 0) parts.push(`${unread >= 100 ? '99+' : unread} unread`);
   if (room.invited && !room.member_role) parts.push('invited');
   if (room.minimum_age > 0) parts.push(`${room.minimum_age}+`);
   if (room.visibility === 'private') parts.push('private');
   if (room.visibility === 'unlisted') parts.push('unlisted');
   if (readOnly) parts.push('read only');
   return parts.join(', ');
+}
+
+/**
+ * Appends the parts with a space between them. The rows lay out as flex or grid, which
+ * doesn't render the spaces, but text-based tools such as axe read "Grown ups 18+", not
+ * "Grown ups18+" (#439).
+ */
+export function appendSpaced(parent, ...parts) {
+  parts.forEach((part, index) => {
+    if (index > 0) parent.append(' ');
+    parent.append(part);
+  });
 }
 
 /** An unmodified primary click (or Enter) stays in the page; anything else is the browser's. */
@@ -268,11 +282,12 @@ function row(room, options, mentionedRooms, { join = false, card = false } = {})
   }
   const badges = document.createElement('span');
   badges.className = 'room-badges';
+  const marks = [];
   if (mentioned) {
     const at = document.createElement('span');
     at.className = 'mention-badge';
     at.textContent = '@';
-    badges.append(at);
+    marks.push(at);
   }
   if (unread > 0) {
     const count = document.createElement('span');
@@ -282,19 +297,23 @@ function row(room, options, mentionedRooms, { join = false, card = false } = {})
     label.className = 'visually-hidden';
     label.textContent = ' unread';
     count.append(label);
-    badges.append(count);
+    marks.push(count);
   }
   // Only what changes how the room can be used: invitations, age limits, privacy.
-  if (room.invited && !room.member_role && !card) badges.append(flag('invited', 'invited'));
-  if (room.minimum_age > 0) badges.append(flag(`${room.minimum_age}+`));
-  if (room.visibility !== 'public') badges.append(roomLock(room.visibility));
-  if (readOnly) badges.append(flag('read only'));
-  if (badges.childElementCount > 0) meta.append(badges);
+  if (room.invited && !room.member_role && !card) marks.push(flag('invited', 'invited'));
+  if (room.minimum_age > 0) marks.push(flag(`${room.minimum_age}+`));
+  if (room.visibility !== 'public') marks.push(roomLock(room.visibility));
+  if (readOnly) marks.push(flag('read only'));
+  if (marks.length > 0) {
+    appendSpaced(badges, ...marks);
+    if (meta.childElementCount > 0) meta.append(' ');
+    meta.append(badges);
+  }
 
   // The sub-line and the time are the row's description (S4b): read after its name.
   const described = [sub.textContent ? sub.id : '', when ? `room-time-${room.id}` : ''].filter(Boolean);
   if (described.length > 0) link.setAttribute('aria-describedby', described.join(' '));
-  link.append(mark, name, sub, meta);
+  appendSpaced(link, mark, name, sub, meta);
   link.addEventListener('click', (event) => {
     if (!isPlainActivation(event)) return;
     event.preventDefault();

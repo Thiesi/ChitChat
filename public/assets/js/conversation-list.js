@@ -12,7 +12,7 @@
 //
 // No DOM access at import time, so the pure helpers can be unit-tested.
 
-import { isPlainActivation, listTime } from './room-list.js';
+import { appendSpaced, isPlainActivation, listTime } from './room-list.js';
 
 const TOMBSTONE = /^Closed account #\d+$/;
 
@@ -35,10 +35,12 @@ export function conversationState(conversation) {
 /** The row's spoken name: the person, then what's waiting, then its state. The message and time are its description. */
 export function conversationRowLabel(conversation) {
   const unread = Number.isInteger(conversation.unread_count) ? conversation.unread_count : 0;
+  // In the row's visual order (WCAG 2.5.3, #439): the person, a state shown in place of
+  // the preview, then the unread badge. The preview and the time are the description.
   const parts = [conversation.user.username];
-  if (unread > 0) parts.push(`${unread >= 100 ? '99+' : unread} unread`);
   const state = conversationState(conversation);
   if (state) parts.push(state.toLowerCase());
+  if (unread > 0) parts.push(`${unread >= 100 ? '99+' : unread} unread`);
   return parts.join(', ');
 }
 
@@ -137,11 +139,12 @@ function row(conversation, options) {
     const badge = document.createElement('span');
     badge.className = unread >= 100 ? 'unread-badge quiet' : 'unread-badge';
     badge.textContent = unread >= 100 ? '99+' : String(unread);
+    if (meta.childElementCount > 0) meta.append(' ');
     meta.append(badge);
   }
   link.setAttribute('aria-describedby', describedBy.join(' '));
 
-  link.append(options.pebble(user), name, preview, meta);
+  appendSpaced(link, options.pebble(user), name, preview, meta);
   link.addEventListener('click', (event) => {
     if (!isPlainActivation(event)) return;
     event.preventDefault();

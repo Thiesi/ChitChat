@@ -52,7 +52,7 @@ test('only unread room mentions with a room link count', () => {
 });
 
 test('a row name carries its badges and states in reading order', () => {
-  assert.equal(roomRowLabel(room(1, 'Garden', { active_count: 2 }), { unread: 3, mentioned: true }), 'Garden, 3 unread, mentions you, 2 here now');
+  assert.equal(roomRowLabel(room(1, 'Garden', { active_count: 2 }), { unread: 3, mentioned: true }), 'Garden, 2 here now, mentions you, 3 unread');
   assert.equal(roomRowLabel(room(1, 'Garden'), { unread: 150 }), 'Garden, 99+ unread');
   assert.equal(roomRowLabel(room(2, 'Secret', { member_role: null, invited: true, visibility: 'private', minimum_age: 18 })), 'Secret, invited, 18+, private');
   assert.equal(roomRowLabel(room(3, 'News'), { readOnly: true }), 'News, read only');
