@@ -84,6 +84,22 @@ final class OidcProviderTest extends TestCase
         }
     }
 
+    public function testOneStepUpAuthTimeRuleForTheWebAndTheNativeFlow(): void
+    {
+        $started = 1_000_000;
+        $now = $started + 20;
+        foreach (['google' => true, 'twitch' => true, 'networkxxiii' => false] as $name => $withoutOne) {
+            self::assertSame($withoutOne, OidcProvider::stepUpAuthTimeAccepted($name, [], $started, $now), "{$name} without auth_time");
+            foreach ([$started - 60, $started, $now, $now + 60] as $fits) {
+                self::assertTrue(OidcProvider::stepUpAuthTimeAccepted($name, ['auth_time' => $fits], $started, $now), "{$name} {$fits}");
+            }
+            foreach ([$started - 61, $now + 61, (string) $now, (float) $now, null, true] as $refused) {
+                self::assertFalse(OidcProvider::stepUpAuthTimeAccepted($name, ['auth_time' => $refused], $started, $now),
+                    $name . ' ' . var_export($refused, true));
+            }
+        }
+    }
+
     /** @param array<string, array{client_id:string, client_secret:string, endpoint_override:string}> $providers */
     private function config(array $providers): Config
     {

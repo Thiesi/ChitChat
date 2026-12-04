@@ -124,14 +124,44 @@ final readonly class OidcProvider
         return $this->name !== 'networkxxiii';
     }
 
+    /** Clock skew allowed on both sides of a step-up's auth_time window (#445). */
+    public const STEP_UP_AUTH_TIME_SKEW_SECONDS = 60;
+
     /**
-     * Whether a step-up through this provider must report auth_time. The central
-     * login always does, and only auth_time shows that it asked again (#441).
-     * Twitch has no such claim; Google's web step-up keeps its old rule.
+     * Whether a step-up through this provider must report auth_time. Only the central
+     * login: asked with prompt=login it signs the person in again, and its auth_time is
+     * what shows that (#441). Neither Google's nor Twitch's discovery document lists an
+     * auth_time claim, so a step-up through either proves a current provider session for
+     * the connected account, not a fresh sign-in (#445).
      */
     public function stepUpRequiresAuthTime(): bool
     {
-        return $this->name === 'networkxxiii';
+        return self::requiresStepUpAuthTime($this->name);
+    }
+
+    public static function requiresStepUpAuthTime(string $name): bool
+    {
+        return $name === 'networkxxiii';
+    }
+
+    /**
+     * The step-up auth_time rule, the same for the web and the native flow (#445).
+     * Without an auth_time claim, the step-up counts only where the provider doesn't have
+     * to report one. A reported auth_time must be an integer from the start of this
+     * attempt to now, with the skew on both sides; anything else is refused.
+     *
+     * @param array<string, mixed> $claims the ID token's claims
+     */
+    public static function stepUpAuthTimeAccepted(string $name, array $claims, int $startedAt, int $now): bool
+    {
+        if (!array_key_exists('auth_time', $claims)) {
+            return !self::requiresStepUpAuthTime($name);
+        }
+        $authTime = $claims['auth_time'];
+
+        return is_int($authTime)
+            && $authTime >= $startedAt - self::STEP_UP_AUTH_TIME_SKEW_SECONDS
+            && $authTime <= $now + self::STEP_UP_AUTH_TIME_SKEW_SECONDS;
     }
 
     /**

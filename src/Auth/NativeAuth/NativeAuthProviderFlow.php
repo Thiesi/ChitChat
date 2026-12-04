@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ChitChat\Auth\NativeAuth;
 
 use ChitChat\Account\AvatarService;
+use ChitChat\Audit\AuditLogger;
 use ChitChat\Auth\Oidc\OidcHttpClient;
 use ChitChat\Auth\Oidc\OidcService;
 use ChitChat\Auth\Oidc\OidcVerification;
@@ -144,6 +145,16 @@ SQL, ['marker' => json_encode(['claim' => hash('sha256', $claim)], JSON_THROW_ON
             }
             $subject = $verified->claims['sub'] ?? null;
             if (!is_string($subject) || $subject === '' || strlen($subject) > 255) throw NativeAuthGuard::failure('identity_changed');
+            // A step-up refuses an auth_time that isn't an integer, as the web does (#445). The
+            // proof can only hold an integer or none, so refuse it here rather than drop it.
+            if ($snapshot['purpose'] === 'step_up' && array_key_exists('auth_time', $verified->claims)
+                && !is_int($verified->claims['auth_time'])) {
+                // Audited like the web's refused step-up, outside any transaction, as the
+                // service-grant refusal is.
+                (new AuditLogger($this->pdo))->log((int) $snapshot['user_id'], 'auth.privileged_step_up_failed', 'user',
+                    (string) $snapshot['user_id'], ['method' => $verified->provider->name], $ip);
+                throw NativeAuthGuard::failure('identity_changed');
+            }
             $linked = $this->guard->identityUser($verified->provider->name, $subject);
             $target = in_array($snapshot['purpose'], ['login', 'restore'], true) ? $linked : ($snapshot['user_id'] === null ? null : (int) $snapshot['user_id']);
             $picture = $this->picture($snapshot, $verified, $linked, $target);

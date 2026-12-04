@@ -17,7 +17,10 @@ final class NativeOidcProvider implements OidcHttpClient
     public string $nonce = '';
     public string $challenge = '';
     public ?string $nonceOverride = null;
+    /** Null by default: Google's discovery document lists no auth_time claim (#445). */
     public ?int $authTime = null;
+    /** @var array<string, mixed>|null claims added as they are, such as a malformed auth_time */
+    public ?array $extraClaims = null;
     public ?string $pictureClaim = null;
     public string $keyId = 'fake-1';
     public int $keyFetches = 0;
@@ -54,6 +57,9 @@ final class NativeOidcProvider implements OidcHttpClient
         ];
         if ($this->authTime !== null) {
             $claims['auth_time'] = $this->authTime;
+        }
+        if ($this->extraClaims !== null) {
+            $claims = [...$claims, ...$this->extraClaims];
         }
         if ($this->pictureClaim !== null) {
             $claims['picture'] = $this->pictureClaim;

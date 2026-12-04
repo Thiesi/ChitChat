@@ -223,7 +223,6 @@ final class NativeAuthBrowserTest extends DatabaseTestCase
         if ($purpose === 'link') $this->pdo->exec('DELETE FROM user_identities');
         $start = $this->start($this->member, $purpose);
         if ($purpose === 'link') $this->provider->subject = 'second-subject';
-        if ($purpose === 'step_up') $this->provider->authTime = time();
         if ($purpose === 'picture') {
             $this->provider->pictureClaim = NativeOidcProvider::ISSUER . '/picture';
             $this->provider->picture = (string) base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jxS8AAAAASUVORK5CYII=', true);
@@ -259,6 +258,56 @@ final class NativeAuthBrowserTest extends DatabaseTestCase
         foreach (['link', 'step_up', 'picture', 'restore'] as $purpose) yield $purpose => [$purpose];
     }
 
+    /**
+     * Native Google step-up follows the web rule (#445): Google reports no auth_time, so
+     * none is accepted; one that is reported must be an integer from this attempt.
+     */
+    public function testANativeGoogleStepUpTakesNoAuthTimeButRefusesABadOne(): void
+    {
+        foreach (['stale' => time() - 3600, 'future' => time() + 3600] as $case => $authTime) {
+            $start = $this->start($this->member, 'step_up');
+            $this->provider->authTime = $authTime;
+            $this->flow->direct($this->enter($start), '198.51.100.1');
+            self::assertSame('consent', $this->browser->view()['phase'], $case);
+            $this->browser->approve('198.51.100.1');
+            parse_str((string) parse_url($this->browser->view()['return_url'], PHP_URL_QUERY), $grant);
+            $_SESSION = $start['native'];
+            try {
+                (new NativeAuthExchange($this->pdo, $this->nativeConfig))->exchange([
+                    ...$grant, 'code_verifier' => 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk'], '203.0.113.1');
+                self::fail("A {$case} auth_time must be refused.");
+            } catch (\ChitChat\Http\ApiException $exception) {
+                self::assertSame('provider_reauthentication_required', $exception->errorCode, $case);
+            }
+            self::assertArrayNotHasKey('privileged_step_up', $_SESSION, $case);
+            $_SESSION = [];
+        }
+        self::assertSame([['actor_user_id' => $this->member->id, 'metadata' => '{"method": "google"}']], $this->failedStepUps(2),
+            'Each refusal is audited like the web one.');
+
+        // Not an integer: refused before anything is staged, as on the web.
+        $start = $this->start($this->member, 'step_up');
+        $this->provider->authTime = null;
+        $this->provider->extraClaims = ['auth_time' => (string) time()];
+        $this->flow->direct($this->enter($start), '198.51.100.1');
+        self::assertSame('identity_mismatch', $this->browser->view()['phase']);
+        self::assertCount(1, $this->failedStepUps(3));
+    }
+
+    /**
+     * The refused step-ups' audit rows, distinct, after checking how many there are.
+     *
+     * @return list<array{actor_user_id:int, metadata:string}>
+     */
+    private function failedStepUps(int $expected): array
+    {
+        $rows = $this->pdo->query("SELECT actor_user_id, metadata_json::text AS metadata FROM audit_log WHERE action = 'auth.privileged_step_up_failed'")?->fetchAll();
+        self::assertIsArray($rows);
+        self::assertCount($expected, $rows);
+
+        return array_values(array_unique(array_map(static fn (array $row): array => ['actor_user_id' => (int) $row['actor_user_id'], 'metadata' => (string) $row['metadata']], $rows), SORT_REGULAR));
+    }
+
     #[\PHPUnit\Framework\Attributes\DataProvider('purposes')]
     public function testEveryPurposeAppliesOnlyInTheNativeExchange(string $purpose): void
     {
@@ -266,7 +315,6 @@ final class NativeAuthBrowserTest extends DatabaseTestCase
         if ($purpose === 'link') $this->pdo->exec('DELETE FROM user_identities');
         $start = $this->start($purpose === 'restore' ? null : $this->member, $purpose);
         if ($purpose === 'link') $this->provider->subject = 'second-subject';
-        if ($purpose === 'step_up') $this->provider->authTime = time();
         if ($purpose === 'picture') {
             $this->provider->pictureClaim = NativeOidcProvider::ISSUER . '/picture';
             $this->provider->picture = (string) base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jxS8AAAAASUVORK5CYII=', true);
