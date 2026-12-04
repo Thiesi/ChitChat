@@ -30,10 +30,10 @@ final class IdentityForgetterTest extends DatabaseTestCase
 
         self::assertSame([['provider' => 'google', 'subject' => 'google-member'], ['provider' => 'networkxxiii', 'subject' => 'nx-other']],
             $this->pdo->query('SELECT provider, subject FROM user_identities ORDER BY provider, subject')?->fetchAll());
-        self::assertSame(2, $this->count("SELECT COUNT(*) FROM login_sessions WHERE user_id = {$member->id} AND revoked_at IS NOT NULL"));
-        self::assertSame(0, $this->count("SELECT COUNT(*) FROM login_sessions WHERE user_id = {$other->id} AND revoked_at IS NOT NULL"));
-        self::assertSame($member->sessionVersion + 1, $this->count("SELECT session_version FROM users WHERE id = {$member->id}"));
-        self::assertSame(1, $this->count("SELECT COUNT(*) FROM users WHERE id = {$member->id} AND account_state = 'active'"), 'The account stays.');
+        self::assertSame(2, $this->countRows("SELECT COUNT(*) FROM login_sessions WHERE user_id = {$member->id} AND revoked_at IS NOT NULL"));
+        self::assertSame(0, $this->countRows("SELECT COUNT(*) FROM login_sessions WHERE user_id = {$other->id} AND revoked_at IS NOT NULL"));
+        self::assertSame($member->sessionVersion + 1, $this->countRows("SELECT session_version FROM users WHERE id = {$member->id}"));
+        self::assertSame(1, $this->countRows("SELECT COUNT(*) FROM users WHERE id = {$member->id} AND account_state = 'active'"), 'The account stays.');
 
         $audit = $this->pdo->query("SELECT actor_user_id, subject_id, metadata_json::text AS metadata FROM audit_log WHERE action = 'account.identity_forgotten'")?->fetchAll();
         self::assertIsArray($audit);
@@ -48,8 +48,8 @@ final class IdentityForgetterTest extends DatabaseTestCase
             self::assertSame(['forgotten' => false, 'user_id' => null, 'last_sign_in_method' => false],
                 (new IdentityForgetter($this->pdo))->forget('networkxxiii', $subject));
         }
-        self::assertSame(1, $this->count("SELECT COUNT(*) FROM audit_log WHERE action = 'account.identity_forgotten'"));
-        self::assertSame($member->sessionVersion + 1, $this->count("SELECT session_version FROM users WHERE id = {$member->id}"));
+        self::assertSame(1, $this->countRows("SELECT COUNT(*) FROM audit_log WHERE action = 'account.identity_forgotten'"));
+        self::assertSame($member->sessionVersion + 1, $this->countRows("SELECT session_version FROM users WHERE id = {$member->id}"));
     }
 
     public function testItSaysWhenThatWasTheOnlyWayToSignIn(): void
@@ -60,7 +60,7 @@ final class IdentityForgetterTest extends DatabaseTestCase
 
         $result = (new IdentityForgetter($this->pdo))->forget('networkxxiii', 'nx-only');
         self::assertTrue($result['last_sign_in_method']);
-        self::assertSame(1, $this->count("SELECT COUNT(*) FROM users WHERE id = {$user->id}"), 'Deleting the account is not the hook\'s call.');
+        self::assertSame(1, $this->countRows("SELECT COUNT(*) FROM users WHERE id = {$user->id}"), 'Deleting the account is not the hook\'s call.');
     }
 
     public function testBadArgumentsChangeNothing(): void
@@ -80,18 +80,18 @@ final class IdentityForgetterTest extends DatabaseTestCase
         $user = (new AuthService($this->pdo, $this->config))->register('Member', 'another secure password', '127.0.0.2');
         $this->connect($user->id, 'networkxxiii', 'nx-secret-subject');
 
-        [$status, $out, $error] = $this->run('networkxxiii', 'nx-secret-subject');
+        [$status, $out, $error] = $this->runCommand('networkxxiii', 'nx-secret-subject');
         self::assertSame(0, $status, $error);
         self::assertStringContainsString("ChitChat account {$user->id}", $out);
         self::assertStringNotContainsString('nx-secret-subject', $out . $error);
-        self::assertSame(0, $this->count('SELECT COUNT(*) FROM user_identities'));
+        self::assertSame(0, $this->countRows('SELECT COUNT(*) FROM user_identities'));
 
-        [$status, $out] = $this->run('networkxxiii', 'nx-secret-subject');
+        [$status, $out] = $this->runCommand('networkxxiii', 'nx-secret-subject');
         self::assertSame(0, $status, 'Repeating it is safe.');
         self::assertStringContainsString('Nothing to forget', $out);
 
-        self::assertSame(2, $this->run('facebook', 'x')[0]);
-        self::assertSame(2, $this->run('networkxxiii')[0]);
+        self::assertSame(2, $this->runCommand('facebook', 'x')[0]);
+        self::assertSame(2, $this->runCommand('networkxxiii')[0]);
     }
 
     private function connect(int $userId, string $provider, string $subject): void
@@ -101,13 +101,13 @@ final class IdentityForgetterTest extends DatabaseTestCase
         $statement->execute(['user_id' => $userId, 'provider' => $provider, 'subject' => $subject]);
     }
 
-    private function count(string $sql): int
+    private function countRows(string $sql): int
     {
         return (int) $this->pdo->query($sql)?->fetchColumn();
     }
 
     /** @return array{int, string, string} exit status, stdout, stderr */
-    private function run(string ...$arguments): array
+    private function runCommand(string ...$arguments): array
     {
         $environment = getenv();
         self::assertIsArray($environment);
