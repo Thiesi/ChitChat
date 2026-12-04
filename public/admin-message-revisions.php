@@ -29,6 +29,7 @@ $appName = htmlspecialchars(\ChitChat\Admin\ApplicationNameService::resolve($con
 
   <?= \ChitChat\View\AppShell::open('stewarding', 'revision-review-shell', config: $config) ?>
   <main id="revision-review-shell" tabindex="-1" class="revision-review-shell hidden">
+    <?= \ChitChat\View\StewardNav::html('revision_review') ?>
     <header class="admin-header">
       <div>
         <p class="admin-eyebrow"><?= $appName ?></p>

@@ -28,6 +28,7 @@ $appName = htmlspecialchars(\ChitChat\Admin\ApplicationNameService::resolve($con
 
   <?= \ChitChat\View\AppShell::open('stewarding', 'inspection-shell', config: $config) ?>
   <main id="inspection-shell" tabindex="-1" class="inspection-shell hidden">
+    <?= \ChitChat\View\StewardNav::html('direct_message_inspection') ?>
     <header class="inspection-header">
       <div>
         <p class="messages-eyebrow"><?= $appName ?></p>

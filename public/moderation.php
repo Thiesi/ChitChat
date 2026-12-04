@@ -30,6 +30,7 @@ $appName = htmlspecialchars(\ChitChat\Admin\ApplicationNameService::resolve($con
 
   <?= \ChitChat\View\AppShell::open('stewarding', 'moderation-shell', config: $config) ?>
   <main id="moderation-shell" tabindex="-1" class="moderation-shell hidden">
+    <?= \ChitChat\View\StewardNav::html('moderation') ?>
     <header class="moderation-header">
       <div>
         <p class="moderation-eyebrow"><?= $appName ?></p>
