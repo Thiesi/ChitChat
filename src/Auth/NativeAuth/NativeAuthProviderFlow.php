@@ -144,6 +144,10 @@ SQL, ['marker' => json_encode(['claim' => hash('sha256', $claim)], JSON_THROW_ON
             }
             $subject = $verified->claims['sub'] ?? null;
             if (!is_string($subject) || $subject === '' || strlen($subject) > 255) throw NativeAuthGuard::failure('identity_changed');
+            // A step-up refuses an auth_time that isn't an integer, as the web does (#445). The
+            // proof can only hold an integer or none, so refuse it here rather than drop it.
+            if ($snapshot['purpose'] === 'step_up' && array_key_exists('auth_time', $verified->claims)
+                && !is_int($verified->claims['auth_time'])) throw NativeAuthGuard::failure('identity_changed');
             $linked = $this->guard->identityUser($verified->provider->name, $subject);
             $target = in_array($snapshot['purpose'], ['login', 'restore'], true) ? $linked : ($snapshot['user_id'] === null ? null : (int) $snapshot['user_id']);
             $picture = $this->picture($snapshot, $verified, $linked, $target);

@@ -11,6 +11,7 @@ use ChitChat\Audit\AuditLogger;
 use ChitChat\Auth\AuthenticatedUser;
 use ChitChat\Auth\AuthService;
 use ChitChat\Auth\MfaService;
+use ChitChat\Auth\Oidc\OidcProvider;
 use ChitChat\Auth\SessionManager;
 use ChitChat\Config;
 use ChitChat\Http\ApiException;
@@ -73,10 +74,10 @@ final readonly class NativeAuthEffects
                     if ((new MfaService($this->pdo, $this->config))->requiresMfaForLogin($user)) {
                         throw new ApiException(403, 'passkey_step_up_required', 'Use your passkey or recovery code in the app.');
                     }
-                    // Google and the central login (#441) always report auth_time on a step-up.
-                    if ((in_array($provider, ['google', 'networkxxiii'], true) && $proof['auth_time'] === null)
-                        || ($proof['auth_time'] !== null && ($proof['auth_time'] < $proof['started_at'] - 60
-                            || $proof['auth_time'] > $this->guard->now()->getTimestamp() + 60))) {
+                    // The web step-up's rule (#445). A non-integer auth_time never gets
+                    // here: the provider flow refuses it before staging the proof.
+                    $claims = $proof['auth_time'] === null ? [] : ['auth_time' => $proof['auth_time']];
+                    if (!OidcProvider::stepUpAuthTimeAccepted($provider, $claims, $proof['started_at'], $this->guard->now()->getTimestamp())) {
                         throw new ApiException(403, 'provider_reauthentication_required', 'Confirm with the provider again.');
                     }
                     $this->audit->log($user->id, 'auth.privileged_step_up_succeeded', 'user', (string) $user->id,

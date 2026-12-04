@@ -43,7 +43,6 @@ final class OidcService
     /** A provider-confirmed new account must be finished within this time. */
     private const SIGN_UP_TTL_SECONDS = 600;
     /** Clock skew allowed when checking that a step-up login was fresh. */
-    private const AUTH_TIME_SKEW_SECONDS = 60;
     private const MAX_PENDING_FLOWS = 5;
     private const KEY_CACHE_SECONDS = 3600;
 
@@ -125,11 +124,14 @@ final class OidcService
             'code_challenge_method' => 'S256',
         ];
         if ($purpose === 'step_up') {
-            // Ask for a fresh sign-in, not a silent pass on an old provider
-            // session. Google reports auth_time, which complete() then checks;
-            // Twitch has no such claim, so it shows its confirmation screen.
             // The central login asks for the password (and TOTP) again on
-            // prompt=login; its auth_time, which must be fresh, is what proves it.
+            // prompt=login; its auth_time, which must be from this attempt, is what
+            // proves it. Google gets the standard max_age=0, but its discovery
+            // document lists no auth_time claim, so nothing shows whether it asked
+            // again: a Google step-up proves a current Google session for the
+            // connected account (#445). Twitch (whose discovery document lists no
+            // auth_time either) is asked to show its confirmation screen.
+            // OidcProvider::stepUpAuthTimeAccepted() is the rule complete() applies.
             if ($provider->name === 'google') {
                 $parameters['max_age'] = '0';
             } elseif ($provider->name === 'networkxxiii') {
@@ -397,9 +399,7 @@ final class OidcService
         } catch (ApiException $exception) {
             throw new OidcRedirectException($returnTo, $exception->getMessage());
         }
-        $authTime = $claims['auth_time'] ?? null;
-        $fresh = (!isset($claims['auth_time']) && !$provider->stepUpRequiresAuthTime())
-            || (is_int($authTime) && $authTime >= $startedAt - self::AUTH_TIME_SKEW_SECONDS);
+        $fresh = OidcProvider::stepUpAuthTimeAccepted($provider->name, $claims, $startedAt, time());
         if ($this->userIdFor($provider->name, (string) $claims['sub']) !== $current->id || !$fresh) {
             $this->audit->log($current->id, 'auth.privileged_step_up_failed', 'user', (string) $current->id, ['method' => $provider->name], $ipAddress);
             throw new OidcRedirectException($returnTo, $fresh

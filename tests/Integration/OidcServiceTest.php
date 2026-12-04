@@ -186,23 +186,35 @@ final class OidcServiceTest extends DatabaseTestCase
         $this->oidc->complete(['state' => $this->authorize('link', $member)['state'], 'code' => 'c'], '127.0.0.2');
 
         $query = $this->authorize('step_up', $member);
-        self::assertSame('0', $query['max_age'], 'Google is asked for a fresh sign-in.');
-        $this->provider->authTime = time();
+        self::assertSame('0', $query['max_age'], 'Google gets the standard max_age=0.');
+        // Like real Google, no auth_time: what this proves is a current Google session for
+        // the connected account (#445).
+        $this->provider->authTime = null;
         self::assertSame('/step-up-complete.php?confirmed=1', $this->oidc->complete(['state' => $query['state'], 'code' => 'c'], '127.0.0.2'));
         $status = SessionManager::privilegedStepUpStatus($member, $this->config);
         self::assertTrue($status['active']);
         self::assertSame('google', $status['method']);
         unset($_SESSION['privileged_step_up']);
 
-        // An old provider session does not count.
+        // A reported auth_time must be an integer from this attempt (#445), as in the native flow.
         $this->provider->authTime = time() - 3600;
         $this->assertStepUpRefused($member, 'did not ask you to sign in again');
+        $this->provider->authTime = time() + 3600;
+        $this->assertStepUpRefused($member, 'did not ask you to sign in again');
+        $this->provider->authTime = null;
+        $this->provider->extraClaims = ['auth_time' => (string) time()];
+        $this->assertStepUpRefused($member, 'did not ask you to sign in again');
+        $this->provider->extraClaims = null;
+        $this->provider->authTime = time() + 30;
+        $query = $this->authorize('step_up', $member);
+        self::assertSame('/step-up-complete.php?confirmed=1', $this->oidc->complete(['state' => $query['state'], 'code' => 'c'], '127.0.0.2'));
+        unset($_SESSION['privileged_step_up']);
         // Nor does somebody else's provider account.
-        $this->provider->authTime = time();
+        $this->provider->authTime = null;
         $this->provider->subject = 'google-someone-else';
         $this->assertStepUpRefused($member, 'is not the one connected to your account');
         self::assertFalse(SessionManager::privilegedStepUpStatus($member, $this->config)['active']);
-        self::assertSame(2, (int) $this->pdo->query("SELECT COUNT(*) FROM audit_log WHERE action = 'auth.privileged_step_up_failed'")?->fetchColumn());
+        self::assertSame(4, (int) $this->pdo->query("SELECT COUNT(*) FROM audit_log WHERE action = 'auth.privileged_step_up_failed'")?->fetchColumn());
     }
 
     public function testRestoringThroughAProviderNeedsAClosingAccount(): void

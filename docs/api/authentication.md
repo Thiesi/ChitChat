@@ -192,7 +192,14 @@ Requires authentication, CSRF and active privileged step-up. Body `{"provider":"
 
 Requires CSRF. Body `{"provider":"google","purpose":"step_up"}` or `{"provider":"google","purpose":"restore"}`; returns `{"url": "…"}`. These purposes change something, so unlike sign-in they never start from a plain link.
 
-- `step_up` (requires authentication): confirms a sensitive action, as `step-up.php` does with a password. The browser opens the URL in a separate window; it ends on `/step-up-complete.php`, which reports back to the ChitChat tab and closes. The provider is asked for a fresh sign-in (Google: `max_age=0`, and the token's `auth_time` must be from this attempt; NETWORK XXIII: `prompt=login` and `max_age=0`, and the token must carry an `auth_time` from this attempt; Twitch, which reports no `auth_time`: `force_verify=true`). The provider account must be the one connected to the signed-in account. Accounts with MFA keep using a passkey or recovery code. Shares the `privileged_step_up` rate limit and its audit actions, with `method` set to the provider.
+- `step_up` (requires authentication): confirms a sensitive action, as `step-up.php` does with a password. The browser opens the URL in a separate window; it ends on `/step-up-complete.php`, which reports back to the ChitChat tab and closes. What the provider is asked for, and what a completed step-up proves:
+  - NETWORK XXIII: `prompt=login` and `max_age=0`. The token must carry an `auth_time` from this attempt, so the step-up proves a fresh sign-in there.
+  - Google: `max_age=0`. Google's discovery document lists no `auth_time` claim, so a Google step-up proves that this browser currently has a Google session for the connected account, not that Google asked for the password again.
+  - Twitch: `force_verify=true`, which asks Twitch to show its confirmation screen. Twitch's discovery document lists no `auth_time` claim either.
+  - A reported `auth_time`, from any provider, must be an integer from the start of the attempt (minus 60 s) to now (plus 60 s), or the step-up is refused (#445). The native flow applies the same rule.
+  - For a confirmation that needs a fresh sign-in, add a passkey: it then becomes the required method.
+
+   The provider account must be the one connected to the signed-in account. Accounts with MFA keep using a passkey or recovery code. Shares the `privileged_step_up` rate limit and its audit actions, with `method` set to the provider.
 - `restore`: restores a closing account connected to that provider account, exactly like `account/restore.php` but without the password, including the MFA continuation (`/restore-account.php?mfa=continue`).
 
 

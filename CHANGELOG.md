@@ -6,6 +6,13 @@ The project uses semantic versioning. Release-candidate versions are pre-release
 
 ## [Unreleased]
 
+### Security and privacy
+
+- Confirming a sensitive action through a sign-in provider follows one rule on the web and in the native app (#445):
+  - The NETWORK XXIII central login must report when it asked again (`auth_time`).
+  - Neither Google's nor Twitch's discovery document lists such a claim, so they may report none. Confirming through Google then proves a current Google session for the connected account, not a fresh sign-in. The docs now say so, and recommend a passkey for confirmations that need a fresh sign-in.
+  - A reported `auth_time` must be an integer from the start of the attempt (minus 60 s) to now (plus 60 s). Before, the web had no upper bound, the native app accepted a malformed one from Twitch, and the native app refused every Google step-up.
+
 ### Added
 
 - Sign in with the NETWORK XXIII central login, a third fixed OpenID Connect provider (`networkxxiii`, "Continue with NETWORK XXIII", with its red 23). It's off until `NETWORKXXIII_OIDC_CLIENT_ID` and `_SECRET` are set, requests only `openid`, and lets in only accounts whose `nx_services` claim lists `chitchat`: anyone else is refused on every round trip and audited as `auth.oidc_service_denied`. A step-up through it must carry a fresh `auth_time`. The central login's account tool calls `bin/chitchat-oidc-forget networkxxiii <sub>` when it deletes an account: it disconnects the identity and ends that account's ChitChat sessions, keeps the account, and is safe to repeat. Sign-in buttons now come in the order NETWORK XXIII, Google, Twitch. Migration `0065` allows the new provider name. API: `sign_in_providers` may list `{"id":"networkxxiii","label":"NETWORK XXIII"}` first, and `account/identities/list.php` adds `picture_import` to each provider (#441).
