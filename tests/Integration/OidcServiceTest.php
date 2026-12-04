@@ -376,11 +376,21 @@ final class OidcServiceTest extends DatabaseTestCase
             self::assertSame('networkxxiii', $metadata['provider']);
         }
 
-        // With the grant, the connected account signs in.
-        $this->provider->extraClaims = ['nx_services' => ['chitchat']];
-        $state = $this->authorize('login', null, $oidc, 'networkxxiii')['state'];
-        self::assertSame('/', $oidc->complete(['state' => $state, 'code' => 'c'], '127.0.0.2'));
-        self::assertSame($member->id, $_SESSION['auth']['user_id']);
+        // With the grant, the connected account signs in. Signing in rotates the
+        // session identifier, which needs an active PHP session on the CLI too.
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            session_id(bin2hex(random_bytes(16)));
+            session_start();
+        }
+        $_SESSION = [];
+        try {
+            $this->provider->extraClaims = ['nx_services' => ['chitchat']];
+            $state = $this->authorize('login', null, $oidc, 'networkxxiii')['state'];
+            self::assertSame('/', $oidc->complete(['state' => $state, 'code' => 'c'], '127.0.0.2'));
+            self::assertSame($member->id, $_SESSION['auth']['user_id']);
+        } finally {
+            session_write_close();
+        }
     }
 
     public function testTheCentralLoginsNativeProofIsRefusedWithoutTheGrantToo(): void
