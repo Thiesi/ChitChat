@@ -88,7 +88,6 @@ final class IdTokenVerifierTest extends TestCase
         $this->assertRefused('not-a-token', 'oidc_invalid_token');
     }
 
-    /** @return array<string, mixed> */
     public function testClaimsKeepTheirJsonTypeSoAnObjectCannotPassForAList(): void
     {
         $central = new OidcProvider('networkxxiii', 'NetWork XXIII', 'chitchat-client', 'secret', ['https://accounts.google.com'],
@@ -104,6 +103,7 @@ final class IdTokenVerifierTest extends TestCase
         self::assertSame('subject-123', $list['sub']);
     }
 
+    /** @return array<string, mixed> */
     private function verify(string $token): array
     {
         return (new IdTokenVerifier())->verify($token, $this->provider, self::NONCE, $this->jwks, self::NOW);
