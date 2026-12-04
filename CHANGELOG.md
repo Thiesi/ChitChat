@@ -6,6 +6,10 @@ The project uses semantic versioning. Release-candidate versions are pre-release
 
 ## [Unreleased]
 
+## [3.17.0] - 2026-12-04
+
+An installation can present itself in its own words: hosted legal notice and terms of service, document languages and translations, a sign-in description, and hiding "on ChitChat". Two forward-only migrations (`0063`, `0064`), so back up before upgrading. No configuration changes, additive API changes only, and nobody is signed out. Until the new settings are filled in, nothing visible changes apart from two small fixes. See the [`v3.17.0` release notes](docs/releases/v3.17.0.md).
+
 ### Added
 
 - An installation can host its own legal notice and terms of service, not only link to them. Operational settings → "Rules and legal documents" has a form for each of the four documents. Hosted pages are `/legal-notice.php` and `/terms.php`, and "Terms" joins the footer between the community rules and privacy. When terms are published, registration and the guest note name them with the community rules. Terms have no version and no acceptance record of their own. Each hosted document has a language (English or German) and an optional translation in the other language, and every part of the page carries its own `lang`. Migration `0063`. With nothing configured, nothing changes. API: discovery has a new `terms` (`null` by default), and `show.php` accepts `terms` and `legal_notice` and adds `lang` and `translation` (#429).
@@ -14,6 +18,12 @@ The project uses semantic versioning. Release-candidate versions are pre-release
 ### Fixed
 
 - Registration with a privacy policy but no community rules showed the privacy link twice, in the links line and in its own sentence. It now shows once, and without rules the empty links line no longer leaves a blank row above the sentence (#429).
+- The accessibility link's underline stops at its words instead of running into the gap before "(opens GitHub)" (#426).
+
+### Internal
+
+- The ChitChat for Android spec loads its dark-theme pages in the dark scheme instead of switching a loaded page, which slow WebKit runners sometimes measured in the light colours (#432, #434).
+- The Operational settings baseline is refreshed after #440 and #435, and the admin settings spec now shows the sign-in description card and the "on ChitChat" checkbox, so axe and the 320 reflow check cover them in every engine (#442).
 
 ## [3.16.0] - 2026-11-29
 
