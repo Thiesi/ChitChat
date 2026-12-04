@@ -59,6 +59,9 @@ export async function startMockOidc() {
         subject,
         // Like Google: the picture comes only with the "profile" scope.
         wantsPicture: scopes.includes('profile'),
+        // Like Google: max_age (step-up asks max_age=0) makes the token say when the person
+        // signed in; here that is now, as if they just did (#445).
+        signedInAt: query.has('max_age') ? Math.floor(Date.now() / 1000) : null,
       });
       const back = new URL(query.get('redirect_uri'));
       back.searchParams.set('code', code);
@@ -91,6 +94,7 @@ export async function startMockOidc() {
             nonce: grant.nonce,
             iat: now,
             exp: now + 300,
+            ...(grant.signedInAt !== null ? { auth_time: grant.signedInAt } : {}),
             ...(grant.wantsPicture ? { picture: `${issuer}/picture.png`, name: 'Mock Person' } : {}),
           }),
         }));

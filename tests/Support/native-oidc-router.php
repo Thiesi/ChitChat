@@ -18,6 +18,10 @@ $route = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 if ($route === '/authorize') {
     $state['nonce'] = $_GET['nonce'];
     $state['challenge'] = $_GET['code_challenge'];
+    // Like Google: max_age (step-up asks max_age=0) makes the token report when the person
+    // signed in, here now; without it there is no auth_time (#445).
+    if (isset($_GET['max_age'])) $state['auth_time'] = time();
+    else unset($state['auth_time']);
     file_put_contents($path, json_encode($state, JSON_THROW_ON_ERROR));
     $query = ['state' => $_GET['state'], 'code' => 'fixture-provider-code'];
     if (isset($state['browser_return'])) {
