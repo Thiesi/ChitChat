@@ -5,6 +5,7 @@ declare(strict_types=1);
 use ChitChat\Account\DisplayPreferenceService;
 use ChitChat\Account\IgnoreService;
 use ChitChat\Admin\LockdownService;
+use ChitChat\Admin\StewardAccess;
 use ChitChat\Auth\GuestService;
 use ChitChat\Auth\Oidc\OidcService;
 use ChitChat\Auth\SessionManager;
@@ -108,6 +109,9 @@ SQL);
                 ]
                 : SessionManager::privilegedStepUpStatus($user, $config),
         ],
+        // Which Stewarding pages this member may use, by the rules their APIs enforce (#456).
+        // Null for guests and signed-out visitors, who get no query.
+        'stewarding' => $user === null ? null : StewardAccess::forUser($pdo, $config, $user),
         'privacy' => [
             'direct_messages' => [
                 'end_to_end_encrypted' => false,
