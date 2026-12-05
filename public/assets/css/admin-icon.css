@@ -4,7 +4,7 @@
    and the 32 favicon at actual size on light and dark tab strips. Uses only
    existing tokens; the fixed swatch and tab colours live in tokens.css. */
 
-.icon-settings { grid-column: 1 / -1; display: grid; gap: 1rem; }
+.icon-settings { display: grid; gap: 1rem; }
 .icon-body { display: grid; gap: 1rem; }
 
 .icon-previews {

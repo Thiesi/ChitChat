@@ -66,7 +66,7 @@ function watchErrors(page) {
   return errors;
 }
 
-const save = (page) => page.getByRole('button', { name: 'Save operational settings' });
+const save = (page) => page.getByRole('button', { name: 'Save data and maintenance' });
 const reservation = (page) => page.getByRole('spinbutton', { name: /Username reservation in days/ });
 
 async function open(page) {
@@ -94,6 +94,7 @@ test('Back from the back/forward cache: the save that was in flight re-enables i
   await transition(page, 'pageshow');
   await expect(save(page)).toBeEnabled();
   await expect(page.locator('#settings-error')).toHaveText('');
+  await expect(page.locator('#settings-save-error')).toHaveText('');
   await expect(page.locator('.toast')).toHaveCount(0);
   releaseFirst();
 
