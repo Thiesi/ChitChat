@@ -32,6 +32,7 @@ $appName = htmlspecialchars(\ChitChat\Admin\ApplicationNameService::resolve($con
 
   <?= \ChitChat\View\AppShell::open('stewarding', 'settings-shell', config: $config) ?>
   <main id="settings-shell" tabindex="-1" class="admin-shell settings-page hidden">
+    <?= \ChitChat\View\StewardNav::html('operational_settings') ?>
     <header class="admin-header">
       <div>
         <p class="admin-eyebrow"><?= $appName ?></p>

@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { STEWARDING } from './support/stewarding.js';
 
 // S2a (#168): the signed-in shell. One navigation landmark that is a rail on
 // wide screens and CCM's bottom bar on phones; Rooms · Direct · Activity ·
@@ -30,7 +31,7 @@ const PAGES = [
   { path: '/moderation.php', tab: 'Stewarding' },
 ];
 
-async function fixture(page, { user = member, roomRole = 'member', unread = 0 } = {}) {
+async function fixture(page, { user = member, roomRole = 'member', unread = 0, stewarding = user.guest ? null : STEWARDING.none } = {}) {
   const requests = [];
   await page.route('**/api/v1/**', async (route) => {
     const url = new URL(route.request().url());
@@ -39,7 +40,7 @@ async function fixture(page, { user = member, roomRole = 'member', unread = 0 } 
     if (path === 'events/stream.php') return route.fulfill({ contentType: 'text/event-stream', body: 'retry: 600000\n\n' });
     if (path === 'avatars/show.php') return route.fulfill({ status: 404, body: '' });
     if (path === 'session.php') {
-      return route.fulfill({ json: { user, csrf_token: 'fixture', registration_enabled: true, sign_in_providers: [], guest_access: true } });
+      return route.fulfill({ json: { user, csrf_token: 'fixture', registration_enabled: true, sign_in_providers: [], guest_access: true, stewarding } });
     }
     const responses = {
       'rooms/list.php': { rooms: [{ ...room, member_role: roomRole }] },
@@ -80,7 +81,7 @@ async function openRooms(page) {
 // current one and the long "Stewarding" included. Text that spills past the window's left
 // edge can't be scrolled into view, so this also holds with WCAG 1.4.12's text spacing.
 test('the rail keeps every label inside it, also with wider text spacing', async ({ page }) => {
-  await fixture(page, { user: { ...member, roles: ['admin'] } });
+  await fixture(page, { user: { ...member, roles: ['admin'] }, stewarding: STEWARDING.admin });
   await page.setViewportSize({ width: 1280, height: 860 });
   const labels = () => page.evaluate(() => {
     const rail = document.getElementById('app-nav').getBoundingClientRect();
@@ -125,7 +126,7 @@ test('members get Rooms · Direct · Activity · You, with the current page mark
 });
 
 test('every shell page marks its own tab and has no "Back to chat"', async ({ page }) => {
-  await fixture(page, { user: { ...member, roles: ['admin'] } });
+  await fixture(page, { user: { ...member, roles: ['admin'] }, stewarding: STEWARDING.admin });
   for (const { path, tab: name } of PAGES) {
     await page.goto(path);
     await expect(nav(page), path).toBeVisible();
@@ -213,10 +214,10 @@ test('forced colours: the current tab keeps an outline the others lack, and the 
 });
 
 for (const [label, options, destination] of [
-  ['an administrator', { user: { ...member, roles: ['admin'] } }, '/admin.php'],
-  ['a room owner', { roomRole: 'owner' }, '/admin.php'],
-  ['a global moderator', { user: { ...member, roles: ['global_moderator'] } }, '/moderation.php'],
-  ['a room moderator', { roomRole: 'moderator' }, '/moderation.php'],
+  ['an administrator', { user: { ...member, roles: ['admin'] }, stewarding: STEWARDING.admin }, '/admin.php'],
+  ['a room owner', { roomRole: 'owner', stewarding: STEWARDING.roomOwner }, '/admin.php'],
+  ['a global moderator', { user: { ...member, roles: ['global_moderator'] }, stewarding: STEWARDING.globalModerator }, '/moderation.php'],
+  ['a room moderator', { roomRole: 'moderator', stewarding: STEWARDING.roomModerator }, '/moderation.php'],
 ]) {
   test(`Stewarding appears for ${label} and leads to ${destination}`, async ({ page }) => {
     await fixture(page, options);
@@ -256,7 +257,7 @@ test.describe('desktop and tablet: a rail', () => {
   for (const width of [1280, 900]) {
     test(`${width}px: the rail sits beside the page, items 44px or more`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 800 });
-      await fixture(page, { user: { ...member, roles: ['admin'] }, unread: 3 });
+      await fixture(page, { user: { ...member, roles: ['admin'] }, stewarding: STEWARDING.admin, unread: 3 });
       await openRooms(page);
       const box = await nav(page).boundingBox();
       expect(box.x).toBe(0);
@@ -280,7 +281,7 @@ test.describe('phones: the bottom bar', () => {
   test.use({ viewport: { width: 360, height: 760 } });
 
   test('a bar at the bottom with the four tabs; the chat fits above it', async ({ page }, testInfo) => {
-    await fixture(page, { user: { ...member, roles: ['admin'] }, unread: 2 });
+    await fixture(page, { user: { ...member, roles: ['admin'] }, stewarding: STEWARDING.admin, unread: 2 });
     await openRooms(page);
     const box = await nav(page).boundingBox();
     expect(box.y + box.height).toBeCloseTo(760, 0);
@@ -297,9 +298,9 @@ test.describe('phones: the bottom bar', () => {
 
   // On phones Stewarding is on You, for every kind of staff (the bar has no room for it).
   for (const [label, options, destination] of [
-    ['an administrator', { user: { ...member, roles: ['admin'] } }, '/admin.php'],
-    ['a global moderator', { user: { ...member, roles: ['global_moderator'] } }, '/moderation.php'],
-    ['a room moderator', { roomRole: 'moderator' }, '/moderation.php'],
+    ['an administrator', { user: { ...member, roles: ['admin'] }, stewarding: STEWARDING.admin }, '/admin.php'],
+    ['a global moderator', { user: { ...member, roles: ['global_moderator'] }, stewarding: STEWARDING.globalModerator }, '/moderation.php'],
+    ['a room moderator', { roomRole: 'moderator', stewarding: STEWARDING.roomModerator }, '/moderation.php'],
   ]) {
     test(`${label} reaches Stewarding from You`, async ({ page }) => {
       await fixture(page, options);
@@ -336,7 +337,7 @@ for (const theme of ['light', 'dark']) {
     test(`${theme}, ${width}px: the shell passes axe and reflows`, async ({ page }) => {
       await page.addInitScript((choice) => localStorage.setItem('chitchat-theme', choice), theme);
       await page.setViewportSize({ width, height: 760 });
-      await fixture(page, { user: { ...member, roles: ['admin'] }, unread: 12 });
+      await fixture(page, { user: { ...member, roles: ['admin'] }, stewarding: STEWARDING.admin, unread: 12 });
       await openRooms(page);
       await expect(nav(page).locator('[data-badge="activity"]')).toBeVisible();
       await tab(page, 'Direct').focus();

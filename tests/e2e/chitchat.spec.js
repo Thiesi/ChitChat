@@ -283,8 +283,11 @@ test.describe.serial('ChitChat browser release checks', () => {
       const adminConsole = await adminContext.newPage();
       await adminConsole.goto('/admin.php');
       await expect(adminConsole.getByRole('heading', { name: 'Administration', exact: true })).toBeVisible();
-      await expect(adminConsole.locator('#system-settings-link')).toBeVisible();
-      await expect(adminConsole.locator('#dm-inspection-link')).toBeVisible();
+      // The Stewarding navigation follows the server's answer for this account (#456).
+      const stewardNav = adminConsole.getByRole('navigation', { name: 'Stewarding' });
+      await expect(stewardNav.getByRole('link', { name: 'Operational settings' })).toBeVisible();
+      await expect(stewardNav.getByRole('link', { name: 'DM inspection' })).toBeVisible();
+      await expect(stewardNav.getByRole('link', { name: 'Administration' })).toHaveAttribute('aria-current', 'page');
       await adminConsole.close();
 
       await Promise.all([

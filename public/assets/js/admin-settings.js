@@ -90,8 +90,8 @@ function bindSectionLinks() {
 async function bootstrap() {
   const session = await apiGet('/api/v1/session.php');
   setCsrfToken(session.csrf_token);
-  const roles = Array.isArray(session.user?.roles) ? session.user.roles : [];
-  if (!session.user || !roles.includes('super_admin')) {
+  // The server's rule for this page (#456; StewardAccess), the same one the nav follows.
+  if (!session.user || session.stewarding?.operational_settings !== true) {
     window.location.replace('/admin.php');
     return;
   }

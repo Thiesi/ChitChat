@@ -116,6 +116,45 @@ configuration. `reason_required` and `audit_each_review` stay true. This correct
 neither enables review nor expands who may inspect revisions, and it does not
 change the non-E2EE and retention disclosures for direct messages.
 
+## Stewarding pages
+
+`stewarding` (#456, additive) says which Stewarding pages the signed-in member may
+use. It is `null` for guests and signed-out visitors.
+
+```json
+{
+  "stewarding": {
+    "administration": true,
+    "moderation": true,
+    "direct_message_inspection": false,
+    "revision_review": false,
+    "system_status": true,
+    "operational_settings": false
+  }
+}
+```
+
+Each value answers who the page's API lets in, so a client can show a link only
+where it leads somewhere. The role-only values use the same rule as their API; the
+room-based parts of **administration** and **moderation** mirror the API's own
+checks, and tests pin them:
+
+- **administration** (`admin.php`): Super-Administrator, Administrator or Chat
+  Administrator, or the owner of a room, including a deleted one (they can restore
+  it there).
+- **moderation** (the moderation queue): any of those roles or Global Moderator,
+  or the owner or a moderator of a room, including a deleted one.
+- **direct_message_inspection** and **revision_review**: the installation's
+  policy is enabled (`privacy.direct_messages.admin_inspection_enabled`,
+  `privacy.message_revisions.admin_review_enabled`) and the member has its role:
+  `super_admin` means only a Super-Administrator, `admin` any Administrator.
+- **system_status**: Super-Administrator or Administrator.
+- **operational_settings**: Super-Administrator.
+
+The answer is computed per request; a role or room change shows on the next
+`session.php`. The APIs still check every request, so this is a hint for
+navigation, not a grant.
+
 ## Installation policies
 
 Public `policies` and authenticated `user.rules` are documented in

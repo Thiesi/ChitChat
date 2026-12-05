@@ -22,8 +22,9 @@ test('Administrator sees shared operational status and metrics remain disabled b
     await login(page);
     await page.goto('/admin.php');
     await expect(page.locator('#admin-shell')).toBeVisible();
-    await expect(page.locator('#system-status-link')).toBeVisible();
-    await page.locator('#system-status-link').click();
+    const statusLink = page.getByRole('navigation', { name: 'Stewarding' }).getByRole('link', { name: 'System status' });
+    await expect(statusLink).toBeVisible();
+    await statusLink.click();
 
     await expect(page.locator('#status-shell')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'System status' })).toBeVisible();

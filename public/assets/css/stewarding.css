@@ -110,3 +110,33 @@ body:has(> .app-frame[data-tab="stewarding"]) .moderation-case-button.active::be
   body:has(> .app-frame[data-tab="stewarding"]) .admin-tabs { border-color: CanvasText; }
   body:has(> .app-frame[data-tab="stewarding"]) .moderation-case-button:not(.active) { border-color: ButtonText; }
 }
+
+/* The navigation between the Stewarding pages (#456; StewardNav.php). Pills, so it
+   reads as a level above admin.php's Users / Rooms / Audit track. It wraps on phones
+   rather than scrolling, so no item is hidden off-screen. The current page has more
+   than colour: its steward edge, the wash and bold text. The selectors start like the
+   steward link colour above so that they win over it. */
+.steward-nav { margin-block: 0.5rem 0.25rem; }
+.steward-nav ul { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+body:has(> .app-frame[data-tab="stewarding"]) .steward-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--text-muted);
+  text-decoration: none;
+  font-weight: 600;
+}
+body:has(> .app-frame[data-tab="stewarding"]) .steward-nav a:hover { color: var(--text); border-color: var(--steward); }
+body:has(> .app-frame[data-tab="stewarding"]) .steward-nav a[aria-current="page"] {
+  border-color: var(--steward);
+  background: var(--steward-wash);
+  color: var(--text);
+  font-weight: 700;
+}
+@media (forced-colors: active) {
+  body:has(> .app-frame[data-tab="stewarding"]) .steward-nav a { border-color: LinkText; color: LinkText; }
+  body:has(> .app-frame[data-tab="stewarding"]) .steward-nav a[aria-current="page"] { border: 2px solid Highlight; color: CanvasText; }
+}

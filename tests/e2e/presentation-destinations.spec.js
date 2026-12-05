@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { STEWARDING } from './support/stewarding.js';
 
 // S2b (#168): menus become destinations. The bell popover and the account
 // menu are gone; Activity carries the notification actions (open, mark one,
@@ -21,7 +22,7 @@ const notifications = [
 ];
 const WCAG = ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'];
 
-async function fixture(page, { user = member, roomRole = 'member' } = {}) {
+async function fixture(page, { user = member, roomRole = 'member', stewarding = user.guest ? null : STEWARDING.none } = {}) {
   const calls = [];
   let unread = notifications.filter((item) => !item.read).length;
   await page.route('**/api/v1/**', async (route) => {
@@ -40,7 +41,7 @@ async function fixture(page, { user = member, roomRole = 'member' } = {}) {
       return route.fulfill({ status: 403, json: { error: { code: 'guest_not_allowed', message: 'Create an account to use this.' } } });
     }
     const responses = {
-      'session.php': { user, csrf_token: 'fixture', registration_enabled: true, sign_in_providers: [], guest_access: true, web_push: { enabled: false } },
+      'session.php': { user, csrf_token: 'fixture', registration_enabled: true, sign_in_providers: [], guest_access: true, web_push: { enabled: false }, stewarding },
       'rooms/list.php': { rooms: [{ ...room, member_role: roomRole }] },
       'rooms/messages.php': { messages: [] },
       'rooms/message-mutations.php': { messages: [] },
@@ -140,7 +141,7 @@ for (const width of [1280, 360]) {
 }
 
 test('staff find Stewarding on You', async ({ page }) => {
-  await fixture(page, { user: { ...member, roles: ['admin'] } });
+  await fixture(page, { user: { ...member, roles: ['admin'] }, stewarding: STEWARDING.admin });
   await page.goto('/account.php');
   // S5a: the list's first row.
   await expect(page.getByRole('link', { name: 'Looking after this server' })).toHaveAttribute('href', '/admin.php');
@@ -168,7 +169,7 @@ test('guests get a short You: their name, appearance, an invitation, and Leave',
 for (const theme of ['light', 'dark']) {
   test(`${theme}: You, guest You and Activity pass axe at 1280 and 360 px, and reflow at 320`, async ({ page }, testInfo) => {
     await page.addInitScript((choice) => localStorage.setItem('chitchat-theme', choice), theme);
-    await fixture(page, { user: { ...member, roles: ['admin'] } });
+    await fixture(page, { user: { ...member, roles: ['admin'] }, stewarding: STEWARDING.admin });
     for (const width of [1280, 360]) {
       await page.setViewportSize({ width, height: 800 });
       await page.goto('/account.php');

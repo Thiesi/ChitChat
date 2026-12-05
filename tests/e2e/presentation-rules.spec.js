@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { STEWARDING } from './support/stewarding.js';
 import { execFileSync } from 'node:child_process';
 
 // Community rules and privacy policy (#160), presentation only: real PHP
@@ -27,7 +28,7 @@ function accepted(version) {
   return { accepted_version: version, accepted_at: '2026-10-01T12:00:00Z', acceptance_required: false };
 }
 
-async function fixture(page, { user = viewer, sessionPolicies = policies, overrides = {}, requests = [] } = {}) {
+async function fixture(page, { user = viewer, sessionPolicies = policies, overrides = {}, requests = [], stewarding = user?.roles?.includes('super_admin') ? STEWARDING.superAdmin : STEWARDING.none } = {}) {
   await page.route('**/api/v1/**', async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -46,7 +47,7 @@ async function fixture(page, { user = viewer, sessionPolicies = policies, overri
     const responses = {
       'session.php': {
         user, csrf_token: 'fixture', registration_enabled: true, sign_in_providers: [],
-        guest_access: true, policies: sessionPolicies,
+        guest_access: true, policies: sessionPolicies, stewarding: user ? stewarding : null,
       },
       'registration-challenge.php': { challenge: null },
       'guest/challenge.php': { challenge: null },

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { STEWARDING } from './support/stewarding.js';
 
 // #270: leaving the page aborts requests still in flight, so no browser (WebKit above all)
 // reports a navigation-cancelled fetch as an error. The abort rejects quietly with a
@@ -34,7 +35,7 @@ async function fixture(page) {
     }
     if (path === 'admin/settings/totp/get.php') return route.fulfill({ status: 403, json: { error: { code: 'forbidden', message: 'Forbidden.' } } });
     const responses = {
-      'session.php': { user: admin, csrf_token: 'fixture', registration_enabled: true, sign_in_providers: [] },
+      'session.php': { user: admin, csrf_token: 'fixture', registration_enabled: true, sign_in_providers: [], stewarding: STEWARDING.superAdmin },
       'admin/settings/get.php': { settings: current },
       'admin/settings/lockdown/get.php': { lockdown: { enabled: false, custom_message: null, since: null } },
       'admin/settings/application-name/get.php': { application_name: { default: 'ChitChat', override: null } },

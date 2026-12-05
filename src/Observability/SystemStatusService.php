@@ -6,6 +6,7 @@ namespace ChitChat\Observability;
 use ChitChat\Admin\ApplicationNameService;
 use ChitChat\Admin\MaintenanceMaxAge;
 use ChitChat\Admin\RegistrationProtectionService;
+use ChitChat\Admin\StewardAccess;
 use ChitChat\Auth\AuthenticatedUser;
 use ChitChat\Backup\BackupRunRepository;
 use ChitChat\Config;
@@ -32,7 +33,7 @@ final class SystemStatusService
     /** @return array<string, mixed> */
     public function forAdministrator(AuthenticatedUser $actor): array
     {
-        if (!$actor->canManageUsers()) {
+        if (!StewardAccess::systemStatus($actor)) {
             throw new ApiException(403, 'forbidden', 'System status requires Administrator access.');
         }
 

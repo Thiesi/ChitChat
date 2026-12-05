@@ -46,8 +46,20 @@ final class PolicyHttpTest extends DatabaseTestCase
             self::assertSame(200, $status);
             self::assertNull($public['user']);
             self::assertSame(['rules' => null, 'privacy' => null, 'legal_notice' => null, 'terms' => null], $public['policies']);
+            self::assertArrayHasKey('stewarding', $public);
+            self::assertNull($public['stewarding'], 'Signed out: no Stewarding answer (#456).');
             $this->login('root', 'Root', 'a very secure password');
             $this->login('member', 'Member', 'another secure password');
+            // Root owns the room and holds every global role; Member only joined it (#456).
+            // The two privacy reviews follow the installation's policy; StewardAccessTest covers them.
+            $rootStewarding = $this->request('root', '/api/v1/session.php')[1]['stewarding'] ?? null;
+            self::assertIsArray($rootStewarding);
+            foreach (['administration', 'moderation', 'system_status', 'operational_settings'] as $page) {
+                self::assertTrue($rootStewarding[$page] ?? null, $page);
+            }
+            self::assertSame(['administration' => false, 'moderation' => false, 'direct_message_inspection' => false,
+                'revision_review' => false, 'system_status' => false, 'operational_settings' => false],
+                $this->request('member', '/api/v1/session.php')[1]['stewarding'] ?? null);
             [$status, $error] = $this->request('member', '/api/v1/admin/policies/preview.php', ['markdown' => 'text']);
             self::assertSame(403, $status);
             self::assertSame('forbidden', $error['error']['code']);
@@ -106,6 +118,9 @@ final class PolicyHttpTest extends DatabaseTestCase
             self::assertSame(201, $status);
             self::assertTrue($guest['user']['guest']);
             self::assertSame(1, $guest['user']['rules']['accepted_version']);
+            [, $guestSession] = $this->request('guest', '/api/v1/session.php');
+            self::assertTrue($guestSession['user']['guest']);
+            self::assertNull($guestSession['stewarding'], 'A guest gets no Stewarding answer (#456).');
 
             $update['material'] = true;
             $update['markdown'] = 'Updated community rules';

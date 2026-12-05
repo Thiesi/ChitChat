@@ -27,17 +27,12 @@ $appName = htmlspecialchars(\ChitChat\Admin\ApplicationNameService::resolve($con
 
   <?= \ChitChat\View\AppShell::open('stewarding', 'admin-shell', config: $config) ?>
   <main id="admin-shell" tabindex="-1" class="admin-shell hidden">
+    <?= \ChitChat\View\StewardNav::html('administration') ?>
     <header class="admin-header">
       <div>
         <p class="admin-eyebrow"><?= $appName ?></p>
         <h1>Administration</h1>
         <p id="admin-identity" class="admin-muted"></p>
-      </div>
-      <div class="action-row">
-        <a class="secondary-button admin-link-button" href="/moderation.php">Moderation queue</a>
-        <a id="system-settings-link" class="secondary-button admin-link-button hidden" href="/admin-settings.php">Operational settings</a>
-        <a id="dm-inspection-link" class="secondary-button admin-link-button hidden" href="/admin-messages.php">DM inspection</a>
-        <a id="revision-review-link" class="secondary-button admin-link-button hidden" href="/admin-message-revisions.php">Revision review</a>
       </div>
     </header>
 
@@ -241,7 +236,6 @@ $appName = htmlspecialchars(\ChitChat\Admin\ApplicationNameService::resolve($con
 
   <div id="toast-region" class="toast-region" aria-live="polite"></div>
   <script type="module" src="/assets/js/admin.js"></script>
-  <script type="module" src="/assets/js/admin-dm-link.js"></script>
   <script type="module" src="/assets/js/shell.js"></script>
 </body>
 </html>

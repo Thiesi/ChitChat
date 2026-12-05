@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { STEWARDING } from './support/stewarding.js';
 
 // #219: "Report an accessibility problem" on the sign-in screens and the You page, from
 // session.php's accessibility_feedback (hidden when it's null), and the Operational settings
@@ -11,6 +12,7 @@ const root = { id: 1, username: 'Root', roles: ['super_admin'], session_version:
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 
 async function fixture(page, { user = null, feedback = { url: PROJECT }, saved = { enabled: true, url: null }, update = null } = {}) {
+  const stewarding = user === root ? STEWARDING.superAdmin : user ? STEWARDING.none : null;
   const posts = [];
   let current = { ...saved };
   const resolved = () => ({ ...current, default_url: PROJECT, effective_url: current.enabled ? (current.url ?? PROJECT) : null });
@@ -28,7 +30,7 @@ async function fixture(page, { user = null, feedback = { url: PROJECT }, saved =
       return route.fulfill({ json: { accessibility_feedback: resolved() } });
     }
     const responses = {
-      'session.php': { user, csrf_token: 'fixture', registration_enabled: true, sign_in_providers: [], guest_access: true, accessibility_feedback: feedback },
+      'session.php': { user, csrf_token: 'fixture', registration_enabled: true, sign_in_providers: [], guest_access: true, accessibility_feedback: feedback, stewarding },
       'users/profile.php': user ? { profile: { id: user.id, username: user.username, member_since: '2025-03-14T09:00:00Z', has_avatar: false }, avatars_available: true } : {},
       'admin/settings/get.php': { settings: { registration_enabled: true, guest_access_enabled: false, mfa_required_for_admin_roles: false, audit_retention_days: 365, deleted_attachment_retention_days: 30, deleted_room_grace_days: 30, direct_message_retention_days: 0, login_attempt_retention_days: 30, orphan_attachment_grace_hours: 24, realtime_event_retention_hours: 24, room_message_retention_days: 0, updated_at: '2026-11-01T10:00:00Z' } },
       'admin/settings/lockdown/get.php': { lockdown: { enabled: false, custom_message: null, since: null } },
