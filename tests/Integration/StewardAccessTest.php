@@ -42,8 +42,8 @@ final class StewardAccessTest extends DatabaseTestCase
                 'GlobalModerator' => self::allowed(['moderation' => true]),
                 'Owner' => self::allowed(['administration' => true, 'moderation' => true]),
                 'Moderator' => self::allowed(['moderation' => true]),
-                // Room roles count only in rooms that still exist, as the room list does.
-                'FormerOwner' => self::NONE,
+                // A deleted room's owner can still restore it in admin.php and see its cases.
+                'FormerOwner' => self::allowed(['administration' => true, 'moderation' => true]),
                 'Member' => self::NONE,
             ];
             foreach ($actors as $name => $actor) {

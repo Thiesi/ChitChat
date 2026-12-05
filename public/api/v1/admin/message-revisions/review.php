@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use ChitChat\Admin\MessageRevisionReviewService;
+use ChitChat\Admin\StewardAccess;
 use ChitChat\Auth\SessionManager;
 use ChitChat\Auth\UserRepository;
 use ChitChat\Database;
@@ -28,10 +29,7 @@ Endpoint::run($config, static function () use ($config): ApiResult {
             'Administrative message revision review is disabled.',
         );
     }
-    $allowed = $config->messageRevisionReviewRole === 'super_admin'
-        ? $actor->hasRole('super_admin')
-        : $actor->canManageUsers();
-    if (!$allowed) {
+    if (!StewardAccess::hasPolicyRole($actor, $config->messageRevisionReviewRole)) {
         throw new ApiException(403, 'forbidden', 'You are not allowed to review message revisions.');
     }
     SessionManager::requirePrivilegedStepUp($actor, $config);

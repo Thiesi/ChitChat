@@ -134,13 +134,16 @@ use. It is `null` for guests and signed-out visitors.
 }
 ```
 
-Each value comes from the same rule that the page's API enforces, so a client can
-show a link only where it leads somewhere:
+Each value answers who the page's API lets in, so a client can show a link only
+where it leads somewhere. The role-only values use the same rule as their API; the
+room-based parts of **administration** and **moderation** mirror the API's own
+checks, and tests pin them:
 
 - **administration** (`admin.php`): Super-Administrator, Administrator or Chat
-  Administrator, or the owner of a room that still exists.
+  Administrator, or the owner of a room, including a deleted one (they can restore
+  it there).
 - **moderation** (the moderation queue): any of those roles or Global Moderator,
-  or the owner or a moderator of a room that still exists.
+  or the owner or a moderator of a room, including a deleted one.
 - **direct_message_inspection** and **revision_review**: the installation's
   policy is enabled (`privacy.direct_messages.admin_inspection_enabled`,
   `privacy.message_revisions.admin_review_enabled`) and the member has its role:

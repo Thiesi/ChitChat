@@ -11,9 +11,15 @@ use PDO;
 use RuntimeException;
 
 /**
- * Who may use which Stewarding page (#456). Each rule is the one the page's API
- * enforces, and those APIs call it, so the Stewarding navigation, the rail and the
- * page guards (all via session.php's `stewarding`) can't drift from the server.
+ * Who may use which Stewarding page (#456), for the Stewarding navigation, the rail and
+ * the page guards (all via session.php's `stewarding`).
+ *
+ * The role-only rules (the two privacy reviews, system status, operational settings) are
+ * the ones their APIs call, so they can't drift. The room-based parts of administration()
+ * and moderationQueue() mirror checks that live in SQL elsewhere (ReportService's queue
+ * access and review scope, RoomService's room lists): any owner or moderator row counts,
+ * deleted rooms included, since admin.php is where an owner restores one. StewardAccessTest
+ * and StewardingDataHttpTest pin that mirror.
  *
  * @phpstan-type Stewarding array{administration:bool, moderation:bool, direct_message_inspection:bool, revision_review:bool, system_status:bool, operational_settings:bool}
  */
@@ -64,8 +70,8 @@ final class StewardAccess
     }
 
     /**
-     * Every page's answer for a signed-in member; null for a guest. Room roles count only in
-     * rooms that still exist, as the room list does.
+     * Every page's answer for a signed-in member; null for a guest. Room roles count in every
+     * room, deleted ones included, as the queue and the room lists enforce them.
      *
      * @return Stewarding|null
      */
@@ -79,7 +85,6 @@ final class StewardAccess
 SELECT COALESCE(bool_or(membership.role = 'owner'), FALSE)::int AS owns_room,
        COALESCE(bool_or(membership.role IN ('owner', 'moderator')), FALSE)::int AS moderates_room
 FROM room_members membership
-JOIN rooms room ON room.id = membership.room_id AND room.deleted_at IS NULL
 WHERE membership.user_id = :user_id
   AND membership.role IN ('owner', 'moderator')
 SQL);
