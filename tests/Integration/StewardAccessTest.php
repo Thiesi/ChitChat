@@ -36,12 +36,12 @@ final class StewardAccessTest extends DatabaseTestCase
             $expected = [
                 'Root' => ['administration' => true, 'moderation' => true, 'direct_message_inspection' => $forSuperAdministrators,
                     'revision_review' => $forSuperAdministrators, 'system_status' => true, 'operational_settings' => true],
-                'Admin' => ['administration' => true, 'moderation' => true, 'direct_message_inspection' => $forAdministrators,
-                    'revision_review' => $forAdministrators, 'system_status' => true] + self::NONE,
-                'ChatAdmin' => ['administration' => true, 'moderation' => true] + self::NONE,
-                'GlobalModerator' => ['moderation' => true] + self::NONE,
-                'Owner' => ['administration' => true, 'moderation' => true] + self::NONE,
-                'Moderator' => ['moderation' => true] + self::NONE,
+                'Admin' => self::allowed(['administration' => true, 'moderation' => true, 'direct_message_inspection' => $forAdministrators,
+                    'revision_review' => $forAdministrators, 'system_status' => true]),
+                'ChatAdmin' => self::allowed(['administration' => true, 'moderation' => true]),
+                'GlobalModerator' => self::allowed(['moderation' => true]),
+                'Owner' => self::allowed(['administration' => true, 'moderation' => true]),
+                'Moderator' => self::allowed(['moderation' => true]),
                 // Room roles count only in rooms that still exist, as the room list does.
                 'FormerOwner' => self::NONE,
                 'Member' => self::NONE,
@@ -68,6 +68,17 @@ final class StewardAccessTest extends DatabaseTestCase
                 self::assertFalse(StewardAccess::hasPolicyRole($actors[$name], $role), "{$name}, {$role}");
             }
         }
+    }
+
+    /**
+     * NONE with some pages allowed, keeping its key order (assertSame compares it).
+     *
+     * @param array<string, bool> $pages
+     * @return array<string, bool>
+     */
+    private static function allowed(array $pages): array
+    {
+        return array_replace(self::NONE, $pages);
     }
 
     /** @return array<string, AuthenticatedUser> */
