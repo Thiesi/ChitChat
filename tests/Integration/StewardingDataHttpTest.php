@@ -100,6 +100,8 @@ final class StewardingDataHttpTest extends DatabaseTestCase
             // #456: the owner and a moderator of a room that has since been deleted keep the
             // queue (and the owner admin.php, to restore it); session.php says so too.
             $gone = $rooms->create($root, 'gone-room', 'Gone room', '', 'public', 0, 0, '127.0.0.1');
+            // A room has one owner: Root steps down to a plain member for GoneOwner.
+            $this->pdo->exec("UPDATE room_members SET role = 'member' WHERE room_id = {$gone->id} AND user_id = {$root->id}");
             foreach (['GoneOwner' => 'owner', 'GoneMod' => 'moderator'] as $name => $role) {
                 $former = $auth->register($name, 'a very secure password', '127.0.0.4');
                 $this->pdo->exec("INSERT INTO room_members (room_id, user_id, role) VALUES ({$gone->id}, {$former->id}, '{$role}')");
