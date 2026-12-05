@@ -87,6 +87,22 @@ test('a queue-only moderator gets no bar: one item is noise', async ({ page }) =
   }
 });
 
+test('on the queue the header card keeps 0.5rem under the bar, and its usual place without one', async ({ page }) => {
+  const gap = () => page.evaluate(() => {
+    const header = document.querySelector('.moderation-header');
+    return { top: getComputedStyle(header).marginTop, gap: header.getBoundingClientRect().top - document.querySelector('.steward-nav ul').getBoundingClientRect().bottom };
+  });
+  await fixture(page, { roles: [], stewarding: STEWARDING.roomOwner });
+  await open(page, '/moderation.php', '#moderation-shell');
+  await expect(bar(page)).toBeVisible();
+  expect((await gap()).gap).toBeGreaterThanOrEqual(8);
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  await fixture(page, { roles: [], stewarding: STEWARDING.roomModerator });
+  await open(page, '/moderation.php', '#moderation-shell');
+  await expect(bar(page)).toBeHidden();
+  expect((await gap()).top).toBe('0px');
+});
+
 test('System status is current on its page, and the links lead to the pages they name', async ({ page }) => {
   await fixture(page, { roles: ['admin'], stewarding: STEWARDING.admin });
   await open(page, '/admin-status.php', '#status-shell');

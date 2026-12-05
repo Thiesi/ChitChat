@@ -184,9 +184,9 @@
   align-items: start;
 }
 .settings-cards > * { flex: 0 1 var(--card-size, 36rem); min-width: 0; box-sizing: border-box; }
-.settings-cards > .card-s { --card-size: 24rem; }
-.settings-cards > .card-m { --card-size: 36rem; }
-.settings-cards > .card-l { --card-size: 48rem; }
+.settings-cards > .card-s { --card-size: 22rem; }
+.settings-cards > .card-m { --card-size: 34rem; }
+.settings-cards > .card-l { --card-size: 45rem; }
 .settings-cards > .settings-apply { flex-basis: 100%; }
 .settings-cards > form > .admin-card { box-sizing: border-box; }
 
