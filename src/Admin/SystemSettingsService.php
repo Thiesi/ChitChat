@@ -270,7 +270,7 @@ SQL);
 
     private function requireSuperAdministrator(AuthenticatedUser $actor): void
     {
-        if (!$actor->hasRole('super_admin')) {
+        if (!StewardAccess::operationalSettings($actor)) {
             throw new ApiException(403, 'forbidden', 'System settings require Super-Administrator access.');
         }
     }

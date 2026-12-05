@@ -96,6 +96,27 @@ final class StewardingDataHttpTest extends DatabaseTestCase
             self::assertSame(['open' => 1, 'in_review' => 0, 'resolved' => 0, 'dismissed' => 0], $cases['counts']);
             self::assertStringNotContainsString('Private HTTP', json_encode($cases, JSON_THROW_ON_ERROR));
             self::assertSame(403, $this->request('member', '/api/v1/moderation/cases.php?subject_user_id=' . $subject->id)[0]);
+
+            // #456: the owner and a moderator of a room that has since been deleted keep the
+            // queue (and the owner admin.php, to restore it); session.php says so too.
+            $gone = $rooms->create($root, 'gone-room', 'Gone room', '', 'public', 0, 0, '127.0.0.1');
+            // A room has one owner: Root steps down to a plain member for GoneOwner.
+            $this->pdo->exec("UPDATE room_members SET role = 'member' WHERE room_id = {$gone->id} AND user_id = {$root->id}");
+            foreach (['GoneOwner' => 'owner', 'GoneMod' => 'moderator'] as $name => $role) {
+                $former = $auth->register($name, 'a very secure password', '127.0.0.4');
+                $this->pdo->exec("INSERT INTO room_members (room_id, user_id, role) VALUES ({$gone->id}, {$former->id}, '{$role}')");
+            }
+            $this->pdo->exec("UPDATE rooms SET deleted_at = NOW() WHERE id = {$gone->id}");
+            foreach (['GoneOwner' => true, 'GoneMod' => false] as $name => $owner) {
+                $this->request($name, '/api/v1/session.php');
+                self::assertSame(200, $this->request($name, '/api/v1/login.php',
+                    ['username' => $name, 'password' => 'a very secure password'])[0]);
+                $stewarding = $this->request($name, '/api/v1/session.php')[1]['stewarding'] ?? null;
+                self::assertIsArray($stewarding, $name);
+                self::assertTrue($stewarding['moderation'], $name);
+                self::assertSame($owner, $stewarding['administration'], $name);
+                self::assertSame(200, $this->request($name, '/api/v1/moderation/cases.php')[0], $name);
+            }
         } finally {
             if (proc_get_status($process)['running']) proc_terminate($process);
             proc_close($process);

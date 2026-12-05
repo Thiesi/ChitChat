@@ -8,9 +8,6 @@
 import { apiGet } from './api.js';
 import { isGuestName } from './guest.js';
 
-const ADMIN_ROLES = ['super_admin', 'admin', 'chat_admin'];
-const STEWARD_CACHE = 'chitchat-steward';
-
 // Each start() supersedes an earlier one still waiting for the session.
 let generation = 0;
 
@@ -56,7 +53,8 @@ async function start() {
 
   if (frame.dataset.activitySource !== 'page') void refreshActivity();
   if (!directIsPage()) void refreshDirect();
-  await placeSteward(user);
+  placeSteward(session.stewarding);
+  showStewardNav(session.stewarding);
 }
 
 async function refreshActivity() {
@@ -107,33 +105,11 @@ function renderBadge(key, count) {
   if (spoken) spoken.textContent = unread === 0 ? '' : `, ${unread} unread`;
 }
 
-/**
- * Stewarding: administrators and room owners go to administration, as the old
- * Administration link did; moderators without an admin area go to the
- * moderation queue instead of a dead end. Room roles need the room list, so
- * the answer is kept for this tab's session and refreshed on the Rooms page,
- * which loads rooms anyway.
- */
-async function placeSteward(user) {
-  const roles = Array.isArray(user.roles) ? user.roles : [];
-  let destination = null;
-  if (roles.some((role) => ADMIN_ROLES.includes(role))) {
-    destination = '/admin.php';
-  } else {
-    const key = `${STEWARD_CACHE}:${user.id}`;
-    const cached = readCache(key);
-    let fromRooms;
-    if (cached !== null && frame.dataset.tab !== 'rooms') {
-      fromRooms = cached || null;
-    } else {
-      fromRooms = await roomStewardship();
-      if (fromRooms === undefined) fromRooms = cached || null;
-      else writeCache(key, fromRooms ?? '');
-    }
-    // A room owner has an admin area; otherwise a moderator (room or global) gets the queue.
-    destination = fromRooms ?? (roles.includes('global_moderator') ? '/moderation.php' : null);
-  }
-
+// session.php's `stewarding` (#456) is the server's rule for each Stewarding page
+// (StewardAccess), so the rail, the You card and the Stewarding nav can't disagree.
+function placeSteward(stewarding) {
+  const destination = stewarding?.administration === true ? '/admin.php'
+    : stewarding?.moderation === true ? '/moderation.php' : null;
   const holder = nav.querySelector('.app-nav-steward');
   const link = holder?.querySelector('a');
   if (holder && link) {
@@ -149,33 +125,21 @@ async function placeSteward(user) {
   }
 }
 
-/** '/admin.php' for a room owner, '/moderation.php' for a room moderator, null for neither, undefined if unknown. */
-async function roomStewardship() {
-  try {
-    const response = await apiGet('/api/v1/rooms/list.php');
-    const rooms = Array.isArray(response?.rooms) ? response.rooms : [];
-    if (rooms.some((room) => room.member_role === 'owner')) return '/admin.php';
-    if (rooms.some((room) => room.member_role === 'moderator')) return '/moderation.php';
-    return null;
-  } catch {
-    return undefined;
+/**
+ * The Stewarding pages' own navigation (StewardNav.php): the pages `stewarding`
+ * allows, and always the current one. One item alone is noise, so the bar needs two.
+ */
+function showStewardNav(stewarding) {
+  const bar = document.querySelector('.steward-nav');
+  if (!bar || !stewarding) return;
+  let shown = 0;
+  for (const item of bar.querySelectorAll('[data-steward-page]')) {
+    const allowed = stewarding[item.dataset.stewardPage] === true
+      || item.querySelector('[aria-current="page"]') !== null;
+    item.hidden = !allowed;
+    if (allowed) shown += 1;
   }
-}
-
-function readCache(key) {
-  try {
-    return window.sessionStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function writeCache(key, value) {
-  try {
-    window.sessionStorage.setItem(key, value);
-  } catch {
-    // Without storage the room list is asked again on the next page.
-  }
+  bar.hidden = shown < 2;
 }
 
 /**

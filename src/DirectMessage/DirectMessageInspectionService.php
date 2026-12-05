@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace ChitChat\DirectMessage;
 
 use ChitChat\Audit\AuditLogger;
+use ChitChat\Admin\StewardAccess;
 use ChitChat\Auth\AuthenticatedUser;
 use ChitChat\Auth\UserRepository;
 use ChitChat\Config;
@@ -222,10 +223,7 @@ SQL;
             throw new ApiException(403, 'dm_inspection_disabled', 'Administrative direct-message inspection is disabled.');
         }
 
-        $allowed = $this->config->directMessageInspectionRole === 'super_admin'
-            ? $actor->hasRole('super_admin')
-            : $actor->canManageUsers();
-        if (!$allowed) {
+        if (!StewardAccess::hasPolicyRole($actor, $this->config->directMessageInspectionRole)) {
             throw new ApiException(403, 'forbidden', 'You are not allowed to inspect direct messages.');
         }
     }

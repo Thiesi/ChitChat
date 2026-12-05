@@ -29,6 +29,7 @@ $appName = htmlspecialchars(\ChitChat\Admin\ApplicationNameService::resolve($con
 
   <?= \ChitChat\View\AppShell::open('stewarding', 'status-shell', config: $config) ?>
   <main id="status-shell" tabindex="-1" class="admin-shell hidden">
+    <?= \ChitChat\View\StewardNav::html('system_status') ?>
     <header class="admin-header">
       <div>
         <p class="admin-eyebrow"><?= $appName ?></p>

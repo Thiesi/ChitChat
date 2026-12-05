@@ -213,7 +213,7 @@ SQL;
         $sql .= "\nORDER BY c.id DESC\nLIMIT :limit";
 
         $statement = $this->prepare($sql, 'moderation queue');
-        $statement->bindValue(':review_all', $this->canReviewAll($actor) ? 1 : 0, PDO::PARAM_INT);
+        $statement->bindValue(':review_all', RoomAuthorization::canModerateAnyRoom($actor) ? 1 : 0, PDO::PARAM_INT);
         $statement->bindValue(':actor_id', $actor->id, PDO::PARAM_INT);
         if ($status !== 'all') {
             $statement->bindValue(':status', $status);
@@ -270,7 +270,7 @@ SQL;
     private function caseScope(AuthenticatedUser $actor, ?string $subjectKind, ?int $subjectUserId): array
     {
         $sql = self::REVIEW_SCOPE_SQL;
-        $parameters = ['review_all' => $this->canReviewAll($actor) ? 1 : 0, 'actor_id' => $actor->id];
+        $parameters = ['review_all' => RoomAuthorization::canModerateAnyRoom($actor) ? 1 : 0, 'actor_id' => $actor->id];
         if ($subjectKind !== null) {
             $sql .= ' AND c.subject_kind = :subject_kind';
             $parameters['subject_kind'] = $subjectKind;
@@ -385,7 +385,7 @@ SQL, 'moderation report detail');
                 if (
                     $case['assigned_user_id'] !== null
                     && (int) $case['assigned_user_id'] !== $actor->id
-                    && !$this->canReviewAll($actor)
+                    && !RoomAuthorization::canModerateAnyRoom($actor)
                 ) {
                     throw new ApiException(403, 'forbidden', 'Only the assigned moderator may release this case.');
                 }
@@ -836,7 +836,7 @@ SQL, 'reportable direct-message lookup');
 
     private function requireQueueAccess(AuthenticatedUser $actor): void
     {
-        if ($this->canReviewAll($actor)) {
+        if (RoomAuthorization::canModerateAnyRoom($actor)) {
             return;
         }
         $statement = $this->prepare(<<<'SQL'
@@ -855,7 +855,7 @@ SQL, 'moderation queue authorization');
     /** @param array<string, mixed> $case */
     private function requireCaseAccess(AuthenticatedUser $actor, array $case): void
     {
-        if ($this->canReviewAll($actor)) {
+        if (RoomAuthorization::canModerateAnyRoom($actor)) {
             return;
         }
         if ($case['room_id'] === null
@@ -876,17 +876,6 @@ SQL, 'moderation case authorization');
         if ($statement->fetchColumn() === false) {
             throw new ApiException(403, 'forbidden', 'You do not have access to this moderation case.');
         }
-    }
-
-    private function canReviewAll(AuthenticatedUser $actor): bool
-    {
-        foreach (['super_admin', 'admin', 'chat_admin', 'global_moderator'] as $role) {
-            if ($actor->hasRole($role)) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /** @return array<string, mixed> */

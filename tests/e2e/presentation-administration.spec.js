@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { STEWARDING } from './support/stewarding.js';
 
 // S6a (#172, spec comment 6842902529): Administration in the Dusk frame.
 // Every action keeps its endpoint and step-up; the native confirms are the
@@ -45,7 +46,7 @@ async function fixture(page, { snapshotRoom = room, transfer = [{ room }], overr
       return Number.isInteger(value?.status) ? route.fulfill({ status: value.status, json: value.json }) : route.fulfill({ json: value });
     }
     const responses = {
-      'session.php': { user: admin, csrf_token: 'fixture', registration_enabled: true, sign_in_providers: [], privacy: {} },
+      'session.php': { user: admin, csrf_token: 'fixture', registration_enabled: true, sign_in_providers: [], privacy: {}, stewarding: STEWARDING.admin },
       'rooms/list.php': { rooms: [room] },
       'rooms/deleted.php': { rooms: [{ id: 9, name: 'Attic', deleted_at: '2026-10-01T10:00:00Z', purge_after: '2026-10-31T10:00:00Z' }] },
       'admin/rooms/snapshot.php': { room: snapshotRoom, members: members(), invitations },

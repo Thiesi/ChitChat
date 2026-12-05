@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { STEWARDING } from './support/stewarding.js';
 
 // S7 (#173): below 768px every modal is a bottom sheet (docked to the bottom
 // edge, full width, its own scroll); at desktop widths it stays a centred
@@ -20,7 +21,7 @@ async function fixture(page) {
     if (path === 'events/stream.php') return route.fulfill({ contentType: 'text/event-stream', body: 'retry: 600000\n\n' });
     if (path === 'avatars/show.php') return route.fulfill({ status: 404, body: '' });
     const responses = {
-      'session.php': { user: admin, csrf_token: 'fixture', registration_enabled: true, sign_in_providers: [] },
+      'session.php': { user: admin, csrf_token: 'fixture', registration_enabled: true, sign_in_providers: [], stewarding: STEWARDING.admin },
       'rooms/list.php': { rooms },
       'rooms/messages.php': { messages: [] },
       'rooms/message-mutations.php': { messages: [] },

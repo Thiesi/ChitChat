@@ -357,10 +357,7 @@ SQL);
             );
         }
 
-        $allowed = $this->config->messageRevisionReviewRole === 'super_admin'
-            ? $actor->hasRole('super_admin')
-            : $actor->canManageUsers();
-        if (!$allowed) {
+        if (!StewardAccess::hasPolicyRole($actor, $this->config->messageRevisionReviewRole)) {
             throw new ApiException(403, 'forbidden', 'You are not allowed to review message revisions.');
         }
     }

@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { STEWARDING } from './support/stewarding.js';
 
 // #204 on the web: authenticator apps. Setup on You (QR drawn on the page,
 // the key as text, confirm, cancel, replace, remove, first recovery codes
@@ -25,7 +26,7 @@ const adminKey = (overrides = {}) => ({ totp: {
 
 const error = (status, code, message) => ({ status, json: { error: { code, message } } });
 
-async function fixture(page, { user = member, mfa = mfaOff, capability = true, overrides = {} } = {}) {
+async function fixture(page, { user = member, mfa = mfaOff, capability = true, overrides = {}, stewarding = STEWARDING.none } = {}) {
   const state = { calls: [], urls: [], signedIn: Boolean(user), mfa, stepUp: false };
   await page.route('**/api/v1/**', async (route) => {
     const request = route.request();
@@ -42,7 +43,7 @@ async function fixture(page, { user = member, mfa = mfaOff, capability = true, o
     }
     const responses = {
       'session.php': {
-        user: state.signedIn ? user : null, csrf_token: 'fixture', registration_enabled: true, sign_in_providers: [],
+        user: state.signedIn ? user : null, stewarding: state.signedIn ? stewarding : null, csrf_token: 'fixture', registration_enabled: true, sign_in_providers: [],
         capabilities: capability ? { totp: true } : {}, web_push: { enabled: false },
       },
       'account/mfa/status.php': { mfa: state.mfa },
@@ -351,7 +352,7 @@ test('a password reset confirms with a code from the app before the password cha
 const superAdmin = { ...member, roles: ['super_admin'] };
 
 test('the key card: the server key wins and locks the switch', async ({ page }) => {
-  await fixture(page, { user: superAdmin, overrides: { 'admin/settings/totp/get.php': adminKey({ mode: 'server', available: true, database_key_switch_available: false }) } });
+  await fixture(page, { user: superAdmin, stewarding: STEWARDING.superAdmin, overrides: { 'admin/settings/totp/get.php': adminKey({ mode: 'server', available: true, database_key_switch_available: false }) } });
   await page.goto('/admin-settings.php');
   const card = page.locator('#totp-settings');
   await expect(card.getByRole('heading', { name: 'Authenticator apps' })).toBeVisible();
@@ -361,7 +362,7 @@ test('the key card: the server key wins and locks the switch', async ({ page }) 
 });
 
 test('the key card: stored inside ChitChat with secrets in use cannot be turned off yet', async ({ page }) => {
-  await fixture(page, { user: superAdmin, overrides: { 'admin/settings/totp/get.php': adminKey({ mode: 'database', available: true, database_key_enabled: true, database_key_references: 3 }) } });
+  await fixture(page, { user: superAdmin, stewarding: STEWARDING.superAdmin, overrides: { 'admin/settings/totp/get.php': adminKey({ mode: 'database', available: true, database_key_enabled: true, database_key_references: 3 }) } });
   await page.goto('/admin-settings.php');
   const card = page.locator('#totp-settings');
   const toggle = card.getByRole('checkbox', { name: 'Store the authenticator key inside ChitChat' });
@@ -372,7 +373,7 @@ test('the key card: stored inside ChitChat with secrets in use cannot be turned 
 
 test('the key card: turning it on asks first with the backup warning, then saves', async ({ page }) => {
   let warned = '';
-  const state = await fixture(page, { user: superAdmin, overrides: {
+  const state = await fixture(page, { user: superAdmin, stewarding: STEWARDING.superAdmin, overrides: {
     'admin/settings/totp/get.php': adminKey(),
     'admin/settings/totp/update.php': adminKey({ mode: 'database', available: true, database_key_enabled: true }),
   } });
@@ -391,7 +392,7 @@ test('the key card: turning it on asks first with the backup warning, then saves
 });
 
 test('the key card: a refused turn-off is explained', async ({ page }) => {
-  await fixture(page, { user: superAdmin, overrides: {
+  await fixture(page, { user: superAdmin, stewarding: STEWARDING.superAdmin, overrides: {
     'admin/settings/totp/get.php': adminKey({ mode: 'database', available: true, database_key_enabled: true, database_key_references: 0 }),
     'admin/settings/totp/update.php': error(409, 'totp_key_in_use', 'In use.'),
   } });
@@ -405,7 +406,7 @@ test('the key card: a refused turn-off is explained', async ({ page }) => {
 });
 
 test('the key card stays away from anyone the server refuses', async ({ page }) => {
-  await fixture(page, { user: { ...member, roles: ['admin'] }, overrides: { 'admin/settings/totp/get.php': error(403, 'forbidden', 'Forbidden.') } });
+  await fixture(page, { user: { ...member, roles: ['admin'] }, stewarding: STEWARDING.admin, overrides: { 'admin/settings/totp/get.php': error(403, 'forbidden', 'Forbidden.') } });
   await page.goto('/admin-settings.php');
   await page.waitForTimeout(500);
   await expect(page.locator('#totp-settings')).toBeHidden();
@@ -416,7 +417,7 @@ test('the key card stays away from anyone the server refuses', async ({ page }) 
 for (const theme of ['light', 'dark']) {
   test(`${theme}: setup states and the key card pass axe at 1280 and 360 px`, async ({ page }, testInfo) => {
     await page.addInitScript((choice) => localStorage.setItem('chitchat-theme', choice), theme);
-    await fixture(page, { user: superAdmin, overrides: { 'admin/settings/totp/get.php': adminKey({ mode: 'database', available: true, database_key_enabled: true, database_key_references: 2 }) } });
+    await fixture(page, { user: superAdmin, stewarding: STEWARDING.superAdmin, overrides: { 'admin/settings/totp/get.php': adminKey({ mode: 'database', available: true, database_key_enabled: true, database_key_references: 2 }) } });
     for (const width of [1280, 360]) {
       await page.setViewportSize({ width, height: 860 });
       await page.goto('/account.php#security');

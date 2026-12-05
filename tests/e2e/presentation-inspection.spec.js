@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { STEWARDING } from './support/stewarding.js';
 
 // S6c (#172, spec comment 6842902529): DM inspection and message revision
 // review in the Dusk frame. Both keep their step-up and their audit; their
@@ -23,7 +24,7 @@ const review = {
   revisions: [{ id: 501, action: 'edit', actor: rowan, message_type: 'text', created_at: '2026-10-01T10:05:00Z', body_before: 'Seeds on Friday', body_after: 'Seeds on Saturday' }],
 };
 
-async function fixture(page, { sessionPrivacy = privacy } = {}) {
+async function fixture(page, { sessionPrivacy = privacy, stewarding = STEWARDING.with(STEWARDING.superAdmin, { direct_message_inspection: true, revision_review: true }) } = {}) {
   const requests = [];
   await page.clock.setFixedTime(new Date('2026-10-04T12:00:00Z'));
   await page.route('**/api/v1/**', async (route) => {
@@ -32,7 +33,7 @@ async function fixture(page, { sessionPrivacy = privacy } = {}) {
     const path = url.pathname.replace('/api/v1/', '');
     if (request.method() === 'POST') requests.push({ path, body: request.postDataJSON?.() ?? null });
     const responses = {
-      'session.php': { user: root, csrf_token: 'fixture', registration_enabled: true, sign_in_providers: [], privacy: sessionPrivacy },
+      'session.php': { user: root, csrf_token: 'fixture', registration_enabled: true, sign_in_providers: [], privacy: sessionPrivacy, stewarding },
       'admin/direct-messages/users.php': { users: url.searchParams.get('search')?.toLowerCase().startsWith('ro') ? [rowan] : [sam] },
       'admin/direct-messages/inspect.php': { user_a: rowan, user_b: sam, messages: [dm(1, rowan, sam, 'Are you coming on Friday?'), dm(2, sam, rowan, 'Yes, with the seeds.')] },
       'admin/message-revisions/review.php': review,
