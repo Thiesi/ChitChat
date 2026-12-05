@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { STEWARDING } from './support/stewarding.js';
 
 // S2c (#168): the list pane and the conversation. Desktop shows them side by
 // side; tablets open the list over the conversation (Escape and focus
@@ -32,7 +33,7 @@ const dmHistory = [1, 2].map((id) => ({
   sender: id === 1 ? rowan : member, recipient: id === 1 ? member : rowan, outgoing: id === 2, read_at: null,
 }));
 
-async function fixture(page, { user = member, present = [] } = {}) {
+async function fixture(page, { user = member, present = [], stewarding = user.guest ? null : STEWARDING.none } = {}) {
   const requests = [];
   await page.route('**/api/v1/**', async (route) => {
     const url = new URL(route.request().url());
@@ -42,7 +43,7 @@ async function fixture(page, { user = member, present = [] } = {}) {
     if (path === 'avatars/show.php') return route.fulfill({ status: 404, body: '' });
     if (path === 'session.php') {
       return route.fulfill({ json: {
-        user, csrf_token: 'fixture', registration_enabled: true, sign_in_providers: [], guest_access: true,
+        user, csrf_token: 'fixture', registration_enabled: true, sign_in_providers: [], guest_access: true, stewarding,
         privacy: { direct_messages: { retention: 'for 30 days', admin_inspection_enabled: false } },
       } });
     }
@@ -510,7 +511,7 @@ test('tablet: everything under the open list is inert, and comes back when it cl
 });
 
 test('tablet: Escape in Create room closes the dialog, not the list; a created room closes the list', async ({ page }) => {
-  await fixture(page, { user: { ...member, roles: ['admin'] } });
+  await fixture(page, { user: { ...member, roles: ['admin'] }, stewarding: STEWARDING.admin });
   await openRooms(page, 900);
   await toggle(page).click();
   await list(page).getByRole('button', { name: 'Create room' }).click();

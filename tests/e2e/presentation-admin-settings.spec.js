@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { STEWARDING } from './support/stewarding.js';
 
 // Operational settings: the username reservation (#164; system-settings.md),
 // operable inside ChitChat like every other setting. S6b (#172, spec comment
@@ -51,7 +52,7 @@ async function fixture(page, { current = settings({ username_reservation_days: 3
       return route.fulfill({ json: { settings: { ...current, ...body, updated_at: '2026-11-12T10:00:00Z' } } });
     }
     const responses = {
-      'session.php': { user: admin, csrf_token: 'fixture', registration_enabled: true, sign_in_providers: [] },
+      'session.php': { user: admin, csrf_token: 'fixture', registration_enabled: true, sign_in_providers: [], stewarding: STEWARDING.superAdmin },
       'admin/settings/get.php': { settings: current },
       'admin/settings/lockdown/get.php': { lockdown: { enabled: false, custom_message: null, since: null } },
       'admin/settings/lockdown/update.php': { lockdown: { enabled: true, custom_message: null, since: '2026-11-12T10:00:00Z', signed_out: 3 } },

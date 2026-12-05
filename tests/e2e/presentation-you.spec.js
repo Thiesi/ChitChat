@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { STEWARDING } from './support/stewarding.js';
 
 // S5a (#171; spec 6731478671, addendum 6826886672): You as sections. The list
 // pane has the person and six sections (Stewarding first for staff, Sign out
@@ -30,7 +31,7 @@ const mfaOn = {
   credentials: [{ id: 'cred-1', label: 'Laptop key', algorithm: 'ES256', created_at: '2026-10-01T10:00:00Z', last_used_at: null, backed_up: false }],
 };
 
-async function fixture(page, { user = member, mfa = mfaOff } = {}) {
+async function fixture(page, { user = member, mfa = mfaOff, stewarding = user.guest ? null : STEWARDING.none } = {}) {
   const posts = [];
   await page.route('**/api/v1/**', async (route) => {
     const url = new URL(route.request().url());
@@ -39,7 +40,7 @@ async function fixture(page, { user = member, mfa = mfaOff } = {}) {
     if (path === 'avatars/show.php') return route.fulfill({ status: 404, body: '' });
     const responses = {
       'session.php': {
-        user, csrf_token: 'fixture', registration_enabled: true, sign_in_providers: [], guest_access: true,
+        user, csrf_token: 'fixture', registration_enabled: true, sign_in_providers: [], guest_access: true, stewarding,
         capabilities: { totp: true, signed_in_sessions: true },
         web_push: { enabled: true, vapid_public_key: 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U' },
       },
@@ -298,7 +299,7 @@ test('a modified click on a section is left to the browser (a new tab at its add
 });
 
 test('staff see Stewarding as the first row', async ({ page }) => {
-  await fixture(page, { user: admin });
+  await fixture(page, { user: admin, stewarding: STEWARDING.admin });
   await open(page);
   const steward = page.locator('#you-steward-card');
   await expect(steward).toBeVisible();

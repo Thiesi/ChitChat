@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { STEWARDING } from './support/stewarding.js';
 
 // A required new username on the web (#164; docs/api/username-change.md):
 // writing pauses with a notice by the composer (rules first), user_renamed
@@ -65,7 +66,8 @@ async function fixture(page, { session = () => member, profile = peerProfile(), 
       return route.fulfill({ json: value });
     }
     const responses = {
-      'session.php': { user: session(), csrf_token: 'fixture', registration_enabled: true, sign_in_providers: [], capabilities: { moderated_username_change: true } },
+      'session.php': { user: session(), csrf_token: 'fixture', registration_enabled: true, sign_in_providers: [], capabilities: { moderated_username_change: true },
+        stewarding: session().roles.includes('global_moderator') ? STEWARDING.globalModerator : STEWARDING.none },
       'rooms/list.php': { rooms },
       'rooms/messages.php': { messages: structuredClone(messages) },
       'rooms/message-mutations.php': { messages: [] },

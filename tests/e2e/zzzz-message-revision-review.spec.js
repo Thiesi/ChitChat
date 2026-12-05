@@ -148,8 +148,9 @@ test('Super-Administrator reviews exact room and DM revision chains with partici
     const reviewPage = await adminContext.newPage();
     await reviewPage.goto('/admin.php');
     await expect(reviewPage.locator('#admin-shell')).toBeVisible();
-    await expect(reviewPage.locator('#revision-review-link')).toBeVisible();
-    await reviewPage.locator('#revision-review-link').click();
+    const revisionLink = reviewPage.getByRole('navigation', { name: 'Stewarding' }).getByRole('link', { name: 'Revision review' });
+    await expect(revisionLink).toBeVisible();
+    await revisionLink.click();
     await expect(reviewPage.locator('#revision-review-shell')).toBeVisible();
 
     await reviewMessage(
