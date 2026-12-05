@@ -52,6 +52,9 @@ async function stubEventSource(page) {
   });
 }
 
+// Signed out: no answer; a global moderator: the queue; anyone else: nothing.
+const stewardingFor = (user) => (user === null ? null : user.roles.includes('global_moderator') ? STEWARDING.globalModerator : STEWARDING.none);
+
 async function fixture(page, { session = () => member, profile = peerProfile(), overrides = {} } = {}) {
   const requests = [];
   await stubEventSource(page);
@@ -67,7 +70,7 @@ async function fixture(page, { session = () => member, profile = peerProfile(), 
     }
     const responses = {
       'session.php': { user: session(), csrf_token: 'fixture', registration_enabled: true, sign_in_providers: [], capabilities: { moderated_username_change: true },
-        stewarding: session().roles.includes('global_moderator') ? STEWARDING.globalModerator : STEWARDING.none },
+        stewarding: stewardingFor(session()) },
       'rooms/list.php': { rooms },
       'rooms/messages.php': { messages: structuredClone(messages) },
       'rooms/message-mutations.php': { messages: [] },
