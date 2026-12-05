@@ -12,6 +12,10 @@ window.addEventListener('DOMContentLoaded', () => {
     'settings-identity',
     'settings-error',
     'settings-form',
+    'settings-save-error',
+    'access-form',
+    'access-error',
+    'save-access',
     'registration-enabled',
     'guest-access-enabled',
     'android-app-promotion',
@@ -61,7 +65,9 @@ window.addEventListener('DOMContentLoaded', () => {
     elements[id] = element;
   }
 
-  elements['settings-form'].addEventListener('submit', saveSettings);
+  elements['settings-form'].addEventListener('submit', saveData);
+  elements['access-form'].addEventListener('submit', saveAccess);
+  bindSectionLinks();
   bindHealthChecks();
   elements['registration-protection-form'].addEventListener('submit', saveRegistrationProtection);
   elements['application-name-form'].addEventListener('submit', saveApplicationName);
@@ -69,6 +75,17 @@ window.addEventListener('DOMContentLoaded', () => {
   elements['lockdown-enabled'].addEventListener('change', syncLockdownForm);
   bootstrap().catch(handleFatal);
 });
+
+// The links to the four sections (#456 A4) move focus there as well as scrolling, so the
+// next Tab continues inside the section (each has tabindex="-1").
+function bindSectionLinks() {
+  for (const link of document.querySelectorAll('.settings-sections a[href^="#"]')) {
+    link.addEventListener('click', () => {
+      const section = document.getElementById(link.getAttribute('href').slice(1));
+      if (section) window.requestAnimationFrame(() => section.focus({ preventScroll: true }));
+    });
+  }
+}
 
 async function bootstrap() {
   const session = await apiGet('/api/v1/session.php');
@@ -92,11 +109,24 @@ async function bootstrap() {
   elements['settings-shell'].classList.remove('hidden');
 }
 
-function renderSettings(settings) {
+// After a save only that save's fields are shown afresh (#456 A2): the other form may hold
+// edits that aren't saved yet. On load both are.
+function renderSettings(settings, parts = ['access', 'data']) {
   currentSettings = settings;
+  elements['settings-updated'].textContent = `Last changed ${formatDateTime(settings.updated_at)}.`;
+  if (parts.includes('access')) renderAccess(settings);
+  if (parts.includes('data')) renderData(settings);
+}
+
+function renderAccess(settings) {
   elements['registration-enabled'].value = settings.registration_enabled ? '1' : '0';
   elements['guest-access-enabled'].value = settings.guest_access_enabled ? '1' : '0';
   elements['admin-mfa-required'].value = settings.mfa_required_for_admin_roles ? '1' : '0';
+  elements['android-app-promotion'].value = settings.android_app_promotion ? '1' : '0';
+  syncAndroidAppPromotion();
+}
+
+function renderData(settings) {
   elements['room-retention'].value = String(settings.room_message_retention_days);
   elements['dm-retention'].value = String(settings.direct_message_retention_days);
   elements['audit-retention'].value = String(settings.audit_retention_days);
@@ -110,9 +140,6 @@ function renderSettings(settings) {
   elements['username-reservation-field'].hidden = !reservation;
   elements['username-reservation'].required = reservation;
   elements['username-reservation'].value = reservation ? String(settings.username_reservation_days) : '';
-  elements['settings-updated'].textContent = `Last changed ${formatDateTime(settings.updated_at)}.`;
-  elements['android-app-promotion'].value = settings.android_app_promotion ? '1' : '0';
-  syncAndroidAppPromotion();
   renderHealthChecks(settings);
 }
 
@@ -156,13 +183,43 @@ function bindHealthChecks() {
   });
 }
 
-async function saveSettings(event) {
-  event.preventDefault();
-  elements['settings-error'].textContent = '';
+// Access and Data and maintenance save separately (#456 A2) to the one endpoint, whose
+// fields are mostly required. Each save sends the last saved settings (currentSettings)
+// with only its own fields replaced, so saving Access never sends half-typed retention
+// numbers, and the reverse. Step-up and the audit entry are the endpoint's, as before.
+
+/** The required fields as last saved: what a save sends for the fields that aren't its own. */
+export function savedFields(current) {
+  return {
+    registration_enabled: current.registration_enabled,
+    mfa_required_for_admin_roles: current.mfa_required_for_admin_roles,
+    room_message_retention_days: current.room_message_retention_days,
+    direct_message_retention_days: current.direct_message_retention_days,
+    audit_retention_days: current.audit_retention_days,
+    deleted_attachment_retention_days: current.deleted_attachment_retention_days,
+    orphan_attachment_grace_hours: current.orphan_attachment_grace_hours,
+    realtime_event_retention_hours: current.realtime_event_retention_hours,
+    login_attempt_retention_days: current.login_attempt_retention_days,
+  };
+}
+
+function accessPayload() {
   const payload = {
+    ...savedFields(currentSettings),
     registration_enabled: elements['registration-enabled'].value === '1',
     guest_access_enabled: elements['guest-access-enabled'].value === '1',
     mfa_required_for_admin_roles: elements['admin-mfa-required'].value === '1',
+  };
+  // Sent only when it can be switched on; otherwise the saved value stays as it is.
+  if (androidAppAvailable()) {
+    payload.android_app_promotion = elements['android-app-promotion'].value === '1';
+  }
+  return payload;
+}
+
+function dataPayload() {
+  const payload = {
+    ...savedFields(currentSettings),
     room_message_retention_days: numberValue('room-retention'),
     direct_message_retention_days: numberValue('dm-retention'),
     audit_retention_days: numberValue('audit-retention'),
@@ -179,54 +236,82 @@ async function saveSettings(event) {
   if (Number.isInteger(currentSettings?.backup_max_age_hours)) {
     payload.backup_max_age_hours = numberValue('backup-max-age');
   }
-  // Sent only when it can be switched on; otherwise the saved value stays as it is.
-  if (androidAppAvailable()) {
-    payload.android_app_promotion = elements['android-app-promotion'].value === '1';
-  }
   if (maintenanceAgeChange === 'clear') payload.maintenance_max_age_hours = null;
   else if (maintenanceAgeChange === 'set' && elements['maintenance-max-age'].value !== '') {
     payload.maintenance_max_age_hours = numberValue('maintenance-max-age');
   }
+  return payload;
+}
 
-  // S6b: one save, one question. Each consequence that applies is its own line, in the
-  // words the three separate confirmations used; none that doesn't apply is shown.
-  const consequences = saveConsequences(currentSettings, payload);
+const SAVES = {
+  access: {
+    form: 'access-form', error: 'access-error', payload: accessPayload,
+    title: 'Save access?', confirmLabel: 'Save access', saved: 'Access saved.',
+  },
+  data: {
+    form: 'settings-form', error: 'settings-save-error', payload: dataPayload,
+    title: 'Save data and maintenance?', confirmLabel: 'Save data and maintenance', saved: 'Data and maintenance saved.',
+  },
+};
+
+function saveAccess(event) {
+  event.preventDefault();
+  return save('access');
+}
+
+function saveData(event) {
+  event.preventDefault();
+  return save('data');
+}
+
+async function save(part) {
+  const { form, error, payload: build, title, confirmLabel, saved } = SAVES[part];
+  elements[error].textContent = '';
+  elements['settings-error'].textContent = '';
+  const payload = build();
+
+  // S6b: one save, one question. Each consequence of this save that applies is its own
+  // line; none that doesn't apply is shown.
+  const consequences = saveConsequences(currentSettings, payload, part);
   if (consequences.length > 0 && !(await confirmAction({
-    title: 'Save operational settings?',
+    title,
     text: 'Saving this:',
     items: consequences,
-    confirmLabel: 'Save settings',
+    confirmLabel,
     announce: null,
   }))) {
     return;
   }
 
-  setBusy(true);
+  setBusy(elements[form], true);
   try {
     const response = await apiPost('/api/v1/admin/settings/update.php', payload);
-    renderSettings(response.settings);
-    toast('Operational settings saved.');
-  } catch (error) {
-    elements['settings-error'].textContent = errorMessage(error);
+    renderSettings(response.settings, [part]);
+    toast(saved);
+  } catch (failure) {
+    elements[error].textContent = errorMessage(failure);
   } finally {
-    setBusy(false);
+    setBusy(elements[form], false);
   }
 }
 
-/** What this save would do that needs saying first, as separate lines. */
-export function saveConsequences(current, payload) {
+/**
+ * What this save would do that needs saying first, as separate lines: only for the
+ * fields the save changes (`part`: 'access' or 'data').
+ */
+export function saveConsequences(current, payload, part) {
   const lines = [];
-  if (current?.guest_access_enabled && !payload.guest_access_enabled) {
+  if (part === 'access' && current?.guest_access_enabled && !payload.guest_access_enabled) {
     lines.push('Switching guest access off ends every guest visit at once.');
   }
-  const destructive = [
+  const destructive = part === 'data' && [
     payload.room_message_retention_days,
     payload.direct_message_retention_days,
     payload.audit_retention_days,
     payload.deleted_attachment_retention_days,
   ].some((value) => value > 0);
   if (destructive) lines.push('Nonzero retention values permanently delete older data when maintenance runs.');
-  if (payload.mfa_required_for_admin_roles && !current?.mfa_required_for_admin_roles) {
+  if (part === 'access' && payload.mfa_required_for_admin_roles && !current?.mfa_required_for_admin_roles) {
     lines.push('Passkey-based MFA becomes required for every administrative role. Existing administrators must already be enrolled, and future role grants will be refused until the target account enrolls.');
   }
   return lines;
@@ -366,8 +451,8 @@ function numberValue(id) {
   return Number.isInteger(value) ? value : -1;
 }
 
-function setBusy(busy) {
-  setFormBusy(elements['settings-form'], busy);
+function setBusy(form, busy) {
+  setFormBusy(form, busy);
   // Re-enabling every control mustn't enable ChitChat for Android before it's available.
   if (!busy) syncAndroidAppPromotion();
 }

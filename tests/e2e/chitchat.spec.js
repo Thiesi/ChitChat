@@ -38,16 +38,16 @@ async function selectDirectMessagePeer(page, username) {
   await expect(page.locator('#dm-more-toggle')).toBeVisible();
 }
 
-// S6b (#172): saving can first ask one styled question (guest access off, nonzero retention,
-// required MFA), only when one of those applies, as it may when another spec left retention set.
+// S6b (#172), #456: saving Access can first ask one styled question (guest access off,
+// required MFA), only when one of those applies.
 async function acceptSettingsConfirm(page) {
-  const confirm = page.getByRole('dialog', { name: 'Save operational settings?' });
+  const confirm = page.getByRole('dialog', { name: 'Save access?' });
   try {
     await confirm.waitFor({ state: 'visible', timeout: 1_500 });
   } catch {
     return;
   }
-  await confirm.getByRole('button', { name: 'Save settings' }).click();
+  await confirm.getByRole('button', { name: 'Save access' }).click();
 }
 
 async function setRegistrationPolicy(page, enabled, {
@@ -65,13 +65,13 @@ async function setRegistrationPolicy(page, enabled, {
 
   if (!expectPrompt) {
     const responsePromise = page.waitForResponse(isSuccessfulSettingsResponse);
-    await page.locator('#save-settings').click();
+    await page.locator('#save-access').click();
     await acceptSettingsConfirm(page);
     await expect(stepUpDialog).toBeHidden();
     const response = await responsePromise;
     expect(response.ok()).toBeTruthy();
   } else {
-    await page.locator('#save-settings').click();
+    await page.locator('#save-access').click();
     await acceptSettingsConfirm(page);
     await expect(stepUpDialog).toBeVisible();
     if (rejectWrongPassword) {

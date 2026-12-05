@@ -17,16 +17,16 @@ async function login(page, account) {
   await expect(page.locator('#chat-shell')).toBeVisible();
 }
 
-// S6b (#172): saving can first ask one styled question (guest access off, nonzero retention,
-// required MFA), only when one of those applies, as it may when another spec left retention set.
+// S6b (#172), #456: saving Access can first ask one styled question (guest access off,
+// required MFA), only when one of those applies.
 async function acceptSettingsConfirm(page) {
-  const confirm = page.getByRole('dialog', { name: 'Save operational settings?' });
+  const confirm = page.getByRole('dialog', { name: 'Save access?' });
   try {
     await confirm.waitFor({ state: 'visible', timeout: 1_500 });
   } catch {
     return;
   }
-  await confirm.getByRole('button', { name: 'Save settings' }).click();
+  await confirm.getByRole('button', { name: 'Save access' }).click();
 }
 
 // Operational settings need privileged step-up; a recent one may still be valid.
@@ -36,7 +36,7 @@ async function setGuestAccess(page, enabled) {
   await page.locator('#guest-access-enabled').selectOption(enabled ? '1' : '0');
   // The save may first ask for step-up and then retry, so wait for the one that succeeds.
   const saved = page.waitForResponse((response) => response.url().includes('/api/v1/admin/settings/update.php') && response.ok());
-  await page.locator('#save-settings').click();
+  await page.locator('#save-access').click();
   await acceptSettingsConfirm(page);
   const stepUp = page.locator('.step-up-dialog');
   try {

@@ -87,7 +87,7 @@ test('the reservation shows the server’s value with what it means, and saves w
   await expect(field(page)).toHaveAttribute('min', '0');
   await expect(field(page)).toHaveAttribute('max', '3650');
   await field(page).fill('30');
-  await page.getByRole('button', { name: 'Save operational settings' }).click();
+  await page.getByRole('button', { name: 'Save data and maintenance' }).click();
   await expect.poll(() => requests.find((entry) => entry.path === 'admin/settings/update.php')?.body?.username_reservation_days).toBe(30);
   await expect(field(page)).toHaveValue('30');
 });
@@ -96,7 +96,7 @@ test('0 releases a name at once and is saved as 0', async ({ page }) => {
   const requests = await fixture(page);
   await open(page);
   await field(page).fill('0');
-  await page.getByRole('button', { name: 'Save operational settings' }).click();
+  await page.getByRole('button', { name: 'Save data and maintenance' }).click();
   await expect.poll(() => requests.find((entry) => entry.path === 'admin/settings/update.php')?.body?.username_reservation_days).toBe(0);
 });
 
@@ -104,7 +104,7 @@ test('out of range is refused by the form, and nothing is sent', async ({ page }
   const requests = await fixture(page);
   await open(page);
   await field(page).fill('4000');
-  await page.getByRole('button', { name: 'Save operational settings' }).click();
+  await page.getByRole('button', { name: 'Save data and maintenance' }).click();
   expect(await field(page).evaluate((input) => input.validity.rangeOverflow)).toBe(true);
   expect(requests.some((entry) => entry.path === 'admin/settings/update.php')).toBe(false);
 });
@@ -113,7 +113,7 @@ test('an older server without the setting: no field, and the save leaves it out'
   const requests = await fixture(page, { current: settings() });
   await open(page);
   await expect(page.locator('#username-reservation-field')).toBeHidden();
-  await page.getByRole('button', { name: 'Save operational settings' }).click();
+  await page.getByRole('button', { name: 'Save data and maintenance' }).click();
   await expect.poll(() => requests.some((entry) => entry.path === 'admin/settings/update.php')).toBe(true);
   expect('username_reservation_days' in requests.find((entry) => entry.path === 'admin/settings/update.php').body).toBe(false);
 });
@@ -134,52 +134,155 @@ for (const theme of ['light', 'dark']) {
   });
 }
 
-// ---- S6b: one question per save, only for what applies ----
+// ---- S6b, #456 A2: one question per save, only for what that save changes ----
 
-const ask = (page) => page.getByRole('dialog', { name: 'Save operational settings?' });
+const askData = (page) => page.getByRole('dialog', { name: 'Save data and maintenance?' });
+const askAccess = (page) => page.getByRole('dialog', { name: 'Save access?' });
+const saveAccess = (page) => page.getByRole('button', { name: 'Save access', exact: true });
 const saves = (requests) => requests.filter((entry) => entry.path === 'admin/settings/update.php');
+const RETENTION_LINE = 'Nonzero retention values permanently delete older data when maintenance runs.';
+const GUEST_LINE = 'Switching guest access off ends every guest visit at once.';
+const MFA_LINE = 'Passkey-based MFA becomes required for every administrative role. Existing administrators must already be enrolled, and future role grants will be refused until the target account enrolls.';
 
 test('a save with no consequences asks nothing', async ({ page }) => {
   const requests = await fixture(page);
   await open(page);
-  await page.getByRole('button', { name: 'Save operational settings' }).click();
+  await page.getByRole('button', { name: 'Save data and maintenance' }).click();
   await expect.poll(() => saves(requests).length).toBe(1);
-  await expect(ask(page)).toHaveCount(0);
+  await expect(askData(page)).toHaveCount(0);
+  await saveAccess(page).click();
+  await expect.poll(() => saves(requests).length).toBe(2);
+  await expect(askAccess(page)).toHaveCount(0);
 });
 
-test('each consequence that applies is its own line, in one styled question; Cancel saves nothing', async ({ page }) => {
+test('Access: each consequence of its own that applies is a line in one styled question; Cancel saves nothing', async ({ page }) => {
   let native = 0;
   page.on('dialog', (dialog) => { native += 1; void dialog.dismiss(); });
   const requests = await fixture(page, { current: settings({ guest_access_enabled: true, username_reservation_days: 365 }) });
   await open(page);
   await page.locator('#guest-access-enabled').selectOption('0');
-  await page.locator('#room-retention').fill('90');
   await page.locator('#admin-mfa-required').selectOption('1');
-  await page.getByRole('button', { name: 'Save operational settings' }).click();
-  await expect(ask(page).getByRole('listitem')).toHaveText([
-    'Switching guest access off ends every guest visit at once.',
-    'Nonzero retention values permanently delete older data when maintenance runs.',
-    'Passkey-based MFA becomes required for every administrative role. Existing administrators must already be enrolled, and future role grants will be refused until the target account enrolls.',
-  ]);
-  await expect(ask(page).getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await saveAccess(page).click();
+  await expect(askAccess(page).getByRole('listitem')).toHaveText([GUEST_LINE, MFA_LINE]);
+  await expect(askAccess(page).getByRole('button', { name: 'Cancel' })).toBeFocused();
   await page.mouse.move(0, 0);
   const result = await new AxeBuilder({ page }).include('.confirm-dialog').withTags(WCAG).analyze();
   expect(result.violations).toEqual([]);
   await page.keyboard.press('Escape');
   expect(saves(requests)).toEqual([]);
 
-  await page.getByRole('button', { name: 'Save operational settings' }).click();
-  await ask(page).getByRole('button', { name: 'Save settings' }).click();
+  await saveAccess(page).click();
+  await askAccess(page).getByRole('button', { name: 'Save access', exact: true }).click();
   await expect.poll(() => saves(requests).length).toBe(1);
-  expect(saves(requests)[0].body).toMatchObject({ guest_access_enabled: false, room_message_retention_days: 90, mfa_required_for_admin_roles: true });
+  expect(saves(requests)[0].body).toMatchObject({ guest_access_enabled: false, mfa_required_for_admin_roles: true });
+  await expect(page.locator('.toast', { hasText: 'Access saved.' })).toBeVisible();
   expect(native).toBe(0);
+});
+
+test('Data and maintenance: nonzero retention is its one line', async ({ page }) => {
+  const requests = await fixture(page);
+  await open(page);
+  await page.locator('#room-retention').fill('90');
+  await page.getByRole('button', { name: 'Save data and maintenance' }).click();
+  await expect(askData(page).getByRole('listitem')).toHaveText([RETENTION_LINE]);
+  await askData(page).getByRole('button', { name: 'Save data and maintenance' }).click();
+  await expect.poll(() => saves(requests).length).toBe(1);
+  expect(saves(requests)[0].body.room_message_retention_days).toBe(90);
+  await expect(page.locator('.toast', { hasText: 'Data and maintenance saved.' })).toBeVisible();
 });
 
 test('only what applies is listed: nonzero retention alone', async ({ page }) => {
   await fixture(page, { current: settings({ audit_retention_days: 365, username_reservation_days: 365 }) });
   await open(page);
-  await page.getByRole('button', { name: 'Save operational settings' }).click();
-  await expect(ask(page).getByRole('listitem')).toHaveText(['Nonzero retention values permanently delete older data when maintenance runs.']);
+  await page.getByRole('button', { name: 'Save data and maintenance' }).click();
+  await expect(askData(page).getByRole('listitem')).toHaveText([RETENTION_LINE]);
+});
+
+test('with retention already nonzero, saving Access asks nothing about retention', async ({ page }) => {
+  const requests = await fixture(page, { current: settings({ guest_access_enabled: true, audit_retention_days: 365, username_reservation_days: 365 }) });
+  await open(page);
+  await saveAccess(page).click();
+  await expect.poll(() => saves(requests).length).toBe(1);
+  await expect(askAccess(page)).toHaveCount(0);
+  await page.locator('#guest-access-enabled').selectOption('0');
+  await saveAccess(page).click();
+  await expect(askAccess(page).getByRole('listitem')).toHaveText([GUEST_LINE]);
+});
+
+test('saving Access leaves an unsaved retention edit alone: the saved retention is sent', async ({ page }) => {
+  const requests = await fixture(page);
+  await open(page);
+  await page.locator('#room-retention').fill('90');
+  await page.locator('#orphan-grace').fill('48');
+  await page.locator('#registration-enabled').selectOption('0');
+  await saveAccess(page).click();
+  await expect.poll(() => saves(requests).length).toBe(1);
+  const body = saves(requests)[0].body;
+  expect(body).toMatchObject({ registration_enabled: false, room_message_retention_days: 0, orphan_attachment_grace_hours: 24 });
+  for (const key of ['username_reservation_days', 'deleted_room_grace_days', 'maintenance_max_age_hours']) expect(key in body, key).toBe(false);
+  // The other form keeps its unsaved edits; Data and maintenance then saves them.
+  await expect(page.locator('.toast', { hasText: 'Access saved.' })).toBeVisible();
+  await expect(page.locator('#room-retention')).toHaveValue('90');
+  await expect(page.locator('#orphan-grace')).toHaveValue('48');
+  await page.getByRole('button', { name: 'Save data and maintenance' }).click();
+  await askData(page).getByRole('button', { name: 'Save data and maintenance' }).click();
+  await expect.poll(() => saves(requests).length).toBe(2);
+  expect(saves(requests)[1].body).toMatchObject({ registration_enabled: false, room_message_retention_days: 90, orphan_attachment_grace_hours: 48 });
+});
+
+test('saving Data and maintenance leaves an unsaved Access edit alone: the saved access is sent', async ({ page }) => {
+  const requests = await fixture(page, { current: settings({ guest_access_enabled: true, username_reservation_days: 365 }) });
+  await open(page);
+  await page.locator('#registration-enabled').selectOption('0');
+  await page.locator('#guest-access-enabled').selectOption('0');
+  await page.locator('#admin-mfa-required').selectOption('1');
+  await page.getByRole('button', { name: 'Save data and maintenance' }).click();
+  await expect.poll(() => saves(requests).length).toBe(1);
+  await expect(askData(page)).toHaveCount(0);
+  const body = saves(requests)[0].body;
+  expect(body).toMatchObject({ registration_enabled: true, mfa_required_for_admin_roles: false });
+  expect('guest_access_enabled' in body).toBe(false);
+  expect('android_app_promotion' in body).toBe(false);
+  await expect(page.locator('.toast', { hasText: 'Data and maintenance saved.' })).toBeVisible();
+  await expect(page.locator('#registration-enabled')).toHaveValue('0');
+  await expect(page.locator('#guest-access-enabled')).toHaveValue('0');
+});
+
+test('each save shows its own error, next to its own button, and clears only its own', async ({ page }) => {
+  await fixture(page);
+  await page.route('**/api/v1/admin/settings/update.php', (route) => route.fulfill({ status: 409, json: { error: { code: 'conflict', message: 'Not saved, for a test.' } } }));
+  await open(page);
+  await saveAccess(page).click();
+  await expect(page.locator('#access-error')).toHaveText('Not saved, for a test.');
+  await expect(page.locator('#settings-save-error')).toHaveText('');
+  await page.getByRole('button', { name: 'Save data and maintenance' }).click();
+  await expect(page.locator('#settings-save-error')).toHaveText('Not saved, for a test.');
+  // Access still isn't saved, so its error stays until Access is saved again.
+  await expect(page.locator('#access-error')).toHaveText('Not saved, for a test.');
+});
+
+// ---- #456 A1/A4: four sections, with links to them ----
+
+test('four sections with their cards under them, and links that move focus to each', async ({ page }) => {
+  await fixture(page);
+  await open(page);
+  const main = page.locator('#settings-shell');
+  await expect(main.getByRole('heading', { level: 2 })).toHaveText([
+    'These settings apply to everyone on this server', 'Access', 'Name and appearance', 'Rules and help', 'Data and maintenance',
+  ]);
+  const cards = (key) => page.locator(`#settings-${key}`).getByRole('heading', { level: 3 });
+  await expect(cards('access')).toHaveText(['Maintenance lockdown', 'Access', 'Registration protection']);
+  await expect(cards('appearance')).toHaveText(['Application name', 'Installation icon', 'Sign-in description', 'Sign-in decoration']);
+  await expect(cards('rules')).toHaveText(['Rules and legal documents', 'Accessibility feedback']);
+  await expect(cards('data')).toHaveText(['Content retention', 'Attachment cleanup', 'Operational ledgers']);
+  const links = page.getByRole('navigation', { name: 'Sections on this page' }).getByRole('link');
+  await expect(links).toHaveText(['Access', 'Name and appearance', 'Rules and help', 'Data and maintenance']);
+  for (const height of await links.evaluateAll((all) => all.map((link) => link.getBoundingClientRect().height))) {
+    expect(height).toBeGreaterThanOrEqual(44);
+  }
+  await links.filter({ hasText: 'Data and maintenance' }).click();
+  await expect(page.locator('#settings-data')).toBeFocused();
+  await expect(page.locator('#settings-data')).toBeInViewport();
 });
 
 test('lockdown: signing everyone else out asks first; saving without it doesn’t', async ({ page }) => {
@@ -201,7 +304,7 @@ test('the frame: the save is a steward primary, not a danger button; the notice 
   await fixture(page);
   await open(page);
   await expect(page.getByRole('region', { name: 'These settings apply to everyone on this server' })).toContainText('A retention of 0 keeps data for good');
-  const save = page.getByRole('button', { name: 'Save operational settings' });
+  const save = page.getByRole('button', { name: 'Save data and maintenance' });
   await expect(save).toHaveClass(/primary-button/);
   await expect.poll(() => save.evaluate((button) => {
     const probe = document.createElement('span');
@@ -383,7 +486,7 @@ test('Health checks: backup age is saved; the maintenance age from the server de
   await expect(page.getByRole('button', { name: 'Use the server default' })).toBeHidden();
   await expect(page.locator('#maintenance-max-age-hint')).toHaveText('from the server environment, until you change it');
   await page.getByLabel(/Backup maximum age, in hours/).fill('48');
-  await page.getByRole('button', { name: 'Save operational settings' }).click();
+  await page.getByRole('button', { name: 'Save data and maintenance' }).click();
   await expect.poll(() => lastSave(requests)?.backup_max_age_hours).toBe(48);
   expect('maintenance_max_age_hours' in lastSave(requests)).toBe(false);
 });
@@ -392,10 +495,10 @@ test('Health checks: a changed maintenance age is sent; Use the server default s
   const requests = await fixture(page, { current: health({ maintenance_max_age_hours: 36, maintenance_max_age_source: 'setting' }) });
   await open(page);
   await page.getByLabel(/Maintenance maximum age, in hours/).fill('48');
-  await page.getByRole('button', { name: 'Save operational settings' }).click();
+  await page.getByRole('button', { name: 'Save data and maintenance' }).click();
   await expect.poll(() => lastSave(requests)?.maintenance_max_age_hours).toBe(48);
   await page.getByRole('button', { name: 'Use the server default' }).click();
-  await page.getByRole('button', { name: 'Save operational settings' }).click();
+  await page.getByRole('button', { name: 'Save data and maintenance' }).click();
   await expect.poll(() => requests.filter((entry) => entry.path === 'admin/settings/update.php').length).toBe(2);
   expect(lastSave(requests).maintenance_max_age_hours).toBeNull();
 });
@@ -404,7 +507,7 @@ test('Health checks: an older server without them shows no card and sends neithe
   const requests = await fixture(page);
   await open(page);
   await expect(page.locator('#health-checks')).toBeHidden();
-  await page.getByRole('button', { name: 'Save operational settings' }).click();
+  await page.getByRole('button', { name: 'Save data and maintenance' }).click();
   await expect.poll(() => lastSave(requests)).toBeTruthy();
   expect('backup_max_age_hours' in lastSave(requests)).toBe(false);
   expect('maintenance_max_age_hours' in lastSave(requests)).toBe(false);

@@ -59,6 +59,61 @@ final class SystemSettingsServiceTest extends DatabaseTestCase
         }
     }
 
+    /**
+     * #456 A2: Access and Data and maintenance save separately to the one endpoint. Each sends
+     * the saved values for the required fields that aren't its own and leaves the optional
+     * ones out, so neither save changes the other's settings; each is audited as before.
+     */
+    public function testAccessAndDataSavesLeaveEachOthersSettingsAlone(): void
+    {
+        $root = (new AuthService($this->pdo, $this->config))->register('Root', 'a very secure password', '127.0.0.1');
+        $service = new SystemSettingsService($this->pdo);
+        $service->update(
+            actor: $root, registrationEnabled: true, mfaRequiredForAdminRoles: false,
+            roomMessageRetentionDays: 90, directMessageRetentionDays: 180, auditRetentionDays: 365,
+            deletedAttachmentRetentionDays: 14, orphanAttachmentGraceHours: 48, realtimeEventRetentionHours: 72,
+            loginAttemptRetentionDays: 60, ipAddress: '127.0.0.1',
+            deletedRoomGraceDays: 10, guestAccessEnabled: true, usernameReservationDays: 100,
+        );
+        $audits = fn (): int => (int) $this->pdo->query("SELECT count(*) FROM audit_log WHERE action = 'system.settings_updated'")->fetchColumn();
+        $before = $audits();
+        $data = ['room_message_retention_days', 'direct_message_retention_days', 'audit_retention_days',
+            'deleted_attachment_retention_days', 'orphan_attachment_grace_hours', 'realtime_event_retention_hours',
+            'login_attempt_retention_days', 'deleted_room_grace_days', 'username_reservation_days'];
+        $saved = $service->get($root);
+
+        // Saving Access: its own fields, the saved values for the rest, no optional data fields.
+        $afterAccess = $service->update(
+            actor: $root, registrationEnabled: false, mfaRequiredForAdminRoles: $saved['mfa_required_for_admin_roles'],
+            roomMessageRetentionDays: $saved['room_message_retention_days'], directMessageRetentionDays: $saved['direct_message_retention_days'],
+            auditRetentionDays: $saved['audit_retention_days'], deletedAttachmentRetentionDays: $saved['deleted_attachment_retention_days'],
+            orphanAttachmentGraceHours: $saved['orphan_attachment_grace_hours'], realtimeEventRetentionHours: $saved['realtime_event_retention_hours'],
+            loginAttemptRetentionDays: $saved['login_attempt_retention_days'], ipAddress: '127.0.0.1',
+            guestAccessEnabled: true,
+        );
+        self::assertFalse($afterAccess['registration_enabled']);
+        foreach ($data as $key) {
+            self::assertSame($saved[$key], $afterAccess[$key], $key);
+        }
+        self::assertSame($before + 1, $audits());
+
+        // Saving Data and maintenance: the saved access values, and no guest access or Android field.
+        $afterData = $service->update(
+            actor: $root, registrationEnabled: $afterAccess['registration_enabled'], mfaRequiredForAdminRoles: $afterAccess['mfa_required_for_admin_roles'],
+            roomMessageRetentionDays: 30, directMessageRetentionDays: 30, auditRetentionDays: 30,
+            deletedAttachmentRetentionDays: 7, orphanAttachmentGraceHours: 24, realtimeEventRetentionHours: 24,
+            loginAttemptRetentionDays: 30, ipAddress: '127.0.0.1',
+            deletedRoomGraceDays: 20, usernameReservationDays: 50,
+        );
+        self::assertSame(30, $afterData['room_message_retention_days']);
+        self::assertSame(20, $afterData['deleted_room_grace_days']);
+        foreach (['registration_enabled', 'mfa_required_for_admin_roles', 'guest_access_enabled', 'android_app_promotion'] as $key) {
+            self::assertSame($afterAccess[$key], $afterData[$key], $key);
+        }
+        self::assertTrue($afterData['guest_access_enabled']);
+        self::assertSame($before + 2, $audits());
+    }
+
     public function testAdministrativeMfaPolicyRequiresExistingAdministratorsToEnroll(): void
     {
         $root = (new AuthService($this->pdo, $this->config))->register(
