@@ -164,37 +164,66 @@
   color: var(--error);
 }
 
-/* Operational settings (#456 A1/A3): four sections; each card is as wide as its content
-   needs (S, M, L) and the cards wrap. Width classes sit on the flex child, which is the
-   form where one wraps the card. */
+/* Operational settings (#460): four sections, each a hairline, a heading, one line saying
+   what it's for, then its cards. From 64rem every section uses the same two equal columns,
+   grouped by meaning in the markup (DOM order is also the Tab and phone order), and each
+   section ends as a clean rectangle. */
 /* The content stops at 76rem and stays at the start, inside the page gutter. */
 .settings-page > * { max-width: 76rem; }
 .settings-section {
   display: grid;
-  gap: var(--space-3, 0.75rem);
-  margin-block-start: 2rem;
+  gap: 0.25rem;
+  margin-block-start: 3rem;
+  padding-block-start: 1.5rem;
+  border-block-start: 1px solid var(--line);
   scroll-margin-block-start: 1rem;
 }
+/* The first section sits right under the section links. */
+.settings-sections + .error-text + .settings-section { margin-block-start: 1.5rem; }
 .settings-section:focus:not(:focus-visible) { outline: none; }
-.settings-section > h2 { margin: 0; font-size: 1.375rem; }
-.settings-cards {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
-  align-items: start;
+.settings-section > h2 { margin: 0; font-size: 1.5rem; }
+.settings-lede { margin: 0 0 0.75rem; color: var(--text-muted); }
+
+.settings-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-items: start; }
+.settings-column { display: grid; gap: 1rem; align-content: start; min-width: 0; }
+.settings-column > * { min-width: 0; }
+.feedback-choose,
+.feedback-result { display: grid; gap: inherit; align-content: start; min-width: 0; }
+
+@media (min-width: 64rem) {
+  .settings-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+  .settings-cards > .policies-card,
+  .settings-cards > .feedback-settings,
+  .settings-cards > .settings-apply { grid-column: 1 / -1; }
+
+  /* Clean rectangles: the last shown card in each column fills it (a card the server doesn't
+     offer stays hidden). A form that wraps a card passes the height on; a form that is itself
+     the card (Sign-in description) just grows. */
+  .settings-column { display: flex; flex-direction: column; }
+  .settings-column > :not([hidden]):not(:has(~ :not([hidden]))) { flex-grow: 1; }
+  .settings-column > form:not([hidden]):not(:has(~ :not([hidden]))):has(> .admin-card) { display: flex; flex-direction: column; }
+  .settings-column > form:not([hidden]):not(:has(~ :not([hidden]))) > .admin-card { flex-grow: 1; }
+
+  /* The four documents in a 2x2 grid, and Accessibility feedback divided on the same line.
+     The .settings-cards prefix keeps the 2rem over rules.css's later .policies-card gap. */
+  .settings-cards > .policies-card,
+  .settings-cards > .feedback-settings { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 2rem; }
+  .policies-card > :not(.policy-form),
+  .feedback-settings > :not(.feedback-choose, .feedback-result) { grid-column: 1 / -1; }
+
+  /* Each document's save button sits at the bottom of its cell, so the buttons in a row line
+     up; its error stays right above it. */
+  .settings-cards > .policies-card .policy-form { display: flex; flex-direction: column; gap: 1rem; }
+  .settings-cards > .policies-card .policy-form > .error-text { margin-block-start: auto; }
+  .settings-cards > .policies-card .policy-form > button { align-self: start; }
 }
-.settings-cards > * { flex: 0 1 var(--card-size, 36rem); min-width: 0; box-sizing: border-box; }
-.settings-cards > .card-s { --card-size: 22rem; }
-.settings-cards > .card-m { --card-size: 34rem; }
-.settings-cards > .card-l { --card-size: 45rem; }
-.settings-cards > .settings-apply { flex-basis: 100%; }
-.settings-cards > form > .admin-card { box-sizing: border-box; }
 
 /* Cards with several number fields put them side by side when there's room. */
 .settings-fields { grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); column-gap: 1rem; align-items: end; }
 .settings-fields > :not(label) { grid-column: 1 / -1; }
 
-/* Links to the four sections (#456 A4): a wrapping row, not sticky. */
+/* Links to the four sections (#456 A4, #460): a wrapping row, pinned to the top from 48rem,
+   where it marks the section in view. */
 .settings-sections ul {
   display: flex;
   flex-wrap: wrap;
@@ -204,6 +233,25 @@
   list-style: none;
 }
 .settings-sections a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+.settings-sections a[aria-current] { font-weight: 700; text-decoration-thickness: 0.2em; color: var(--text); }
+@media (min-width: 48rem) {
+  /* Keeps a focused field, and a section reached through its link, clear of the pinned links
+     (WCAG 2.4.11): 2.75rem of links, their border and some air. */
+  html:has(.settings-page) { scroll-padding-block-start: 3.5rem; }
+  .settings-section { scroll-margin-block-start: 0; }
+  .settings-sections {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    /* Across the page gutter, so the bar covers what scrolls under it. */
+    max-width: 78rem;
+    margin-inline: -1rem;
+    padding-inline: 1rem;
+    background: var(--ground);
+    border-block-end: 1px solid var(--line);
+  }
+  .settings-sections ul { margin: 0; }
+}
 
 /* Operational settings: compact card headings. */
 .settings-page .admin-card > h3 { margin: 0; font-size: 1.25rem; }
