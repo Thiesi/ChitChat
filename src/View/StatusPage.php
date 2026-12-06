@@ -76,6 +76,7 @@ final class StatusPage
   <script src="/assets/js/theme.js"></script>
   <title>{$title} · {$name}</title>
   <link rel="icon" href="/favicon.ico">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="stylesheet" href="/assets/css/tokens.css">
   <link rel="stylesheet" href="/assets/css/app.css">
   <link rel="stylesheet" href="/assets/css/status-page.css">

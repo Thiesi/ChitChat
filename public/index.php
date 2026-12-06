@@ -10,8 +10,9 @@ $rawPath = strtok((string) ($_SERVER['REQUEST_URI'] ?? '/'), '?');
 if (is_string($rawPath) && preg_match('#^/+$#', $rawPath) === 1) {
     $requestPath = '/';
 }
-if ($requestPath === '/favicon.ico') {
-    \ChitChat\InstallationIcon\IconResponse::respond($config, true);
+// The addresses browsers and devices ask for on their own (#463): the current icon, no session.
+if (is_string($requestPath) && isset(\ChitChat\InstallationIcon\IconResponse::FIXED_PATHS[$requestPath])) {
+    \ChitChat\InstallationIcon\IconResponse::respond($config, \ChitChat\InstallationIcon\IconResponse::FIXED_PATHS[$requestPath]);
 }
 // The web server sends every unknown path here (FallbackResource, try_files): only the chat's
 // own address is the chat; anything else is a real 404 (S7), not the chat page with a 200.

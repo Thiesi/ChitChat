@@ -11,8 +11,20 @@ use Throwable;
 /** Public icon requests deliberately never start a PHP session. */
 final class IconResponse
 {
-    public static function respond(Config $config, bool $favicon = false): never
+    /**
+     * The fixed addresses browsers and devices ask for on their own (#463), and the variant each
+     * serves: the current icon's, or the packaged Lantern file without one.
+     */
+    public const FIXED_PATHS = [
+        '/favicon.ico' => 'ico',
+        '/apple-touch-icon.png' => 'apple_touch',
+        '/apple-touch-icon-precomposed.png' => 'apple_touch',
+    ];
+
+    /** @param 'ico'|'apple_touch'|null $fixed the variant for a fixed address; null for a revision URL */
+    public static function respond(Config $config, ?string $fixed = null): never
     {
+        $favicon = $fixed !== null;
         try {
             $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
             if (!in_array($method, ['GET', 'HEAD'], true)) {
@@ -22,13 +34,13 @@ final class IconResponse
             }
             $repository = new IconRepository(Database::connect($config));
             $revision = $favicon ? $repository->currentRevision() : ($_GET['revision'] ?? null);
-            $variant = $favicon ? 'ico' : ($_GET['variant'] ?? null);
+            $variant = $favicon ? $fixed : ($_GET['variant'] ?? null);
             if (!is_string($variant) || !isset(IconGeneration::VARIANTS[$variant])
                 || (!$favicon && (!is_string($revision) || preg_match('/^[0-9a-f]{64}$/D', $revision) !== 1))) {
                 self::missing();
             }
             if ($revision === null) {
-                $bytes = file_get_contents(dirname(__DIR__, 2) . '/public/assets/app-icons/favicon.ico');
+                $bytes = file_get_contents(dirname(__DIR__, 2) . '/public' . IconGeneration::VARIANTS[$variant]['path']);
                 if (!is_string($bytes)) {
                     self::missing();
                 }
