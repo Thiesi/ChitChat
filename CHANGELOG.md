@@ -6,6 +6,22 @@ The project uses semantic versioning. Release-candidate versions are pre-release
 
 ## [Unreleased]
 
+## [3.20.0] - 2026-12-07
+
+Operational settings in two columns, with section links that stay in view, iOS home-screen icons that follow the installation icon, and design tokens that prepare installation themes with no visible change. No database migrations, no configuration or API changes, and nobody is signed out. See the [`v3.20.0` release notes](docs/releases/v3.20.0.md).
+
+### Changed
+
+- Operational settings is laid out in two equal columns on wide screens, with the cards grouped by meaning and both columns ending level; Rules and legal documents and Accessibility feedback span both, with the four documents in a two-by-two grid. Each section opens with a one-line description. On phones the cards are one column in Tab order. From 48rem the section links stay at the top while scrolling and mark the section in view, and a field reached with Tab or a section reached by its link comes out below them. Saves, confirmations, step-up and errors are unchanged (#460, #461).
+
+### Fixed
+
+- `/apple-touch-icon.png` and `/apple-touch-icon-precomposed.png`, which iOS requests on its own, are answered by ChitChat like `/favicon.ico`: the installation icon's 180 px rendition, or the packaged Lantern icon without one, before any session and with `no-cache`, an ETag and `304`. The 404 and error pages link the apple-touch icon. Hosts that map those paths to static files should remove the mapping (#463, #464).
+
+### Internal
+
+- Corner radii, font stacks, elevation shadows and presence glows are design tokens in `tokens.css` with Lantern's existing values, and "live" and "mention" are their own colour slots, defaulting to presence. Every visual baseline is unchanged; a test refuses literal radii and font stacks outside `tokens.css`. This prepares installation themes (#462, #465).
+
 ## [3.19.0] - 2026-12-06
 
 Navigation between the Stewarding pages, decided by the same rules as the pages themselves, and Operational settings in four sections, with Access saved on its own. No database migrations, no configuration changes, an additive API field, and nobody is signed out. See the [`v3.19.0` release notes](docs/releases/v3.19.0.md).
