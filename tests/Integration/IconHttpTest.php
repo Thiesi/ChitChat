@@ -54,6 +54,22 @@ final class IconHttpTest extends DatabaseTestCase
             self::assertSame(strlen($default['body']),(int)$head['headers']['content-length']);
             self::assertArrayNotHasKey('set-cookie',$head['headers']);
             self::assertSame(304,$this->request('public','/favicon.ico',null,['If-None-Match'=>$default['headers']['etag']])['status']);
+            // #463: the apple-touch addresses devices ask for on their own, before any upload: Lantern's.
+            $lanternTouch = file_get_contents(dirname(__DIR__,2).'/public/assets/app-icons/apple-touch-icon.png');
+            self::assertIsString($lanternTouch);
+            foreach (['/apple-touch-icon.png','/apple-touch-icon-precomposed.png'] as $touchPath) {
+                $touch = $this->request('public',$touchPath);
+                self::assertSame(200,$touch['status'],$touchPath);
+                self::assertArrayNotHasKey('set-cookie',$touch['headers']);
+                self::assertSame('image/png',$touch['headers']['content-type']);
+                self::assertSame('nosniff',$touch['headers']['x-content-type-options']);
+                self::assertSame('no-cache',$touch['headers']['cache-control']);
+                self::assertSame($lanternTouch,$touch['body'],$touchPath);
+                $head = $this->request('public',$touchPath,null,['X-Test-Head'=>'1']);
+                self::assertSame('',$head['body']);
+                self::assertSame(strlen($lanternTouch),(int)$head['headers']['content-length']);
+                self::assertSame(304,$this->request('public',$touchPath,null,['If-None-Match'=>$touch['headers']['etag']])['status']);
+            }
             self::assertSame(401,$this->request('anonymous',$base.'get.php')['status']);
             $this->login('root','Root','a very secure password');
             $this->login('member','Member','another secure password');
@@ -97,6 +113,17 @@ final class IconHttpTest extends DatabaseTestCase
             self::assertSame('public, max-age=31536000, immutable',$image['headers']['cache-control']);
             self::assertSame($description['renditions']['maskable']['sha256'],hash('sha256',$image['body']));
             self::assertSame(304,$this->request('fresh',$url,null,['If-None-Match'=>$image['headers']['etag']])['status']);
+            // #463: with an uploaded icon, both apple-touch addresses serve its apple-touch rendition.
+            foreach (['/apple-touch-icon.png','/apple-touch-icon-precomposed.png'] as $touchPath) {
+                $touch = $this->request('fresh',$touchPath);
+                self::assertSame(200,$touch['status'],$touchPath);
+                self::assertArrayNotHasKey('set-cookie',$touch['headers']);
+                self::assertSame('image/png',$touch['headers']['content-type']);
+                self::assertSame('no-cache',$touch['headers']['cache-control']);
+                self::assertSame($description['renditions']['apple_touch']['sha256'],hash('sha256',$touch['body']),$touchPath);
+                self::assertNotSame($lanternTouch,$touch['body']);
+                self::assertSame(304,$this->request('fresh',$touchPath,null,['If-None-Match'=>$touch['headers']['etag']])['status']);
+            }
             $head = $this->request('fresh',$url,null,['X-Test-Head'=>'1']);
             self::assertSame('',$head['body']);
             self::assertSame(strlen($image['body']),(int)$head['headers']['content-length']);

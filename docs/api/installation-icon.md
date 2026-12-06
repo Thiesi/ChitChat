@@ -122,7 +122,7 @@ session.php application.icon is null for Lantern, otherwise `{url,width:512,heig
 
 Versioned same-origin rendition URLs support GET/HEAD, exact-byte strong ETag, nosniff and one-year immutable public caching. Lookup/integrity checks precede 304. Unknown/pruned revisions return 404; an old URL never serves new bytes. Only current and at most one previous generation are retained (at most 8 MiB of live encoded payload). Already cached older bytes may remain in browsers until expiry.
 
-GET/HEAD /favicon.ico dispatches before any session or cookie, serving the current ICO or packaged Lantern ICO with no-cache and ETag. It works through the committed Nginx try_files and Apache FallbackResource examples without writable docroot, an Alias or an additional host rule. Pages and the manifest preserve the existing Lantern icon entries when no custom override exists. Custom metadata is injected into the pure native confirmation renderer as installation_icon {favicon_url,mark_url}|null.
+GET/HEAD /favicon.ico dispatches before any session or cookie, serving the current ICO or packaged Lantern ICO with no-cache and ETag. /apple-touch-icon.png and /apple-touch-icon-precomposed.png, which iOS asks for on its own, do the same with the current or packaged 180 px apple-touch PNG (#463), and the 404 and error pages link the first. It works through the committed Nginx try_files and Apache FallbackResource examples without writable docroot, an Alias or an additional host rule. Pages and the manifest preserve the existing Lantern icon entries when no custom override exists. Custom metadata is injected into the pure native confirmation renderer as installation_icon {favicon_url,mark_url}|null.
 
 ## Operations
 

@@ -57,7 +57,8 @@ Header always set X-Frame-Options DENY
 
 # Legacy only: older releases needed the Alias overrides below. Prefer the
 # Installation icon setting beside the installation name; remove these mappings
-# when adopting it. The existing FallbackResource also handles /favicon.ico.
+# when adopting it. The existing FallbackResource also handles /favicon.ico,
+# /apple-touch-icon.png and /apple-touch-icon-precomposed.png.
 # Map all six URLs ChitChat links; keep the files outside the checkout.
 # Alias /favicon.svg                              /home/APPUSER/branding/favicon.svg
 # Alias /assets/app-icons/favicon-32.png          /home/APPUSER/branding/favicon-32.png

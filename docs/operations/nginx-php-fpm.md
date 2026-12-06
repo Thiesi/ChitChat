@@ -205,6 +205,6 @@ Only `/srv/chitchat/public` is the document root. The `.env` file, Composer meta
 
 ## Installation icon
 
-Use the Super-Administrator Installation icon setting beside the installation name. Renditions are stored in the database and included in ordinary backups. GD with PNG/WebP is required to upload or preview; memory_limit >= 256M is recommended for 4000px sources. Existing try_files dispatch serves /favicon.ico without a session, writable docroot or additional server rule. See [the icon contract](../api/installation-icon.md).
+Use the Super-Administrator Installation icon setting beside the installation name. Renditions are stored in the database and included in ordinary backups. GD with PNG/WebP is required to upload or preview; memory_limit >= 256M is recommended for 4000px sources. Existing try_files dispatch serves /favicon.ico, /apple-touch-icon.png and /apple-touch-icon-precomposed.png without a session, writable docroot or additional server rule. See [the icon contract](../api/installation-icon.md).
 
-Legacy note: remove any hand-written icon Alias, static /favicon.ico or proxy location overrides used with older releases before adopting the setting, since existing static files and explicit mappings take precedence.
+Legacy note: remove any hand-written icon Alias, static /favicon.ico or /apple-touch-icon*.png files, or proxy location overrides used with older releases before adopting the setting, since existing static files and explicit mappings take precedence.

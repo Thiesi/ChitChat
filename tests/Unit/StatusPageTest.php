@@ -17,6 +17,9 @@ final class StatusPageTest extends TestCase
         self::assertStringContainsString('<h1>There’s nothing here</h1>', $html);
         self::assertStringContainsString('Your rooms and messages are where you left them.', $html);
         self::assertStringContainsString('<a class="primary-button" href="/">Go to Rooms</a>', $html);
+        // #463: the icons come from the front controller, so they follow the installation icon.
+        self::assertStringContainsString('<link rel="icon" href="/favicon.ico">', $html);
+        self::assertStringContainsString('<link rel="apple-touch-icon" href="/apple-touch-icon.png">', $html);
         self::assertStringNotContainsString('Try again', $html);
     }
 
