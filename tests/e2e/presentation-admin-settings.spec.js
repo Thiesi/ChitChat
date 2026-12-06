@@ -391,7 +391,9 @@ test('#460 at 1280: the section links stay at the top, mark the section in view,
   expect((await page.locator('#rp-window').boundingBox()).y).toBeLessThan(await barBottom());
   await page.keyboard.press('Tab');
   await expect(page.locator('#rp-window')).toBeFocused();
-  expect((await page.locator('#rp-window').boundingBox()).y).toBeGreaterThanOrEqual(await barBottom());
+  // WebKit needs the page's own nudge a frame later; the others get there by scroll-padding.
+  const bottom = await barBottom();
+  await expect.poll(async () => (await page.locator('#rp-window').boundingBox()).y).toBeGreaterThanOrEqual(bottom);
 
   // A link focuses its section, marks itself, and the heading sits below the links.
   await links.filter({ hasText: 'Data and maintenance' }).click();

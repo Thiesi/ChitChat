@@ -124,6 +124,22 @@ function bindSectionLinks() {
   // Also once the page is shown and whenever cards appear or change height.
   if (typeof ResizeObserver === 'function') new ResizeObserver(schedule).observe(elements['settings-shell']);
   schedule();
+
+  // scroll-padding keeps a focused field clear of the pinned links in Chromium and Firefox;
+  // WebKit can leave it partly under them, so move it out once the browser has scrolled.
+  document.addEventListener('focusin', (event) => {
+    const target = event.target;
+    if (!(target instanceof Element) || !target.closest('.settings-section') || target.matches('.settings-section')) return;
+    window.requestAnimationFrame(() => {
+      if (getComputedStyle(nav).position !== 'sticky') return;
+      const bar = nav.getBoundingClientRect().bottom;
+      const box = target.getBoundingClientRect();
+      if (box.top < bar && box.bottom > 0) {
+        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+        window.scrollBy(0, box.top - bar - 0.75 * rem);
+      }
+    });
+  });
 }
 
 async function bootstrap() {
