@@ -14,16 +14,16 @@
 .totp-setup[hidden] { display: none; }
 .totp-qr-figure { display: grid; justify-items: start; gap: 0.4rem; margin: 0; }
 /* Large enough for phone cameras; the SVG carries its own quiet zone. */
-.totp-qr { display: block; width: 13rem; max-width: 100%; height: auto; border-radius: 0.6rem; }
+.totp-qr { display: block; width: 13rem; max-width: 100%; height: auto; border-radius: var(--radius-0-6); }
 .totp-key { display: grid; justify-items: start; gap: 0.45rem; }
 .totp-key-label { margin: 0; }
 .totp-key-value {
   max-width: 100%;
   padding: 0.45rem 0.7rem;
-  border-radius: 0.55rem;
+  border-radius: var(--radius-0-55);
   background: var(--raised);
   color: var(--text);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--code-font);
   font-size: 1.05rem;
   letter-spacing: 0.04em;
   overflow-wrap: anywhere;
@@ -35,7 +35,7 @@
 .totp-entry[hidden] { display: none; }
 .totp-code-input {
   max-width: 12rem;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--code-font);
   font-size: 1.2rem;
   letter-spacing: 0.18em;
 }
@@ -51,7 +51,7 @@
   gap: 0.35rem;
   padding: 0.75rem 0.9rem;
   border: 1px solid var(--warning);
-  border-radius: 0.8rem;
+  border-radius: var(--radius-0-8);
   background: color-mix(in srgb, var(--warning) 9%, var(--surface));
   color: var(--text);
 }

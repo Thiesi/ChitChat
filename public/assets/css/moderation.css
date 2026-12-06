@@ -9,7 +9,7 @@
 .moderation-queue,
 .moderation-detail {
   border: 1px solid var(--line);
-  border-radius: 1rem;
+  border-radius: var(--radius-field);
   background: var(--surface);
   box-shadow: var(--shadow);
 }
@@ -108,7 +108,7 @@
   gap: 0.35rem;
   padding: 0.85rem;
   border: 1px solid var(--field-line);
-  border-radius: 0.8rem;
+  border-radius: var(--radius-0-8);
   background: var(--raised);
   color: var(--text);
   text-align: left;
@@ -156,7 +156,7 @@
   gap: 0.75rem;
   padding: 1rem;
   border: 1px solid var(--line);
-  border-radius: 0.85rem;
+  border-radius: var(--radius-0-85);
   background: var(--raised);
 }
 
@@ -176,7 +176,7 @@
   margin: 0;
   padding: 0.85rem;
   border: 1px solid var(--line);
-  border-radius: 0.65rem;
+  border-radius: var(--radius-0-65);
   background: var(--ground);
   font: inherit;
   line-height: 1.5;
@@ -198,7 +198,7 @@
 .moderation-closed {
   padding: 1rem;
   border: 1px solid var(--line);
-  border-radius: 0.8rem;
+  border-radius: var(--radius-0-8);
   background: var(--raised);
 }
 

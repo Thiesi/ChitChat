@@ -15,7 +15,7 @@
   width: min(32rem, 100%);
   padding: 2rem 1.75rem;
   border: 1px solid var(--line);
-  border-radius: 1.5rem;
+  border-radius: var(--radius-1-5);
   background: var(--surface);
   box-shadow: var(--shadow);
 }
@@ -60,7 +60,7 @@
 /* Narrow: the card's padding gives the words their width back (S7g). */
 @media (max-width: 24rem) {
   .status-page-body { padding: 0.75rem 0.5rem; }
-  .status-page { padding: 1.25rem 1rem; border-radius: 1.1rem; }
+  .status-page { padding: 1.25rem 1rem; border-radius: var(--radius-1-1); }
 }
 
 /* ---- Lantern Next L10 (#404): the same care as the rest ---- */
@@ -84,7 +84,7 @@
   border: 2px dashed var(--field-line);
   border-radius: var(--radius-bubble);
   background: var(--stage);
-  box-shadow: 0 0 2.25rem 1.1rem color-mix(in srgb, var(--presence) 22%, transparent);
+  box-shadow: var(--glow-status);
 }
 .status-page::after {
   position: absolute;

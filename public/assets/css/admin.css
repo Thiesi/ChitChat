@@ -64,14 +64,14 @@
   margin-bottom: 1rem;
   padding: 0.5rem;
   border: 1px solid var(--field-line);
-  border-radius: 0.9rem;
+  border-radius: var(--radius-0-9);
   background: var(--surface);
 }
 
 .admin-tabs button {
   padding: 0.7rem 1rem;
   border: 1px solid transparent;
-  border-radius: 0.7rem;
+  border-radius: var(--radius-0-7);
   background: transparent;
   color: var(--text-muted);
 }
@@ -131,7 +131,7 @@
 .admin-empty {
   padding: 1rem;
   border: 1px solid var(--line);
-  border-radius: 0.9rem;
+  border-radius: var(--radius-0-9);
   background: var(--surface);
 }
 
@@ -154,7 +154,7 @@
 .role-badge {
   padding: 0.2rem 0.5rem;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--raised);
   font-size: 0.76rem;
 }
@@ -270,7 +270,7 @@
   gap: 0.55rem;
   padding: 1rem;
   border: 1px solid var(--field-line);
-  border-radius: 0.8rem;
+  border-radius: var(--radius-0-8);
 }
 
 .role-fieldset label {
@@ -297,7 +297,7 @@
   margin: 0;
   padding: 0.75rem;
   overflow: auto;
-  border-radius: 0.6rem;
+  border-radius: var(--radius-0-6);
   background: var(--ground);
   font-size: 0.78rem;
 }
@@ -366,7 +366,7 @@
   min-height: 7rem;
   padding: 1.25rem 3.5rem;
   border: 1px solid var(--line);
-  border-radius: 1rem;
+  border-radius: var(--radius-field);
   background: var(--ground);
   overflow: hidden;
 }

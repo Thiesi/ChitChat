@@ -83,7 +83,7 @@
 }
 
 /* A squircle: the corner is about a third of the side. */
-.lantern { border-radius: 0.75rem; font-size: 1rem; }
+.lantern { border-radius: var(--radius-2); font-size: 1rem; }
 .pebble { border-radius: 50%; font-size: 0.8rem; letter-spacing: 0.02em; }
 
 .list-pane .lantern { width: 2.25rem; height: 2.25rem; margin-right: 0.15rem; }
@@ -120,10 +120,7 @@
 /* People are here: a gap in the header's colour, a honey ring and a soft halo.
    Static, and always next to "N here now". */
 .lantern.glow {
-  box-shadow:
-    0 0 0 2px var(--surface),
-    0 0 0 4px var(--presence),
-    0 0 14px 5px color-mix(in srgb, var(--presence) 40%, transparent);
+  box-shadow: 0 0 0 2px var(--surface), var(--glow-live);
 }
 
 /* ---- The conversation header ---- */
@@ -138,7 +135,7 @@
 .room-here[hidden] { display: none; }
 
 .conversation-title:focus { outline: none; }
-.conversation-title:focus-visible { outline: 2px solid var(--signature-text); outline-offset: 4px; border-radius: 0.4rem; }
+.conversation-title:focus-visible { outline: 2px solid var(--signature-text); outline-offset: 4px; border-radius: var(--radius-0-4); }
 
 .drawer-toggle .toggle-back { display: none; }
 
@@ -211,7 +208,7 @@
   width: 3px;
   height: 1.4rem;
   margin-top: -0.7rem;
-  border-radius: 2px;
+  border-radius: var(--radius-bar);
   background: var(--signature-text);
   content: "";
 }
@@ -300,7 +297,7 @@
 .privacy-line .privacy-more { color: var(--signature-text); font-weight: 600; text-decoration: underline; text-underline-offset: 0.15em; }
 .privacy-line[open] .privacy-more { display: none; }
 .privacy-line p { margin: 0.4rem 0 0; line-height: 1.5; }
-.privacy-line summary:focus-visible { outline: 2px solid var(--signature-text); outline-offset: 2px; border-radius: 0.3rem; }
+.privacy-line summary:focus-visible { outline: 2px solid var(--signature-text); outline-offset: 2px; border-radius: var(--radius-0-3); }
 
 /* ---- Desktop: the list beside the conversation ---- */
 
@@ -325,7 +322,7 @@
     padding: 0.5rem 0.25rem 1rem;
     border-right: 1px solid var(--line);
     background: var(--ground);
-    box-shadow: 0 0 60px var(--shadow-strong);
+    box-shadow: var(--shadow-drawer);
     transform: translateX(-110%);
     visibility: hidden;
     transition: transform 0.2s ease, visibility 0s linear 0.2s;
