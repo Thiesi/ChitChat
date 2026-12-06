@@ -21,7 +21,7 @@
 .transcript-day-label {
   margin: 0;
   padding: 0.15rem 0.75rem;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--raised);
   color: var(--text-muted);
   font-size: 0.75rem;
@@ -43,7 +43,7 @@
 .message-list article[tabindex],
 .dm-message-list article[tabindex] {
   scroll-margin-block: 24px;
-  border-radius: 1rem;
+  border-radius: var(--radius-field);
 }
 .message-list article:focus-visible,
 .dm-message-list article:focus-visible {
@@ -62,7 +62,7 @@
   padding: 0.35rem;
   overflow-y: auto;
   border: 1px solid var(--line);
-  border-radius: 1rem;
+  border-radius: var(--radius-field);
   background: var(--surface);
   box-shadow: var(--shadow-strong);
 }
@@ -70,7 +70,7 @@
   min-height: 2.75rem;
   padding: 0.55rem 0.8rem;
   border: 0;
-  border-radius: 0.7rem;
+  border-radius: var(--radius-0-7);
   background: none;
   color: var(--text);
   font: inherit;
@@ -83,7 +83,7 @@
   inset: auto 0 0 0;
   min-width: 0;
   padding: 0.75rem 0.75rem calc(0.75rem + env(safe-area-inset-bottom));
-  border-radius: 1.75rem 1.75rem 0 0;
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
 }
 .message-menu-sheet .message-menu-item { min-height: 3rem; }
 
@@ -164,9 +164,9 @@
   right: 0;
   width: auto;
   padding: 0.15rem;
-  border-radius: 1rem;
+  border-radius: var(--radius-field);
   background: var(--surface);
-  box-shadow: 0 4px 14px var(--shadow-soft), inset 0 0 0 1px var(--line);
+  box-shadow: var(--shadow-float), inset 0 0 0 1px var(--line);
 }
 .message[data-run] .message-react-button,
 .message[data-run] .message-reply-button,
@@ -212,7 +212,7 @@
   place-items: center;
   padding: 0;
   border: 0;
-  border-radius: 0.9rem;
+  border-radius: var(--radius-0-9);
   background: none;
   color: var(--text-muted);
 }
@@ -226,7 +226,7 @@
   position: relative;
   max-width: min(100%, 42rem);
   padding: 0.55rem 0.9rem;
-  border-radius: 20px;
+  border-radius: var(--radius-bubble);
   background: var(--raised);
   color: var(--text);
 }
@@ -256,7 +256,7 @@
   margin: 0 -0.3rem 0.4rem;
   padding: 0.35rem 0.6rem;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-bubble-reply);
   background: color-mix(in srgb, currentColor 8%, transparent);
   color: inherit;
   text-align: start;
@@ -301,7 +301,7 @@
   overflow: hidden;
   width: min(100%, 22rem);
   aspect-ratio: 4 / 3;
-  border-radius: 14px;
+  border-radius: var(--radius-bubble-image);
   background: var(--raised);
 }
 .image-box[data-sized="true"] {
@@ -315,7 +315,7 @@
   top: 0.5rem;
   left: 0.5rem;
   padding: 0.05rem 0.45rem;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-1);
   background: var(--surface);
   color: var(--text);
   font-size: 0.7rem;
@@ -333,7 +333,7 @@
 .message-bubble > .attachment-card .attachment-metadata { color: inherit; opacity: 1; }
 
 /* The composer: a pill field and a round Send button. */
-.composer { border-radius: 1.75rem; }
+.composer { border-radius: var(--radius-sheet); }
 .send-round {
   display: inline-grid;
   width: 3rem;
@@ -472,7 +472,7 @@
 }
 
 /* The composer (L4): one slim row when empty, a pill that keeps its corner as it grows. */
-.composer, .dm-composer { border-radius: 1.65rem; }
+.composer, .dm-composer { border-radius: var(--radius-1-65); }
 .send-round {
   width: var(--target-min);
   min-width: var(--target-min);

@@ -271,7 +271,7 @@
   margin: 0 0 1rem;
   padding: 0.7rem 0.9rem;
   border: 1px solid color-mix(in srgb, var(--unsure-line) 55%, var(--line));
-  border-radius: 0.8rem;
+  border-radius: var(--radius-0-8);
   background: color-mix(in srgb, var(--unsure-line) 12%, var(--surface));
   color: var(--text);
   font-size: 0.9rem;
@@ -293,7 +293,7 @@
   min-height: 2.75rem;
   padding: 0.6rem;
   border: 1px solid transparent;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--text);
 }
@@ -318,10 +318,10 @@
 /* Pill buttons; one primary per step. */
 .auth-card :is(.primary-button, .secondary-button, .provider-button) {
   min-height: 2.9rem;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
 }
 
-.auth-card .password-toggle { border-radius: 999px; }
+.auth-card .password-toggle { border-radius: var(--radius-pill); }
 
 /* Restore, "Back to sign in": quiet links, still easy to hit. */
 .quiet-action {
@@ -400,14 +400,14 @@
   /* #256: the band's pebbles crowded the edge and pulled the lockup off centre; the glow stays. */
   .auth-band-art { display: none; }
   .auth-shell { gap: 1rem; padding: 1rem; }
-  .auth-card { padding: 1.35rem; border-radius: 1.25rem; }
+  .auth-card { padding: 1.35rem; border-radius: var(--radius-bubble); }
   .auth-greeting { font-size: 1.4rem; }
 }
 
 /* Sign in / Register stack only where two labels can't share a row: below 320 (#256; a 360
    phone fits both). */
 @container auth (max-width: 19.99rem) {
-  .auth-tabs { grid-template-columns: 1fr; border-radius: 1.2rem; }
+  .auth-tabs { grid-template-columns: 1fr; border-radius: var(--radius-1-2); }
 }
 
 @container auth (max-width: 24rem) {

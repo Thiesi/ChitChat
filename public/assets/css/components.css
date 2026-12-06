@@ -46,7 +46,7 @@ select:disabled {
   height: 2rem;
   padding: 0;
   border: 1px solid var(--field-line);
-  border-radius: 0.6rem;
+  border-radius: var(--radius-0-6);
   background: var(--raised);
   color: var(--text);
   place-items: center;
@@ -127,7 +127,7 @@ select:disabled {
   margin: 0;
   padding: 0.55rem 0.8rem;
   border-left: 3px solid var(--signature-text);
-  border-radius: 0 0.5rem 0.5rem 0;
+  border-radius: 0 var(--radius-1) var(--radius-1) 0;
   background: var(--raised);
   color: var(--text-muted);
   overflow-wrap: anywhere;
@@ -135,7 +135,7 @@ select:disabled {
 .moderation-quote strong { color: var(--text); }
 
 code {
-  border-radius: 0.25rem;
+  border-radius: var(--radius-0-25);
   background: var(--raised);
   padding: 0.08rem 0.3rem;
 }
@@ -166,7 +166,7 @@ code {
   height: 2.25rem;
   padding: 0;
   border: 0;
-  border-radius: 0.55rem;
+  border-radius: var(--radius-0-55);
   background: transparent;
   color: var(--text-muted);
   place-items: center;
@@ -222,7 +222,7 @@ code {
 .emoji-option {
   padding: 0.25rem 0;
   border: 0;
-  border-radius: 0.45rem;
+  border-radius: var(--radius-0-45);
   background: transparent;
   font-size: 1.3rem;
   line-height: 1.4;
@@ -246,7 +246,7 @@ code {
   display: grid;
   width: 2.25rem;
   height: 2.25rem;
-  border-radius: 0.55rem;
+  border-radius: var(--radius-0-55);
   color: var(--text-muted);
   cursor: pointer;
   place-items: center;
@@ -302,7 +302,7 @@ form:has(.attachment-selection > button:not(.hidden)) .attachment-button {
   margin-top: 0.35rem;
   padding: 0.75rem;
   border: 1px solid var(--line);
-  border-radius: 0.8rem;
+  border-radius: var(--radius-0-8);
   background: var(--raised);
 }
 
@@ -311,7 +311,7 @@ form:has(.attachment-selection > button:not(.hidden)) .attachment-button {
   width: auto;
   max-width: 100%;
   max-height: 24rem;
-  border-radius: 0.55rem;
+  border-radius: var(--radius-0-55);
   object-fit: contain;
 }
 
@@ -404,7 +404,7 @@ form:has(.attachment-selection > button:not(.hidden)) .attachment-button {
   gap: 0.35rem;
   padding: 0.35rem 0.75rem;
   border: 1px solid var(--field-line);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   font-size: 0.9rem;
   cursor: pointer;
 }
@@ -437,7 +437,7 @@ form:has(.attachment-selection > button:not(.hidden)) .attachment-button {
   place-items: center;
   padding: 0;
   border: 0;
-  border-radius: 0.6rem;
+  border-radius: var(--radius-0-6);
   background: transparent;
   color: var(--text-muted);
 }
@@ -459,7 +459,7 @@ form:has(.attachment-selection > button:not(.hidden)) .attachment-button {
     padding-bottom: env(safe-area-inset-bottom, 0);
     overflow-y: auto;
     border-width: 1px 0 0;
-    border-radius: 1.5rem 1.5rem 0 0;
+    border-radius: var(--radius-1-5) var(--radius-1-5) 0 0;
     /* The sheet rises from the edge it belongs to (Lantern Next L9). It used to fade in from
        60% and was measured half-drawn by contrast checks; it no longer fades. The timing
        comes from the dialog rule above, so with reduced motion it is still. */
@@ -483,7 +483,7 @@ form:has(.attachment-selection > button:not(.hidden)) .attachment-button {
     width: 2.5rem;
     height: 0.3rem;
     margin: 0.6rem auto 0;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: var(--line);
     content: "";
   }
@@ -492,7 +492,7 @@ form:has(.attachment-selection > button:not(.hidden)) .attachment-button {
 
 /* ChitChat for Android (#417): Google's badge, unmodified, with the clear space its art
    carries; the trademark line beneath, on a line of its own. */
-.play-badge { display: inline-block; border-radius: 0.6rem; line-height: 0; }
+.play-badge { display: inline-block; border-radius: var(--radius-0-6); line-height: 0; }
 .play-badge img { display: block; width: auto; height: 3.75rem; }
 .play-trademark { display: block; color: var(--text-muted); font-size: var(--type-caption); line-height: 1.4; }
 /* On Android only: open an installed app with this server. A 44px tall target. */

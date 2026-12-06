@@ -46,7 +46,7 @@
   gap: 1rem;
   padding: clamp(1.25rem, 4vw, 2rem);
   border: 1px solid var(--line);
-  border-radius: 1.5rem;
+  border-radius: var(--radius-1-5);
   background: var(--surface);
   box-shadow: var(--shadow);
 }
@@ -63,7 +63,7 @@
 .account-details {
   padding: 1rem;
   border: 1px solid var(--line);
-  border-radius: 0.75rem;
+  border-radius: var(--radius-2);
   background: var(--raised);
 }
 
@@ -92,7 +92,7 @@
   width: min(18rem, 70vw);
   aspect-ratio: 1;
   margin: 0 auto;
-  border-radius: 1rem;
+  border-radius: var(--radius-field);
   background: var(--raised);
   overflow: hidden;
 }
@@ -126,7 +126,7 @@
   gap: 0.6rem 1rem;
   padding: 0.75rem 1rem;
   border: 1px solid var(--line);
-  border-radius: 0.8rem;
+  border-radius: var(--radius-0-8);
   background: var(--raised);
 }
 .sign-in-method strong { display: block; }
@@ -140,7 +140,7 @@
   margin: 0;
   padding: 0.75rem 1rem;
   border: 1px solid var(--line);
-  border-radius: 0.8rem;
+  border-radius: var(--radius-0-8);
   background: var(--raised);
 }
 
@@ -197,10 +197,10 @@ body[data-audience="guest"] .account-card:not([data-guest-visible]) { display: n
 
 /* Where you're signed in (#205): one row per server-issued sign-in. */
 .sessions-list { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
-.session-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1rem; padding: 0.75rem 0.9rem; border: 1px solid var(--line); border-radius: 0.9rem; }
+.session-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1rem; padding: 0.75rem 0.9rem; border: 1px solid var(--line); border-radius: var(--radius-0-9); }
 .session-main { display: grid; gap: 0.2rem; min-width: 0; }
 .session-name { font-weight: 700; overflow-wrap: anywhere; }
-.session-current { justify-self: start; padding: 0.05rem 0.55rem; border-radius: 999px; background: color-mix(in srgb, var(--signature) 16%, var(--surface)); color: var(--text); font-size: 0.75rem; font-weight: 700; }
+.session-current { justify-self: start; padding: 0.05rem 0.55rem; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--signature) 16%, var(--surface)); color: var(--text); font-size: 0.75rem; font-weight: 700; }
 .session-meta { color: var(--text-muted); font-size: 0.85rem; overflow-wrap: anywhere; }
 #sessions-heading:focus { outline: none; }
 #sessions-heading:focus-visible { outline: 2px solid var(--signature-text); outline-offset: 3px; }
@@ -216,7 +216,7 @@ body[data-audience="guest"] .account-card:not([data-guest-visible]) { display: n
 /* Narrow phones and large text (S7g): a card's parts may shrink below their natural
    width (a select, a long word), so the card never runs off the screen. */
 @media (max-width: 24rem) {
-  .account-card { padding: 1rem; border-radius: 1.1rem; }
+  .account-card { padding: 1rem; border-radius: var(--radius-1-1); }
   .account-card > * { min-width: 0; }
   .account-card .theme-select { flex-wrap: wrap; }
   .account-card :is(label, select, form) { min-width: 0; max-width: 100%; }

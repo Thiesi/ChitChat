@@ -17,7 +17,7 @@
   font: inherit;
   font-size: 0.78rem;
   padding: 0.25rem 0.4rem;
-  border-radius: 0.4rem;
+  border-radius: var(--radius-0-4);
   text-decoration: none;
   text-underline-offset: 0.15rem;
 }

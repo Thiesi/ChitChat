@@ -53,7 +53,7 @@
   margin-top: 1rem;
 }
 
-.status-table-wrap:focus-visible { outline: 2px solid var(--steward); outline-offset: 2px; border-radius: 0.5rem; }
+.status-table-wrap:focus-visible { outline: 2px solid var(--steward); outline-offset: 2px; border-radius: var(--radius-1); }
 
 .status-table {
   width: 100%;
@@ -86,7 +86,7 @@
 
 .status-badge {
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   padding: 0.25rem 0.65rem;
   font-size: 0.85rem;
   font-weight: 700;

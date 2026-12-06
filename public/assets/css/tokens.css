@@ -48,10 +48,24 @@
   --hue-7: #D9B08C;
   --hue-ink: #14111C;
   color-scheme: dark;
-  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  /* Type roles (#462): a theme may set these; Lantern's values are today's. */
+  --body-font: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --body-weight: 400;
+  font-family: var(--body-font);
   --display-font: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --display-weight: 700;
+  --display-case: none;
   /* Bricolage is set tighter than body text, but less than the former serif needed. */
   --display-tracking: -0.02em;
+  --control-font: var(--body-font);
+  --control-weight: 600;
+  --control-case: none;
+  --control-tracking: 0;
+  /* What a machine prints: times, counts, badges, hints, codes. Applied from #462 PR 2. */
+  --machine-font: var(--body-font);
+  --machine-tracking: 0;
+  /* Typed codes: recovery keys, authenticator secrets, Markdown, hex values. */
+  --code-font: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --ground: #14111C;
   --surface: #1C1826;
   --raised: #272233;
@@ -401,6 +415,29 @@
   --radius-bubble: 1.25rem;  /* bubbles */
   --radius-sheet: 1.75rem;   /* sheets, dialogs, the stage */
   --radius-pill: 999px;      /* buttons, badges, the composer, segmented controls */
+  /* The steps in between (#462), each a fraction of the nearest base above, so a theme's
+     radii carry them along. In Lantern each is exactly the length in its comment. */
+  --radius-0-25: calc(var(--radius-1) * 0.5);       /* 0.25rem */
+  --radius-0-3: calc(var(--radius-1) * 0.6);        /* 0.3rem */
+  --radius-0-35: calc(var(--radius-1) * 0.7);       /* 0.35rem */
+  --radius-0-4: calc(var(--radius-1) * 0.8);        /* 0.4rem */
+  --radius-0-45: calc(var(--radius-1) * 0.9);       /* 0.45rem */
+  --radius-0-55: calc(var(--radius-1) * 1.1);       /* 0.55rem */
+  --radius-0-6: calc(var(--radius-1) * 1.2);        /* 0.6rem */
+  --radius-0-65: calc(var(--radius-2) * 13 / 15);   /* 0.65rem */
+  --radius-0-7: calc(var(--radius-2) * 14 / 15);    /* 0.7rem */
+  --radius-bubble-reply: calc(var(--radius-bubble) * 0.6); /* 0.75rem */
+  --radius-0-8: calc(var(--radius-2) * 16 / 15);    /* 0.8rem */
+  --radius-0-85: calc(var(--radius-2) * 17 / 15);   /* 0.85rem */
+  --radius-bubble-image: calc(var(--radius-bubble) * 0.7); /* 0.875rem */
+  --radius-0-9: calc(var(--radius-field) * 0.9);    /* 0.9rem */
+  --radius-1-1: calc(var(--radius-field) * 1.1);    /* 1.1rem */
+  --radius-1-2: calc(var(--radius-bubble) * 0.96);  /* 1.2rem */
+  --radius-1-5: calc(var(--radius-sheet) * 6 / 7);  /* 1.5rem */
+  --radius-1-65: calc(var(--radius-sheet) * 33 / 35); /* 1.65rem */
+  /* Indicator shapes, not corners: the selected row's bar and a search highlight. */
+  --radius-bar: 2px;
+  --radius-mark: 0.2em;
 
   /* Space: a 4px scale. */
   --space-1: 0.25rem;
@@ -434,6 +471,25 @@
   --field: var(--ground);      /* field fill */
   --toast: var(--raised);
   --on-toast: var(--text);
+  /* #462: "people are here" and "for you" are separate slots a theme can colour apart;
+     in Lantern both are presence. */
+  --live: var(--presence);
+  --mention: var(--presence);
+  --mention-text: var(--presence-text);
+  --mention-wash: var(--presence-wash);
+  --accent-stripe: transparent;   /* an optional start-edge stripe on the sign-in card */
+
+  /* Elevation and glows (#462): today's values, as tokens a theme can flatten. */
+  --shadow-popover: 0 18px 48px var(--shadow-strong);
+  --shadow-sheet-up: 0 -12px 48px var(--shadow-strong);
+  --shadow-drawer: 0 0 60px var(--shadow-strong);
+  --shadow-raised: 0 6px 20px var(--shadow-soft);
+  --shadow-float: 0 4px 14px var(--shadow-soft);
+  --glow-empty: 0 0 3.25rem 1.75rem color-mix(in srgb, var(--presence) 22%, transparent);
+  --glow-empty-small: 0 0 2.75rem 1.5rem color-mix(in srgb, var(--presence) 22%, transparent);
+  --glow-status: 0 0 2.25rem 1.1rem color-mix(in srgb, var(--presence) 22%, transparent);
+  --glow-live: 0 0 0 4px var(--live), 0 0 14px 5px color-mix(in srgb, var(--live) 40%, transparent);
+  --glow-live-small: 0 0 0 4px var(--live), 0 0 10px 3px color-mix(in srgb, var(--live) 35%, transparent);
 
   /* Elevation, dark: tone and a fine edge carry depth; shadow only under floating layers. */
   --line-soft: color-mix(in srgb, var(--line) 70%, var(--ground));

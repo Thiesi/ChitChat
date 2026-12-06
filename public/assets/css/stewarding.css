@@ -43,7 +43,7 @@ body:has(> .app-frame[data-tab="stewarding"]) .inspection-user-button:hover { bo
   padding: 0.9rem 1rem;
   border: 1px solid var(--line);
   border-left: 4px solid var(--steward);
-  border-radius: 0.9rem;
+  border-radius: var(--radius-0-9);
   background: var(--steward-wash);
 }
 
@@ -93,7 +93,7 @@ body:has(> .app-frame[data-tab="stewarding"]) .moderation-case-button.active::be
   inset-inline-start: 0.3rem;
   width: 3px;
   height: 1.375rem;
-  border-radius: 2px;
+  border-radius: var(--radius-bar);
   background: var(--steward);
   transform: translateY(-50%);
   content: "";
@@ -126,7 +126,7 @@ body:has(> .app-frame[data-tab="stewarding"]) .steward-nav a {
   min-height: 2.75rem;
   padding: 0 1rem;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   color: var(--text-muted);
   text-decoration: none;
   font-weight: 600;

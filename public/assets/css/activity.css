@@ -111,9 +111,9 @@
 
 .activity-icon svg { width: 1.1rem; height: 1.1rem; }
 
-.activity-icon-mention { background: var(--presence); color: var(--hue-ink); }
+.activity-icon-mention { background: var(--mention); color: var(--hue-ink); }
 .activity-icon-shield { background: var(--hue-5); color: var(--hue-ink); }
-.activity-icon-lantern { border-radius: 0.75rem; background: var(--surface); color: var(--text-muted); }
+.activity-icon-lantern { border-radius: var(--radius-2); background: var(--surface); color: var(--text-muted); }
 .activity-icon-bell { color: var(--signature-text); }
 
 .activity-icon-pebble[data-hue="0"] { background: var(--hue-0); color: var(--hue-ink); }
@@ -177,12 +177,12 @@
   cursor: pointer;
 }
 .text-button:disabled { color: var(--text-muted); text-decoration: none; cursor: default; }
-.text-button:focus-visible { outline: 2px solid var(--signature-text); outline-offset: 2px; border-radius: 0.3rem; }
+.text-button:focus-visible { outline: 2px solid var(--signature-text); outline-offset: 2px; border-radius: var(--radius-0-3); }
 
 /* What these notices are: under the list, one click away. */
 .activity-about { color: var(--text-muted); }
 .activity-about summary { width: fit-content; min-height: 2.75rem; padding-block: 0.6rem; color: var(--signature-text); font-weight: 600; cursor: pointer; }
-.activity-about summary:focus-visible { outline: 2px solid var(--signature-text); outline-offset: 2px; border-radius: 0.3rem; }
+.activity-about summary:focus-visible { outline: 2px solid var(--signature-text); outline-offset: 2px; border-radius: var(--radius-0-3); }
 .activity-about p { margin: 0; line-height: 1.55; }
 
 /* Read and unread differ by weight as well as the dot (two of three). */

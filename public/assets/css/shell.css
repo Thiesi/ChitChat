@@ -17,11 +17,11 @@
   top: 0.5rem;
   left: 0.5rem;
   padding: 0.6rem 1rem;
-  border-radius: 0.75rem;
+  border-radius: var(--radius-2);
   background: var(--surface);
   color: var(--text);
   font-weight: 700;
-  box-shadow: 0 6px 20px var(--shadow-soft);
+  box-shadow: var(--shadow-raised);
   transform: translateY(-200%);
 }
 .skip-link:focus { transform: none; outline: 2px solid var(--signature-text); outline-offset: 2px; }
@@ -48,7 +48,7 @@ body:not(:has(.app-frame.has-nav)) .skip-link { display: none; }
   gap: 0.25rem;
   min-width: 2.75rem;
   min-height: 2.75rem;
-  border-radius: 0.9rem;
+  border-radius: var(--radius-0-9);
   color: var(--text-muted);
   font-size: 0.75rem;
   font-weight: 500;
@@ -65,7 +65,7 @@ body:not(:has(.app-frame.has-nav)) .skip-link { display: none; }
   place-items: center;
   width: 3.5rem;
   height: 2rem;
-  border-radius: 1rem;
+  border-radius: var(--radius-field);
 }
 .app-nav-icon svg { width: 1.4rem; height: 1.4rem; }
 

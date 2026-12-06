@@ -21,7 +21,7 @@
 .password-reset-back { justify-self: start; min-height: 2.75rem; padding: 0; border: 0; background: none; box-shadow: none; color: var(--signature-text); font-weight: 600; text-decoration: underline; text-underline-offset: 0.15em; }
 .password-reset-help { font-size: 0.85rem; }
 .password-reset .error-text:empty { display: none; }
-.recovery-key-input { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; letter-spacing: 0.06em; text-transform: uppercase; }
+.recovery-key-input { font-family: var(--code-font); letter-spacing: 0.06em; text-transform: uppercase; }
 .recovery-key-input::placeholder { text-transform: none; letter-spacing: 0.04em; }
 
 /* ---- "Save your recovery key" ---- */
@@ -29,16 +29,16 @@
 .recovery-key-step h2:focus { outline: none; }
 .recovery-key-step > p { margin: 0; }
 .recovery-eyebrow { color: var(--signature-text); font-size: 0.78rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
-.recovery-notice { padding: 0.6rem 0.8rem; border-radius: 0.7rem; background: var(--raised); }
+.recovery-notice { padding: 0.6rem 0.8rem; border-radius: var(--radius-0-7); background: var(--raised); }
 .recovery-key {
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem 0.75rem;
   padding: 1rem 1.1rem;
   border: 1px dashed var(--line);
-  border-radius: 1rem;
+  border-radius: var(--radius-field);
   background: var(--raised);
-  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-family: var(--code-font);
   font-size: 1.35rem;
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -63,7 +63,7 @@
   margin: 0;
   padding: 0.55rem 0.9rem;
   border: 1px solid color-mix(in srgb, var(--signature) 45%, var(--line));
-  border-radius: 0.8rem;
+  border-radius: var(--radius-0-8);
   background: color-mix(in srgb, var(--signature) 10%, var(--surface));
   color: var(--text);
   font-size: 0.9rem;

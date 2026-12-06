@@ -108,7 +108,7 @@ body[data-audience="guest"] .you-member-since { display: none; }
 }
 
 .you-section-title:focus { outline: none; }
-.you-section-title:focus-visible { outline: 2px solid var(--signature-text); outline-offset: 4px; border-radius: 0.4rem; }
+.you-section-title:focus-visible { outline: 2px solid var(--signature-text); outline-offset: 4px; border-radius: var(--radius-0-4); }
 
 .you-section[hidden] { display: none; }
 
@@ -130,7 +130,7 @@ body[data-audience="guest"] .you-member-since { display: none; }
   margin: 0;
   padding: 0.75rem 1rem;
   border: 1px solid color-mix(in srgb, var(--presence-text) 45%, var(--line));
-  border-radius: 0.85rem;
+  border-radius: var(--radius-0-85);
   background: var(--presence-wash);
 }
 
