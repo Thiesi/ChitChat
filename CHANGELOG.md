@@ -6,6 +6,23 @@ The project uses semantic versioning. Release-candidate versions are pre-release
 
 ## [Unreleased]
 
+## [3.19.0] - 2026-12-06
+
+Navigation between the Stewarding pages, decided by the same rules as the pages themselves, and Operational settings in four sections, with Access saved on its own. No database migrations, no configuration changes, an additive API field, and nobody is signed out. See the [`v3.19.0` release notes](docs/releases/v3.19.0.md).
+
+### Added
+
+- A Stewarding bar on all six Stewarding pages (Administration, Moderation queue, DM inspection, Revision review, System status, Operational settings). It shows only the pages the member may use, marks the current one, and appears once there are two or more. It replaces admin.php's header links, so the Moderation queue link, like the others, now appears only for members the queue lets in. API: `session.php` adds `stewarding`, six booleans saying which of those pages the signed-in member may use, `null` for guests and signed-out visitors (#456, #457).
+
+### Changed
+
+- Who may use which Stewarding page is now decided in one place (`StewardAccess`), which the services and endpoints call; the room-based parts mirror the queue's and the room lists' own checks, and tests pin them. Every API outcome, status and error code is unchanged. The rail's Stewarding entry and the System status and Operational settings page guards follow `stewarding` (#456, #457).
+- Operational settings is in four sections, Access, Name and appearance, Rules and help, and Data and maintenance, with links to each at the top. Cards are as wide as their content needs and share rows on wide screens. Access (registration, guest access, ChitChat for Android and the MFA requirement) now saves on its own with "Save access"; the data cards save with "Save data and maintenance". Each save changes only its own settings, keeps the other form's unsaved edits, and asks only about its own consequences. The endpoint, step-up and audit entry are unchanged (#456, #458).
+
+### Fixed
+
+- The owner or a moderator of a room that has since been deleted now sees the Stewarding entry. The queue already let them in, and admin.php is where an owner restores the room (#456, #457).
+
 ## [3.18.0] - 2026-12-04
 
 Sign in with the NETWORK XXIII central login (off until configured), one step-up rule for the web and the native app, a security update for `web-token/jwt-library`, and room and conversation rows that read in the order they appear. One forward-only migration (`0065`), so back up before upgrading. Two new optional settings for the new provider, additive API changes only, and nobody is signed out. See the [`v3.18.0` release notes](docs/releases/v3.18.0.md).
