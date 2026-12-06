@@ -271,8 +271,9 @@ test('four sections with their cards under them, and links that move focus to ea
     'These settings apply to everyone on this server', 'Access', 'Name and appearance', 'Rules and help', 'Data and maintenance',
   ]);
   const cards = (key) => page.locator(`#settings-${key}`).getByRole('heading', { level: 3 });
-  await expect(cards('access')).toHaveText(['Maintenance lockdown', 'Access', 'Registration protection']);
-  await expect(cards('appearance')).toHaveText(['Application name', 'Installation icon', 'Sign-in description', 'Sign-in decoration']);
+  // #460: grouped by meaning, first column then second (DOM order = Tab order = phone order).
+  await expect(cards('access')).toHaveText(['Maintenance lockdown', 'Registration protection', 'Access']);
+  await expect(cards('appearance')).toHaveText(['Application name', 'Sign-in description', 'Installation icon', 'Sign-in decoration']);
   await expect(cards('rules')).toHaveText(['Rules and legal documents', 'Accessibility feedback']);
   await expect(cards('data')).toHaveText(['Content retention', 'Attachment cleanup', 'Operational ledgers']);
   const links = page.getByRole('navigation', { name: 'Sections on this page' }).getByRole('link');
@@ -283,6 +284,147 @@ test('four sections with their cards under them, and links that move focus to ea
   await links.filter({ hasText: 'Data and maintenance' }).click();
   await expect(page.locator('#settings-data')).toBeFocused();
   await expect(page.locator('#settings-data')).toBeInViewport();
+});
+
+// ---- #460: a two-column grid per section, clean rectangles, and pinned section links ----
+
+const COLUMNED = ['access', 'appearance', 'data'];
+const near = (actual, expected, label) => expect(Math.abs(actual - expected), `${label}: ${actual} vs ${expected}`).toBeLessThanOrEqual(1);
+
+/** Each columned section's two columns, and the bottom of the last shown card in each. */
+async function columns(page, key) {
+  return page.locator(`#settings-${key} .settings-column`).evaluateAll((all) => all.map((column) => {
+    const box = column.getBoundingClientRect();
+    const cards = [...column.querySelectorAll(':scope > .admin-card, :scope > form > .admin-card, :scope > form.admin-card')]
+      .filter((card) => card.getClientRects().length > 0);
+    return { left: box.left, right: box.right, width: box.width, bottom: box.bottom, lastCardBottom: Math.max(...cards.map((card) => card.getBoundingClientRect().bottom)) };
+  }));
+}
+
+async function openWide(page) {
+  // With every card the server can offer, including the health checks (#310/#312).
+  await fixture(page, { current: health({ maintenance_max_age_source: 'setting' }) });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await open(page);
+  await expect(page.locator('#description-settings')).toBeVisible();
+  await expect(page.locator('#accessibility-feedback-settings')).toBeVisible();
+  await expect(page.locator('#health-checks')).toBeVisible();
+}
+
+test('#460 at 1280: every section uses the same two equal columns, and each ends as a clean rectangle', async ({ page }) => {
+  await openWide(page);
+  const all = {};
+  for (const key of COLUMNED) {
+    all[key] = await columns(page, key);
+    expect(all[key], key).toHaveLength(2);
+    near(all[key][0].width, all[key][1].width, `${key} column widths`);
+    // The last shown card in each column reaches the section's bottom (the TOTP card is hidden here).
+    near(all[key][0].lastCardBottom, all[key][1].lastCardBottom, `${key} card bottoms`);
+    near(all[key][0].lastCardBottom, all[key][0].bottom, `${key} first column filled`);
+  }
+  for (const key of COLUMNED.slice(1)) {
+    near(all[key][0].left, all.access[0].left, `${key} first column left`);
+    near(all[key][1].left, all.access[1].left, `${key} second column left`);
+  }
+  for (const id of ['#settings-rules .policies-card', '#accessibility-feedback-settings']) {
+    const box = await page.locator(id).boundingBox();
+    near(box.x, all.access[0].left, `${id} left`);
+    near(box.x + box.width, all.access[1].right, `${id} right`);
+  }
+});
+
+test('#460 at 1280: Accessibility feedback is divided on the same line as the four documents', async ({ page }) => {
+  await openWide(page);
+  const terms = await page.locator('.policy-form[data-policy="terms"]').boundingBox();
+  const result = await page.locator('.feedback-result').boundingBox();
+  near(result.x, terms.x, 'feedback divide vs Terms of service');
+  const contentRight = await page.locator('#accessibility-feedback-settings').evaluate((card) => {
+    const box = card.getBoundingClientRect();
+    return box.right - parseFloat(getComputedStyle(card).paddingRight) - parseFloat(getComputedStyle(card).borderRightWidth);
+  });
+  near(result.x + result.width, contentRight, 'feedback right edge');
+  // Its explanation sits as far under the heading as any other card's (the halves keep the cards' p margins).
+  const gapUnderHeading = (card) => page.locator(card).evaluate((element) => {
+    const heading = element.querySelector('h3').getBoundingClientRect();
+    return element.querySelector('h3 ~ p, h3 ~ div > p').getBoundingClientRect().top - heading.bottom;
+  });
+  near(await gapUnderHeading('#accessibility-feedback-settings'), await gapUnderHeading('#application-name-form > .admin-card'), 'text under the feedback heading');
+  // The error stays next to its button, under both halves.
+  const error = await page.locator('#feedback-error').boundingBox();
+  const button = await page.locator('#feedback-save').boundingBox();
+  expect(error.y).toBeGreaterThan(result.y);
+  expect(button.y).toBeGreaterThan(error.y);
+  // Each document's save button sits at the bottom of its cell, so the buttons in a row line up.
+  const buttons = await page.locator('.policies-card .policy-form > button').evaluateAll((all) => all.map((button) => button.getBoundingClientRect().bottom));
+  expect(buttons).toHaveLength(4);
+  near(buttons[0], buttons[1], 'first row of document buttons');
+  near(buttons[2], buttons[3], 'second row of document buttons');
+});
+
+test('#460 on a phone: one column in DOM order, and the section links scroll away with the page', async ({ page }) => {
+  await fixture(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  await expect(page.locator('#description-settings')).toBeVisible();
+  const boxes = await page.locator('.settings-section .admin-card').evaluateAll((all) => all
+    .filter((card) => card.getClientRects().length > 0 && !card.parentElement.closest('.admin-card'))
+    .map((card) => { const box = card.getBoundingClientRect(); return { left: box.left, top: box.top, bottom: box.bottom }; }));
+  expect(boxes.length).toBeGreaterThan(10);
+  for (const [index, box] of boxes.entries()) {
+    near(box.left, boxes[0].left, `card ${index} left`);
+    if (index > 0) expect(box.top, `card ${index} below card ${index - 1}`).toBeGreaterThanOrEqual(boxes[index - 1].bottom);
+  }
+  await expect(page.locator('.settings-sections')).toHaveCSS('position', 'static');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test('#460 at 1280: the section links stay at the top, mark the section in view, and keep focus clear of them', async ({ page }) => {
+  await openWide(page);
+  const nav = page.locator('.settings-sections');
+  const links = nav.getByRole('link');
+  const marked = nav.locator('a[aria-current="true"]');
+  await expect(marked).toHaveText(['Access']);
+
+  // Scrolled into Name and appearance: the links are pinned, and only that one is marked.
+  await page.locator('#settings-appearance').evaluate((section) => window.scrollTo(0, section.getBoundingClientRect().top + window.scrollY + 200));
+  await expect(marked).toHaveText(['Name and appearance']);
+  expect((await nav.boundingBox()).y).toBe(0);
+  const barBottom = async () => { const box = await nav.boundingBox(); return box.y + box.height; };
+
+  // Tab onto a field that was under the links: it comes out below them.
+  await page.locator('#rp-max-attempts').focus();
+  await page.locator('#rp-window').evaluate((input) => window.scrollBy(0, input.getBoundingClientRect().top - 10));
+  expect((await page.locator('#rp-window').boundingBox()).y).toBeLessThan(await barBottom());
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#rp-window')).toBeFocused();
+  // WebKit needs the page's own nudge a frame later; the others get there by scroll-padding.
+  const bottom = await barBottom();
+  await expect.poll(async () => (await page.locator('#rp-window').boundingBox()).y).toBeGreaterThanOrEqual(bottom);
+
+  // A link focuses its section, marks itself, and the heading sits below the links.
+  await links.filter({ hasText: 'Data and maintenance' }).click();
+  await expect(page.locator('#settings-data')).toBeFocused();
+  await expect(marked).toHaveText(['Data and maintenance']);
+  expect((await page.locator('#settings-data-heading').boundingBox()).y).toBeGreaterThanOrEqual(await barBottom());
+  await links.filter({ hasText: 'Rules and help' }).click();
+  await expect(page.locator('#settings-rules')).toBeFocused();
+  await expect(marked).toHaveText(['Rules and help']);
+  expect((await page.locator('#settings-rules-heading').boundingBox()).y).toBeGreaterThanOrEqual(await barBottom());
+});
+
+test('#460 forced colours: the pinned section links are opaque over what scrolls under them, and pass axe', async ({ page, browserName }, testInfo) => {
+  test.skip(browserName === 'webkit', "WebKit's forced-colours emulation only flips the media query.");
+  await page.emulateMedia({ forcedColors: 'active' });
+  await openWide(page);
+  await page.locator('#settings-appearance').evaluate((section) => window.scrollTo(0, section.getBoundingClientRect().top + window.scrollY + 200));
+  await expect(page.locator('.settings-sections a[aria-current="true"]')).toHaveText(['Name and appearance']);
+  await page.mouse.move(0, 0);
+  const background = await page.locator('.settings-sections').evaluate((nav) => getComputedStyle(nav).backgroundColor);
+  expect(background).not.toBe('rgba(0, 0, 0, 0)');
+  expect(background).not.toMatch(/rgba\(.*, 0\)$/);
+  await testInfo.attach('pinned-links-forced-colours', { body: await page.screenshot({ clip: { x: 0, y: 0, width: 1280, height: 240 } }), contentType: 'image/png' });
+  const result = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+  expect(result.violations.map((violation) => `${violation.id} ${violation.nodes.map((node) => node.target).join(' ')}`)).toEqual([]);
 });
 
 test('lockdown: signing everyone else out asks first; saving without it doesn’t', async ({ page }) => {
@@ -375,6 +517,13 @@ for (const [scheme, theme] of [['lantern', 'light'], ['lantern', 'dark'], ['dusk
         await page.waitForTimeout(250);
         const result = await new AxeBuilder({ page }).withTags(WCAG).analyze();
         expect(result.violations, `${path} ${width}: ${result.violations.map((violation) => `${violation.id} ${violation.nodes.map((node) => node.target).join(' ')}`).join('; ')}`).toEqual([]);
+        if (path === '/admin-settings.php' && width === 1280) {
+          // #460: scrolled, with the section links pinned over the cards and one marked.
+          await page.locator('#settings-appearance').evaluate((section) => window.scrollTo(0, section.getBoundingClientRect().top + window.scrollY + 200));
+          await expect(page.locator('.settings-sections a[aria-current="true"]')).toHaveText(['Name and appearance']);
+          const pinned = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+          expect(pinned.violations, `${path} ${width} pinned: ${pinned.violations.map((violation) => `${violation.id} ${violation.nodes.map((node) => node.target).join(' ')}`).join('; ')}`).toEqual([]);
+        }
       }
       await page.setViewportSize({ width: 320, height: 700 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${path} at 320`).toBe(true);

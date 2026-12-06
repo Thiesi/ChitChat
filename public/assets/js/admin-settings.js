@@ -77,14 +77,69 @@ window.addEventListener('DOMContentLoaded', () => {
 });
 
 // The links to the four sections (#456 A4) move focus there as well as scrolling, so the
-// next Tab continues inside the section (each has tabindex="-1").
+// next Tab continues inside the section (each has tabindex="-1"). They also mark the section
+// in view with aria-current (#460), which isn't announced as it changes.
 function bindSectionLinks() {
-  for (const link of document.querySelectorAll('.settings-sections a[href^="#"]')) {
+  const nav = document.querySelector('.settings-sections');
+  const entries = [...document.querySelectorAll('.settings-sections a[href^="#"]')]
+    .map((link) => ({ link, section: document.getElementById(link.getAttribute('href').slice(1)) }))
+    .filter((entry) => entry.section);
+  if (!nav || entries.length === 0) return;
+
+  const mark = (current) => {
+    for (const { link } of entries) {
+      if (link === current) link.setAttribute('aria-current', 'true');
+      else link.removeAttribute('aria-current');
+    }
+  };
+  for (const { link, section } of entries) {
     link.addEventListener('click', () => {
-      const section = document.getElementById(link.getAttribute('href').slice(1));
-      if (section) window.requestAnimationFrame(() => section.focus({ preventScroll: true }));
+      mark(link);
+      window.requestAnimationFrame(() => section.focus({ preventScroll: true }));
     });
   }
+
+  let queued = false;
+  const update = () => {
+    queued = false;
+    // A section is in view once its top has passed under the pinned links (with some air).
+    // At the end of the page it's the last one, even if a short last section never got there.
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const threshold = Math.max(nav.getBoundingClientRect().bottom, 0) + 2 * rem;
+    const root = document.documentElement;
+    const atEnd = window.innerHeight + window.scrollY >= root.scrollHeight - 2;
+    let index = 0;
+    entries.forEach(({ section }, i) => {
+      if (section.getBoundingClientRect().top <= threshold) index = i;
+    });
+    mark(entries[atEnd ? entries.length - 1 : index].link);
+  };
+  const schedule = () => {
+    if (queued) return;
+    queued = true;
+    window.requestAnimationFrame(update);
+  };
+  window.addEventListener('scroll', schedule, { passive: true });
+  window.addEventListener('resize', schedule);
+  // Also once the page is shown and whenever cards appear or change height.
+  if (typeof ResizeObserver === 'function') new ResizeObserver(schedule).observe(elements['settings-shell']);
+  schedule();
+
+  // scroll-padding keeps a focused field clear of the pinned links in Chromium and Firefox;
+  // WebKit can leave it partly under them, so move it out once the browser has scrolled.
+  document.addEventListener('focusin', (event) => {
+    const target = event.target;
+    if (!(target instanceof Element) || !target.closest('.settings-section') || target.matches('.settings-section')) return;
+    window.requestAnimationFrame(() => {
+      if (getComputedStyle(nav).position !== 'sticky') return;
+      const bar = nav.getBoundingClientRect().bottom;
+      const box = target.getBoundingClientRect();
+      if (box.top < bar && box.bottom > 0) {
+        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+        window.scrollBy(0, box.top - bar - 0.75 * rem);
+      }
+    });
+  });
 }
 
 async function bootstrap() {
