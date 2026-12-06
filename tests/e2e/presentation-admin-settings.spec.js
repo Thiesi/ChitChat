@@ -343,6 +343,12 @@ test('#460 at 1280: Accessibility feedback is divided on the same line as the fo
     return box.right - parseFloat(getComputedStyle(card).paddingRight) - parseFloat(getComputedStyle(card).borderRightWidth);
   });
   near(result.x + result.width, contentRight, 'feedback right edge');
+  // Its explanation sits as far under the heading as any other card's (the halves keep the cards' p margins).
+  const gapUnderHeading = (card) => page.locator(card).evaluate((element) => {
+    const heading = element.querySelector('h3').getBoundingClientRect();
+    return element.querySelector('h3 ~ p, h3 ~ div > p').getBoundingClientRect().top - heading.bottom;
+  });
+  near(await gapUnderHeading('#accessibility-feedback-settings'), await gapUnderHeading('#application-name-form > .admin-card'), 'text under the feedback heading');
   // The error stays next to its button, under both halves.
   const error = await page.locator('#feedback-error').boundingBox();
   const button = await page.locator('#feedback-save').boundingBox();

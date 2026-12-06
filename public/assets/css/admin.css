@@ -255,7 +255,8 @@
 
 /* Operational settings: compact card headings. */
 .settings-page .admin-card > h3 { margin: 0; font-size: 1.25rem; }
-.settings-page .admin-card > p { margin: 0; }
+.settings-page .admin-card > p,
+.settings-page .admin-card > :is(.feedback-choose, .feedback-result) > p { margin: 0; }
 .settings-page .form-stack { align-content: start; }
 .settings-page .form-stack > button { justify-self: start; }
 
