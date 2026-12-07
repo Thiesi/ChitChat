@@ -23,6 +23,8 @@ The test uses separate browser contexts for the two accounts. Cookies, sessions,
 
 Chromium, Firefox, and WebKit run as separate CI jobs with separate PostgreSQL service containers and attachment directories. A failure in one engine does not cancel or contaminate another engine's run.
 
+Each engine's suite is split into four parallel shards (`.github/workflows/browser-e2e.yml`, #469). Every shard is its own runner, with its own PostgreSQL service, Nginx and PHP-FPM, and a freshly migrated database, and runs `--shard=i/4` of the spec files. Playwright gives each shard a contiguous slice of the sorted files, so the `zz*` specs still run last within theirs. A spec must therefore bring its own data: it can't rely on something an earlier file created, because that file may be in another shard. A shard left without tests passes (`--pass-with-no-tests`). The required checks keep their names: `browser (chromium)`, `browser (firefox)` and `browser-webkit` are small jobs that pass only when all four of their engine's shards passed. The shards themselves show as, for example, `chromium-shards / shard 2 of 4`.
+
 ## Accessibility layers
 
 The browser suite keeps accessibility checks in separate layers because each catches a different class of regression.
@@ -176,7 +178,7 @@ For an interactive inspector:
 npm run test:e2e:debug -- --project=chromium
 ```
 
-The configuration uses one worker per browser project and runs tests serially because the full journey intentionally builds on a fresh database. Do not run multiple projects against the same database concurrently outside the CI jobs.
+The configuration uses one worker per browser project and runs tests serially, because each shard's journey builds on a fresh database. Do not run multiple projects against the same database concurrently outside the CI jobs.
 
 ## Failure diagnostics
 
@@ -188,7 +190,7 @@ CI retains these only when a browser job fails:
 - videos;
 - the HTML report.
 
-Artifacts are named for the browser project, such as `browser-diagnostics-chromium`, `browser-diagnostics-firefox`, and `browser-diagnostics-webkit`.
+Artifacts are named for the browser project and the shard, such as `browser-diagnostics-chromium-shard2of4`, and the traces of attempts that passed on retry as `browser-flaky-traces-webkit-shard1of4`. To refresh a baseline from CI's actual output, download the diagnostics artifact of the shard that ran the spec; the failing check's name tells you which one.
 
 Open a trace locally with:
 
