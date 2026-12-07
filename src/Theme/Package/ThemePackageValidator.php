@@ -43,7 +43,9 @@ final class ThemePackageValidator
     private const FALLBACKS = ['sans-serif', 'serif', 'monospace'];
     private const RADII = ['radius-1', 'radius-2', 'radius-field', 'radius-bubble', 'radius-sheet', 'radius-pill'];
     private const SWITCHES = ['presence_style', 'warm_glow', 'sign_in_illustration', 'panel_shadows'];
-    private const FONT_ID = '/^[a-z][a-z0-9-]{0,19}$/';
+    // \z, not $: $ also matches before a trailing newline.
+    private const FONT_ID = '/^[a-z][a-z0-9-]{0,19}\z/';
+    private const COLOUR = '/^#[0-9a-fA-F]{6}\z/';
 
     /** @var list<ThemeProblem> */
     private array $problems = [];
@@ -186,7 +188,7 @@ final class ThemePackageValidator
             }
             $colours = [];
             foreach ($roles as $role => $hex) {
-                if (!is_string($hex) || preg_match('/^#[0-9a-fA-F]{6}$/', $hex) !== 1) {
+                if (!is_string($hex) || preg_match(self::COLOUR, $hex) !== 1) {
                     $this->problem("{$key}.{$role}", 'must be a colour written #rrggbb');
                     continue;
                 }
@@ -504,9 +506,13 @@ final class ThemePackageValidator
         }
         $fields = get_object_vars($value);
         $prefix = $key === '' ? '' : $key . '.';
-        foreach (array_keys($fields) as $field) {
+        foreach ($fields as $field => $fieldValue) {
             if (!in_array($field, $allowed, true)) {
                 $this->problem($prefix . self::printableKey((string) $field), 'is not a known key');
+                unset($fields[$field]);
+            } elseif ($fieldValue === null) {
+                // null never means "unset": an optional key is left out instead.
+                $this->problem($prefix . $field, 'must not be null; leave the key out instead');
                 unset($fields[$field]);
             }
         }
@@ -610,7 +616,15 @@ final class ThemePackageValidator
 
     private function refuse(): never
     {
-        throw new ThemePackageRefused($this->problems === [] ? [new ThemeProblem('theme.json', 'could not be read')] : $this->problems);
+        if ($this->problems === []) {
+            throw new ThemePackageRefused([new ThemeProblem('theme.json', 'could not be read')]);
+        }
+        $shown = array_slice($this->problems, 0, ThemePackageLimits::PROBLEMS);
+        $more = count($this->problems) - count($shown);
+        if ($more > 0) {
+            $shown[] = new ThemeProblem('theme package', "and {$more} more " . ($more === 1 ? 'problem' : 'problems'));
+        }
+        throw new ThemePackageRefused($shown);
     }
 
     /** A key from the package as it can be shown in a message. */

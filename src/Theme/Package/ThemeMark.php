@@ -69,11 +69,17 @@ final class ThemeMark
         return $ok && $png !== '' ? [$png, null] : [null, 'could not be re-encoded'];
     }
 
-    /** APNG: an acTL chunk before the first IDAT. Null when the chunk structure is damaged. */
+    /**
+     * APNG: an acTL chunk before the first IDAT. Null when the chunk structure is damaged,
+     * including when the first chunk isn't a 13-byte IHDR (not left to libpng).
+     */
     private static function pngAnimated(string $bytes): ?bool
     {
         $offset = 8;
         $size = strlen($bytes);
+        if ($size < 33 || substr($bytes, 12, 4) !== 'IHDR' || substr($bytes, 8, 4) !== pack('N', 13)) {
+            return null;
+        }
         while ($offset + 8 <= $size) {
             /** @var array{length: int} $chunk */
             $chunk = unpack('Nlength', $bytes, $offset);

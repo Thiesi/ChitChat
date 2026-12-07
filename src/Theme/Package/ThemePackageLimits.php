@@ -44,6 +44,8 @@ final class ThemePackageLimits
     public const FAMILY_LENGTH = 60;
     public const URL_LENGTH = 2048;
     public const FOOTER_LINKS = 8;
+    /** A refusal lists at most this many problems, then "and N more". */
+    public const PROBLEMS = 50;
 
     // Fonts.
     public const FONTS = 3;

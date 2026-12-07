@@ -22,8 +22,9 @@ use ZipArchive;
  */
 final class ThemeArchive
 {
-    private const NAME = '/^(?:theme\.json|(fonts|images|licenses)\/([a-z0-9][a-z0-9._-]*))$/';
-    private const FOLDER_ENTRY = '/^(fonts|images|licenses)\/$/';
+    // \z, not $: $ also matches before a trailing newline.
+    private const NAME = '/^(?:theme\.json|(fonts|images|licenses)\/([a-z0-9][a-z0-9._-]*))\z/';
+    private const FOLDER_ENTRY = '/^(fonts|images|licenses)\/\z/';
     /** Unix file-type bits in the high half of the external attributes. */
     private const TYPE_MASK = 0o170000;
     private const REGULAR = 0o100000;
@@ -41,7 +42,11 @@ final class ThemeArchive
             return [];
         }
         $path = tempnam(sys_get_temp_dir(), 'chitchat-theme-');
-        if ($path === false || file_put_contents($path, $zipBytes) !== strlen($zipBytes)) {
+        if ($path === false) {
+            throw new \RuntimeException('Unable to buffer the theme package.');
+        }
+        if (file_put_contents($path, $zipBytes) !== strlen($zipBytes)) {
+            @unlink($path);
             throw new \RuntimeException('Unable to buffer the theme package.');
         }
         $zip = new ZipArchive();

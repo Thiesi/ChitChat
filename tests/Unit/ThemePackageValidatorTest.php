@@ -309,6 +309,49 @@ final class ThemePackageValidatorTest extends TestCase
         self::assertProblems($manifest, self::files(), ['modes' => 'must be ["dark"], ["light"] or ["light", "dark"]'], partial: true);
     }
 
+    public function testATrailingNewlineIsNeverAcceptedByAPattern(): void
+    {
+        // $ also matches before a final newline; every pattern ends in \z (security review of #475).
+        $manifest = self::manifest();
+        $manifest['colors']['dark']['text'] = "#d8dde5\n";
+        $manifest['fonts'][2]['id'] = "mono\n";
+        $manifest['footer']['links'][0]['lang'] = "de\n";
+
+        self::assertProblems($manifest, self::files(), [
+            'colors.dark.text' => 'must be a colour written #rrggbb',
+            'fonts[2].id' => 'must be a short lower-case name such as "display"',
+            'footer.links[0].lang' => 'must be a language tag such as "de" or "en-GB"',
+        ], partial: true);
+        self::assertArrayHasKey('archive: licenses/a.txt?', self::problemsFor(self::zip(self::manifest(), self::files() + ["licenses/a.txt\n" => 'x'])));
+    }
+
+    public function testNullIsNeverAnUnsetValue(): void
+    {
+        $manifest = self::manifest();
+        $manifest['about'] = null;
+        $manifest['type']['body']['weight'] = null;
+        $manifest['switches']['warm_glow'] = null;
+
+        self::assertProblems($manifest, self::files(), [
+            'about' => 'must not be null; leave the key out instead',
+            'type.body.weight' => 'must not be null; leave the key out instead',
+            'switches.warm_glow' => 'must not be null; leave the key out instead',
+        ]);
+    }
+
+    public function testARefusalListsAtMostFiftyProblemsThenHowManyMore(): void
+    {
+        $manifest = self::manifest();
+        for ($i = 0; $i < 60; ++$i) {
+            $manifest["typo{$i}"] = true;
+        }
+
+        $problems = self::problemsFor(self::zip($manifest, self::files()), all: true);
+
+        self::assertCount(51, $problems);
+        self::assertSame('theme package: and 10 more problems', (string) $problems[50]);
+    }
+
     public function testColoursAreHexOnlyAndOnlyForDeclaredModes(): void
     {
         $manifest = self::manifest();
@@ -394,6 +437,22 @@ final class ThemePackageValidatorTest extends TestCase
         yield 'newline' => ["Pro\ngramme"];
         yield 'tab' => ["Pro\tgramme"];
         yield 'line separator' => ["Pro\u{2028}gramme"];
+        // From the security review of #475: refused by category now.
+        yield 'left-to-right mark' => ["Pro\u{200E}gramme"];
+        yield 'right-to-left mark' => ["Pro\u{200F}gramme"];
+        yield 'Arabic letter mark' => ["Pro\u{061C}gramme"];
+        yield 'soft hyphen' => ["Pro\u{00AD}gramme"];
+        yield 'invisible function application' => ["Pro\u{2061}gramme"];
+        yield 'deprecated format character' => ["Pro\u{206A}gramme"];
+        yield 'interlinear annotation' => ["Pro\u{FFF9}gramme"];
+        yield 'tag character' => ["Programme\u{E0041}"];
+        yield 'private use' => ["Pro\u{E000}gramme"];
+        yield 'noncharacter' => ["Pro\u{FDD0}gramme"];
+        yield 'unassigned' => ["Pro\u{0378}gramme"];
+        yield 'C1 control' => ["Pro\u{0085}gramme"];
+        yield 'Hangul filler' => ["Pro\u{3164}gramme"];
+        yield 'halfwidth Hangul filler' => ["Pro\u{FFA0}gramme"];
+        yield 'Mongolian vowel separator' => ["Pro\u{180E}gramme"];
     }
 
     #[DataProvider('deceptiveText')]
@@ -402,7 +461,15 @@ final class ThemePackageValidatorTest extends TestCase
         $manifest = self::manifest();
         $manifest['header']['link']['label'] = $label;
 
-        self::assertProblems($manifest, self::files(), ['header.link.label' => 'must not contain control, direction or zero-width characters']);
+        self::assertProblems($manifest, self::files(), ['header.link.label' => 'must not contain control, direction, invisible or unassigned characters']);
+    }
+
+    public function testALabelOfOnlyAVariationSelectorIsRefused(): void
+    {
+        $manifest = self::manifest();
+        $manifest['header']['link']['label'] = "\u{FE0F}";
+
+        self::assertProblems($manifest, self::files(), ['header.link.label' => 'must contain at least one visible character']);
     }
 
     public function testEmptyTextAndNonTextAreRefused(): void
@@ -433,6 +500,21 @@ final class ThemePackageValidatorTest extends TestCase
         yield 'backslash' => ['https:\\\\harbour.example\\'];
         yield 'no host' => ['https:///programme'];
         yield 'too long' => ['https://harbour.example/' . str_repeat('a', 2048)];
+        // From the security review of #475.
+        yield 'international host not in punycode' => ["https://h\u{00E4}rbour.example/"];
+        yield 'Cyrillic look-alike' => ["https://h\u{0430}rbour.example/"];
+        yield 'C1 control' => ["https://harbour.example/\u{0085}"];
+        yield 'direction mark' => ["https://harbour.example/\u{202E}"];
+        yield 'two ports' => ['https://harbour.example:80:80/'];
+        yield 'trailing newline' => ["https://harbour.example/\n"];
+    }
+
+    public function testAPunycodeHostIsAccepted(): void
+    {
+        $manifest = self::manifest();
+        $manifest['footer']['links'][0]['href'] = 'https://xn--hrbour-bua.example/impressum/';
+
+        self::assertSame('https://xn--hrbour-bua.example/impressum/', ThemePackageValidator::validate(self::zip($manifest, self::files()))->footer?->links[0]->href);
     }
 
     #[DataProvider('badLinks')]
@@ -571,6 +653,17 @@ final class ThemePackageValidatorTest extends TestCase
 
         self::assertProblems(self::manifest(), $files, ['header.mark' => 'must be at most 1200 × 400 pixels']);
         self::assertLessThan(64 * 1024 * 1024, memory_get_peak_usage() - $before);
+    }
+
+    public function testAPngWhoseFirstChunkIsNotIhdrIsRefused(): void
+    {
+        $png = self::mark();
+        $text = "Comment\x00x";
+        $chunk = pack('N', strlen($text)) . 'tEXt' . $text . pack('N', crc32('tEXt' . $text));
+        $files = self::files();
+        $files['images/harbour-mark.png'] = substr_replace($png, $chunk, 8, 0);
+
+        self::assertProblems(self::manifest(), $files, ['header.mark' => 'could not be read']);
     }
 
     public function testAnAnimatedPngIsRefused(): void
