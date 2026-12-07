@@ -6,6 +6,18 @@ The project uses semantic versioning. Release-candidate versions are pre-release
 
 ## [Unreleased]
 
+## [3.20.1] - 2026-12-07
+
+A security update for the certificate library `spomky-labs/pki-framework`, and presentation switches that prepare installation themes with no visible change. No database migrations, no configuration or API changes, and nobody is signed out. See the [`v3.20.1` release notes](docs/releases/v3.20.1.md).
+
+### Security
+
+- `spomky-labs/pki-framework` 1.6.3 → 1.6.4, a patch-level update for twelve new advisories that made `composer audit` fail: GHSA-q69f-pmfg-rrcf, GHSA-6g3r-wqc4-gmgg, GHSA-73xv-r2ch-g9rg, GHSA-rrcw-wmw5-fhhf, GHSA-8455-6cc5-5q3x (denial of service), GHSA-xmjr-hx87-4x33, GHSA-7mch-3x43-w5pp, GHSA-2jpc-5g88-6926, GHSA-cw43-4q57-3pf3 (certificate validation bypasses), GHSA-cj2p-wqcw-66qf, GHSA-rh7f-69vc-w2m3 (malleable or misread encodings) and GHSA-ffhw-jhcg-cg73 (an uncaught `TypeError`). None is reachable in ChitChat: the library comes in only through the Web Push library, whose VAPID signing and payload encryption build their keys by hand for OpenSSL. ChitChat passes its VAPID keys as raw keys, and nothing in ChitChat parses certificates, PEM or ASN.1 from outside (#471).
+
+### Internal
+
+- Pages can carry an installation theme's presentation switches (presence lamp, warm glow, sign-in illustration, panel shadows), and the display, control and machine type roles apply to their elements. Without a theme nothing changes, and every visual baseline is unchanged (#462, #467).
+
 ## [3.20.0] - 2026-12-07
 
 Operational settings in two columns, with section links that stay in view, iOS home-screen icons that follow the installation icon, and design tokens that prepare installation themes with no visible change. No database migrations, no configuration or API changes, and nobody is signed out. See the [`v3.20.0` release notes](docs/releases/v3.20.0.md).
