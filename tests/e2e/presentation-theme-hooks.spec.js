@@ -153,6 +153,9 @@ test('sign-in: the bar, the eyebrow above the lockup, the accent stripe and the 
 
   await page.setViewportSize({ width: 390, height: 800 });
   await expectBar(page, 52);
+  // The narrow intro has no grid gap, so the eyebrow keeps its own 0.5rem above the lockup.
+  const narrowEyebrow = await box(eyebrow);
+  expect((await box(page.locator('.auth-intro .lockup'))).y - (narrowEyebrow.y + narrowEyebrow.height)).toBeGreaterThanOrEqual(7.5);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   expect(await axe(page)).toEqual([]);
 });
