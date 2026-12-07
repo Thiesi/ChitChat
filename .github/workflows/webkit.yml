@@ -27,6 +27,7 @@ jobs:
       # WebKit has run against 127.0.0.1 since the WebKit gate; WebAuthn needs a DNS host.
       host: 127.0.0.1
       webauthn: false
+      database: chitchat_webkit
 
   # The required check "browser-webkit" (#469): passes only when every webkit shard passed.
   browser-webkit:

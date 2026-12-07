@@ -11,6 +11,22 @@ if (phpServerPort !== undefined && !/^[0-9]{4,5}$/.test(phpServerPort)) {
 }
 const phpServerUrl = phpServerPort ? `http://127.0.0.1:${phpServerPort}` : null;
 
+// Sharded CI (#469) sets CHITCHAT_E2E_JOURNEY_FIRST=1. The release journey (chitchat.spec.js)
+// then runs as its own project that every engine project depends on, and Playwright runs a
+// dependency in full on every shard before the shard's slice of the other specs. Each shard
+// starts on a fresh database, so the journey still proves what only happens there (the
+// first registered account becomes the Super-Administrator), and the specs that sign in as
+// its RootE2E and MemberE2E or use its General E2E room find them in every shard. Unset,
+// the projects are as they always were and the journey is just the first spec.
+const journeyFirst = process.env.CHITCHAT_E2E_JOURNEY_FIRST === '1';
+const journey = /[\\/]chitchat\.spec\.js$/;
+const engine = (name, device) => (journeyFirst
+  ? [
+      { name: `${name}-journey`, testMatch: journey, use: { ...device } },
+      { name, testIgnore: journey, dependencies: [`${name}-journey`], use: { ...device } },
+    ]
+  : [{ name, use: { ...device } }]);
+
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: false,
@@ -30,24 +46,9 @@ export default defineConfig({
     video: 'retain-on-failure',
   },
   projects: [
-    {
-      name: 'chromium',
-      use: {
-        ...devices['Desktop Chrome'],
-      },
-    },
-    {
-      name: 'firefox',
-      use: {
-        ...devices['Desktop Firefox'],
-      },
-    },
-    {
-      name: 'webkit',
-      use: {
-        ...devices['Desktop Safari'],
-      },
-    },
+    ...engine('chromium', devices['Desktop Chrome']),
+    ...engine('firefox', devices['Desktop Firefox']),
+    ...engine('webkit', devices['Desktop Safari']),
   ],
   outputDir: 'test-results',
   webServer: phpServerUrl

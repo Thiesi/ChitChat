@@ -27,6 +27,11 @@ on:
         required: false
         type: boolean
         default: true
+      database:
+        description: The database name; the native cross-site fixture accepts only the known test names.
+        required: false
+        type: string
+        default: chitchat_browser
 
 permissions:
   contents: read
@@ -45,13 +50,13 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_DB: chitchat_e2e
+          POSTGRES_DB: ${{ inputs.database }}
           POSTGRES_USER: chitchat
           POSTGRES_PASSWORD: chitchat
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U chitchat -d chitchat_e2e"
+          --health-cmd "pg_isready -U chitchat -d ${{ inputs.database }}"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -61,7 +66,7 @@ jobs:
       APP_DEBUG: 1
       DB_HOST: 127.0.0.1
       DB_PORT: 5432
-      DB_NAME: chitchat_e2e
+      DB_NAME: ${{ inputs.database }}
       DB_USER: chitchat
       DB_PASSWORD: chitchat
       DB_SSLMODE: disable
@@ -84,6 +89,8 @@ jobs:
       OIDC_REDIRECT_ORIGIN: http://${{ inputs.host }}:8080
       REGISTRATION_MIN_FILL_SECONDS: 0
       REGISTRATION_PROOF_OF_WORK_BITS: 8
+      # The release journey runs first on every shard (playwright.config.js).
+      CHITCHAT_E2E_JOURNEY_FIRST: 1
 
     steps:
       - uses: actions/checkout@v7
@@ -123,7 +130,8 @@ jobs:
             grep -qi '^cache-control: no-cache' <<<"$headers" || { echo "No Cache-Control: no-cache on /assets/$asset"; echo "$headers"; exit 1; }
           done
       # Playwright splits the sorted spec files into contiguous slices, so the zz* specs still
-      # run last within their shard. A shard left without tests passes.
+      # run last within their shard; the journey runs in full before each slice. A shard left
+      # without tests passes.
       - name: Run browser end-to-end tests
         run: npm run test:e2e -- --project="${{ inputs.project }}" --shard="${{ matrix.shard }}/4" --pass-with-no-tests
       - name: Make server logs readable
