@@ -6,6 +6,7 @@ use ChitChat\Theme\Package\ThemeContrast;
 use ChitChat\Theme\Package\ThemePackage;
 use ChitChat\Theme\Package\ThemePackageRefused;
 use ChitChat\Theme\Package\ThemePackageValidator;
+use ChitChat\Tests\Support\TestScratch;
 use ChitChat\Theme\Package\ThemeProblem;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -848,9 +849,9 @@ final class ThemePackageValidatorTest extends TestCase
      */
     private static function zip(?array $manifest, array $files, ?callable $adjust = null): string
     {
-        $path = (string) tempnam(sys_get_temp_dir(), 'theme-test-');
+        $path = TestScratch::path('theme-package') . '.zip';
         $archive = new ZipArchive();
-        $archive->open($path, ZipArchive::OVERWRITE);
+        $archive->open($path, ZipArchive::CREATE | ZipArchive::EXCL);
         if ($manifest !== null) {
             $archive->addFromString('theme.json', (string) json_encode($manifest, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION));
         }
@@ -862,7 +863,7 @@ final class ThemePackageValidatorTest extends TestCase
         }
         $archive->close();
         $zip = (string) file_get_contents($path);
-        unlink($path);
+        TestScratch::remove($path);
 
         return $zip;
     }
