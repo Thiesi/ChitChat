@@ -1,0 +1,31 @@
+{
+  "about": "Contrast floors every colour scheme and every installation theme must meet (#462). Read by tests/js/design-contrast.test.js and by the PHP theme validator. min: 4.5 for text and icons that carry meaning (Lantern A-01), 3 for component boundaries and meaningful non-text marks (A-02).",
+  "pairs": [
+    { "fg": "text", "bg": "ground", "min": 4.5, "why": "body text" },
+    { "fg": "text", "bg": "surface", "min": 4.5, "why": "text on cards and fields" },
+    { "fg": "text", "bg": "raised", "min": 4.5, "why": "incoming bubbles" },
+    { "fg": "text", "bg": "presence-wash", "min": 4.5, "why": "mention highlight" },
+    { "fg": "text-muted", "bg": "ground", "min": 4.5, "why": "secondary text" },
+    { "fg": "text-muted", "bg": "surface", "min": 4.5, "why": "secondary text on cards" },
+    { "fg": "text-muted", "bg": "raised", "min": 4.5, "why": "times on incoming bubbles" },
+    { "fg": "signature-text", "bg": "raised", "min": 4.5, "why": "links in incoming bubbles and on quiet buttons", "note": "Lantern Next (L0, #382): the conversation sits on --surface and its bubbles, chips and quiet buttons on --raised, so every text role that can appear there is held to the floor." },
+    { "fg": "steward", "bg": "raised", "min": 4.5, "why": "stewardship text on quiet chips" },
+    { "fg": "error", "bg": "raised", "min": 4.5, "why": "error text on quiet chips" },
+    { "fg": "presence-text", "bg": "raised", "min": 4.5, "why": "honey text on quiet chips" },
+    { "fg": "presence-text", "bg": "ground", "min": 4.5, "why": "honey used as text (ping labels)" },
+    { "fg": "presence-text", "bg": "surface", "min": 4.5, "why": "honey used as text on cards" },
+    { "fg": "on-signature", "bg": "signature", "min": 4.5, "why": "labels on persimmon (never white)" },
+    { "fg": "on-signature", "bg": "signature-hover", "min": 4.5, "why": "labels on hovered and pressed primary buttons (#235)" },
+    { "fg": "signature-text", "bg": "ground", "min": 4.5, "why": "persimmon as text" },
+    { "fg": "signature-text", "bg": "surface", "min": 4.5, "why": "persimmon as text on cards" },
+    { "fg": "on-outgoing", "bg": "outgoing", "min": 4.5, "why": "your bubbles" },
+    { "fg": "steward", "bg": "ground", "min": 4.5, "why": "links and stewardship" },
+    { "fg": "steward", "bg": "surface", "min": 4.5, "why": "links and stewardship on cards" },
+    { "fg": "error", "bg": "ground", "min": 4.5, "why": "errors" },
+    { "fg": "error", "bg": "surface", "min": 4.5, "why": "errors on cards" },
+    { "fg": "field-line", "bg": "surface", "min": 3, "why": "field and outlined-button borders" },
+    { "fg": "field-line", "bg": "ground", "min": 3, "why": "field borders on the page" },
+    { "fg": "unsure-line", "bg": "ground", "min": 3, "why": "uncertain-send notice border" },
+    { "fg": "unsure-line", "bg": "outgoing", "min": 3, "why": "requested-message ring on your bubble" }
+  ]
+}

@@ -14,37 +14,9 @@ const TEXT = 4.5;      // A-01: text and icons that carry meaning
 const BOUNDARY = 3;    // A-02: component boundaries and meaningful non-text marks
 const IDENTITY = 8.4;  // ink on every identity hue
 
-// [foreground, background, minimum, why]
-const PAIRS = [
-  ['text', 'ground', TEXT, 'body text'],
-  ['text', 'surface', TEXT, 'text on cards and fields'],
-  ['text', 'raised', TEXT, 'incoming bubbles'],
-  ['text', 'presence-wash', TEXT, 'mention highlight'],
-  ['text-muted', 'ground', TEXT, 'secondary text'],
-  ['text-muted', 'surface', TEXT, 'secondary text on cards'],
-  ['text-muted', 'raised', TEXT, 'times on incoming bubbles'],
-  // Lantern Next (L0, #382): the conversation sits on --surface and its bubbles, chips and
-  // quiet buttons on --raised, so every text role that can appear there is held to the floor.
-  ['signature-text', 'raised', TEXT, 'links in incoming bubbles and on quiet buttons'],
-  ['steward', 'raised', TEXT, 'stewardship text on quiet chips'],
-  ['error', 'raised', TEXT, 'error text on quiet chips'],
-  ['presence-text', 'raised', TEXT, 'honey text on quiet chips'],
-  ['presence-text', 'ground', TEXT, 'honey used as text (ping labels)'],
-  ['presence-text', 'surface', TEXT, 'honey used as text on cards'],
-  ['on-signature', 'signature', TEXT, 'labels on persimmon (never white)'],
-  ['on-signature', 'signature-hover', TEXT, 'labels on hovered and pressed primary buttons (#235)'],
-  ['signature-text', 'ground', TEXT, 'persimmon as text'],
-  ['signature-text', 'surface', TEXT, 'persimmon as text on cards'],
-  ['on-outgoing', 'outgoing', TEXT, 'your bubbles'],
-  ['steward', 'ground', TEXT, 'links and stewardship'],
-  ['steward', 'surface', TEXT, 'links and stewardship on cards'],
-  ['error', 'ground', TEXT, 'errors'],
-  ['error', 'surface', TEXT, 'errors on cards'],
-  ['field-line', 'surface', BOUNDARY, 'field and outlined-button borders'],
-  ['field-line', 'ground', BOUNDARY, 'field borders on the page'],
-  ['unsure-line', 'ground', BOUNDARY, 'uncertain-send notice border'],
-  ['unsure-line', 'outgoing', BOUNDARY, 'requested-message ring on your bubble'],
-];
+// [foreground, background, minimum, why], from the list the PHP theme validator reads too (#462).
+const PAIR_FILE = new URL('../../resources/design-contrast-pairs.json', import.meta.url);
+const PAIRS = JSON.parse(readFileSync(PAIR_FILE, 'utf8')).pairs.map(({ fg, bg, min, why }) => [fg, bg, min, why]);
 
 // Persimmon *fill* on paper is about 2.9:1, so it may never be the only cue
 // (labels on buttons, numbers on badges, bold on the active tab). That is a
