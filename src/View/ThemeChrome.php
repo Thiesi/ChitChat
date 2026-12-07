@@ -79,24 +79,30 @@ final class ThemeChrome
         if (!self::isHttps($link->href)) {
             return $label;
         }
-        $lang = $link->lang !== null && preg_match('/^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$/', $link->lang) === 1
-            ? ' lang="' . $link->lang . '"'
+        // \z, not $: $ also matches before a trailing newline. Escaped anyway.
+        $lang = $link->lang !== null && preg_match('/^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*\z/', $link->lang) === 1
+            ? ' lang="' . self::escape($link->lang) . '"'
             : '';
 
         return '<a href="' . self::escape($link->href) . '"' . $lang . '>' . $label . '</a>';
     }
 
-    /** An absolute https address with a host, no credentials and no spaces or controls. */
+    /**
+     * An absolute https address with a host: printable ASCII only (an international host must be
+     * punycode), no backslash, no credentials, and no ':' in the host.
+     */
     private static function isHttps(string $url): bool
     {
-        if ($url === '' || preg_match('/[\s\x00-\x1F\x7F\\\\]/', $url) === 1) {
+        if (preg_match('/^[\x21-\x7E]+\z/', $url) !== 1 || str_contains($url, '\\')) {
             return false;
         }
         $parts = parse_url($url);
+        $host = is_array($parts) ? ($parts['host'] ?? '') : '';
 
         return is_array($parts)
             && strtolower($parts['scheme'] ?? '') === 'https'
-            && ($parts['host'] ?? '') !== ''
+            && $host !== ''
+            && !str_contains($host, ':')
             && !isset($parts['user'])
             && !isset($parts['pass']);
     }
@@ -104,7 +110,8 @@ final class ThemeChrome
     /** A path on this site: one leading slash, no scheme-relative "//", no spaces or controls. */
     private static function isLocalPath(string $path): bool
     {
-        return preg_match('#^/(?![/\\\\])[^\s\x00-\x1F\x7F\\\\]*$#', $path) === 1;
+        // \z, not $: $ also matches before a trailing newline.
+        return preg_match('#^/(?![/\\\\])[^\s\x00-\x1F\x7F\\\\]*\z#', $path) === 1;
     }
 
     private static function escape(string $value): string
