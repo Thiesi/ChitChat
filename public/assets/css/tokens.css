@@ -356,6 +356,9 @@
   --steward: #0033CC;
   --error: #B00000;
   --shadow: none;
+  /* The solid mention marks carry --hue-ink, which needs a light fill (#474): the same yellow
+     as High contrast dark, 13.2:1 under the ink. Their edge comes from a --text border. */
+  --mention: #FFD60A;
 }
 
 :root[data-scheme="contrast"] a:not([class]) { text-decoration: underline; }

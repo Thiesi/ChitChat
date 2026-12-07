@@ -95,6 +95,8 @@
   font-family: var(--machine-font);
   letter-spacing: var(--machine-tracking);
 }
+/* High contrast light: the yellow fill is 1.41:1 on white, so a --text edge draws the shape (#474). */
+:root[data-scheme="contrast"][data-theme="light"] .mention-badge { border: 1px solid var(--text); }
 
 /* Over 99 the count goes quiet: the number stops mattering. */
 .unread-count.quiet { border: 1px solid var(--line); background: var(--raised); color: var(--text); }
