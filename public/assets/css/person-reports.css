@@ -10,7 +10,7 @@
 .report-person-avatar { flex: none; display: grid; }
 .report-person-avatar > * { width: 3rem; height: 3rem; font-size: 1rem; }
 .report-context { margin: 0; color: var(--text-muted); font-size: 0.9rem; }
-.report-count { margin: -0.6rem 0 0; color: var(--text-muted); font-size: 0.8rem; text-align: right; }
+.report-count { margin: -0.6rem 0 0; color: var(--text-muted); font-size: 0.8rem; text-align: right; font-family: var(--machine-font); letter-spacing: var(--machine-tracking); }
 .message-report-dialog .error-text:empty { display: none; }
 
 .report-done { padding: 1.5rem; }

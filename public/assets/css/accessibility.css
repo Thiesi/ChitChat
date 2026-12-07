@@ -84,4 +84,15 @@ textarea:focus-visible,
     border-color: CanvasText;
     background: Canvas;
   }
+
+  /* The lamp set (#462): system colours, no glow; the shapes keep the states apart. The
+     lamps before "N here now" are in panes.css, which loads after this file. */
+  :root[data-presence-style="lamp"] .connection-status[data-state="connected"]::before {
+    background: Highlight;
+    box-shadow: none;
+  }
+  :root[data-presence-style="lamp"] .connection-status:is([data-state="reconnecting"], [data-state="offline"])::before {
+    border-color: CanvasText;
+    background: Canvas;
+  }
 }

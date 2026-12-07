@@ -385,6 +385,8 @@
   font-weight: 400;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  font-family: var(--machine-font);
+  letter-spacing: var(--machine-tracking);
 }
 /* The name line keeps one height and one line: its actions are invisible until the
    pointer or focus is on the message, so until then they take no room beside the name: they wait, out of flow, at the line's end (never over the name), taking no clicks

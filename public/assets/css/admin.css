@@ -50,8 +50,9 @@
   margin: 0;
   font-size: clamp(2rem, 5vw, 3rem);
   font-family: var(--display-font);
-  font-weight: 400;
+  font-weight: clamp(100, calc(var(--display-weight) - 300), 900);
   letter-spacing: var(--display-tracking);
+  text-transform: var(--display-case);
 }
 
 .admin-link-button {
@@ -74,13 +75,16 @@
   border-radius: var(--radius-0-7);
   background: transparent;
   color: var(--text-muted);
+  font-family: var(--control-font);
+  text-transform: var(--control-case);
+  letter-spacing: var(--control-tracking);
 }
 
 .admin-tabs button[aria-pressed="true"] {
   border-color: var(--steward);
   background: var(--steward-wash);
   color: var(--text);
-  font-weight: 700;
+  font-weight: clamp(100, calc(var(--control-weight) + 100), 900);
 }
 
 .admin-panel {
@@ -157,11 +161,15 @@
   border-radius: var(--radius-pill);
   background: var(--raised);
   font-size: 0.76rem;
+  font-family: var(--machine-font);
+  letter-spacing: var(--machine-tracking);
 }
 
 .ban-badge {
   border-color: var(--error);
   color: var(--error);
+  font-family: var(--machine-font);
+  letter-spacing: var(--machine-tracking);
 }
 
 /* Operational settings (#460): four sections, each a hairline, a heading, one line saying

@@ -171,10 +171,13 @@
   color: var(--signature-text);
   font: inherit;
   font-size: 1rem;
-  font-weight: 650;
+  font-weight: clamp(100, calc(var(--control-weight) + 50), 900);
   text-decoration: underline;
   text-underline-offset: 0.18em;
   cursor: pointer;
+  font-family: var(--control-font);
+  text-transform: var(--control-case);
+  letter-spacing: var(--control-tracking);
 }
 .text-button:disabled { color: var(--text-muted); text-decoration: none; cursor: default; }
 .text-button:focus-visible { outline: 2px solid var(--signature-text); outline-offset: 2px; border-radius: var(--radius-0-3); }

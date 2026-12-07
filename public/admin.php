@@ -5,7 +5,7 @@ declare(strict_types=1);
 $config = require dirname(__DIR__) . '/bootstrap/app.php';
 $appName = htmlspecialchars(\ChitChat\Admin\ApplicationNameService::resolve($config), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 ?><!doctype html>
-<html lang="en">
+<html lang="en"<?= \ChitChat\Theme\ThemeSwitches::attributes(\ChitChat\Theme\ThemePresentation::current($config)) ?>>
 <head>
   <meta charset="utf-8">
   <meta name="application-name" content="<?= $appName ?>">

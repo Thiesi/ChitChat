@@ -102,7 +102,7 @@ body[data-audience="guest"] .you-member-since { display: none; }
   margin: 0;
   font-family: var(--display-font);
   font-size: clamp(1.9rem, 4vw, 2.6rem);
-  font-weight: 400;
+  font-weight: clamp(100, calc(var(--display-weight) - 300), 900);
   letter-spacing: var(--display-tracking);
   line-height: 1.1;
 }
@@ -183,7 +183,7 @@ body[data-audience="guest"] .you-member-since { display: none; }
 /* ---- Lantern Next L7 (#397): settings as quiet sections on the scales ---- */
 
 /* A section's title is Display M: a page header, not a poster. */
-.you-section-title { font-weight: 700; letter-spacing: var(--title-tracking); line-height: var(--leading-tight); }
+.you-section-title { font-weight: var(--display-weight); letter-spacing: var(--title-tracking); line-height: var(--leading-tight); text-transform: var(--display-case); }
 /* (Phones keep their own, smaller size above.) */
 @media (min-width: 48rem) {
   .you-section-title { font-size: var(--type-display-m); }
@@ -198,7 +198,7 @@ body[data-audience="guest"] .you-member-since { display: none; }
   box-shadow: var(--elev-1);
 }
 #account-shell .account-card + .account-card { margin-top: var(--space-4); }
-#account-shell .account-card h2 { font-family: var(--display-font); font-size: var(--type-title); font-weight: 700; letter-spacing: var(--title-tracking); line-height: var(--leading-tight); }
+#account-shell .account-card h2 { font-family: var(--display-font); font-size: var(--type-title); font-weight: var(--display-weight); letter-spacing: var(--title-tracking); line-height: var(--leading-tight); text-transform: var(--display-case); }
 #account-shell .account-details { border-color: var(--line-soft); border-radius: var(--radius-field); }
 
 /* The colour scheme is a set of named radios, each a chip: its swatch, then its name. The

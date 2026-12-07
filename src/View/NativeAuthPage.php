@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace ChitChat\View;
 
+use ChitChat\Theme\ThemePresentation;
+use ChitChat\Theme\ThemeSwitches;
 use DateTimeImmutable;
 use Throwable;
 
@@ -38,8 +40,9 @@ final class NativeAuthPage
     }
 
     /** @param array<string,mixed> $view */
-    public static function render(array $view, ?DateTimeImmutable $now = null): string
+    public static function render(array $view, ?DateTimeImmutable $now = null, ?ThemePresentation $theme = null): string
     {
+        $themeAttributes = ThemeSwitches::attributes($theme);
         $installation = self::text($view['installation_name'] ?? '');
         $installation = $installation !== '' ? $installation : 'ChitChat';
         $phase = self::text($view['phase'] ?? '');
@@ -58,7 +61,7 @@ final class NativeAuthPage
 
         return <<<HTML
 <!doctype html>
-<html lang="en">
+<html lang="en"{$themeAttributes}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
