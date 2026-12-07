@@ -112,6 +112,8 @@
 .activity-icon svg { width: 1.1rem; height: 1.1rem; }
 
 .activity-icon-mention { background: var(--mention); color: var(--hue-ink); }
+/* High contrast light: the yellow fill is 1.41:1 on white, so a --text edge draws the shape (#474). */
+:root[data-scheme="contrast"][data-theme="light"] .activity-icon-mention { border: 1px solid var(--text); }
 .activity-icon-shield { background: var(--hue-5); color: var(--hue-ink); }
 .activity-icon-lantern { border-radius: var(--radius-2); background: var(--surface); color: var(--text-muted); }
 .activity-icon-bell { color: var(--signature-text); }

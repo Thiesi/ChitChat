@@ -85,6 +85,38 @@ test('day headings like the transcript: Today, Yesterday, a weekday, then the da
   await expect(page.getByRole('list', { name: 'Yesterday' }).locator('.privacy-notification')).toHaveCount(3);
 });
 
+// WCAG contrast of two computed rgb() colours (#474).
+function contrastOf(foreground, background) {
+  const luminance = (css) => {
+    const [r, g, b] = css.match(/\d+(\.\d+)?/g).slice(0, 3).map((value) => {
+      const channel = Number(value) / 255;
+      return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [light, dark] = [luminance(foreground), luminance(background)].sort((a, b) => b - a);
+  return (light + 0.05) / (dark + 0.05);
+}
+
+test('High contrast light: the mention mark is ink on yellow, with a black edge, and the feed passes axe (#474)', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('chitchat-theme', 'light');
+    localStorage.setItem('chitchat-scheme', 'contrast');
+  });
+  await fixture(page);
+  await open(page);
+  const icon = item(page, 60).locator('.activity-icon-mention');
+  await expect(icon).toBeVisible();
+  const style = await icon.evaluate((node) => {
+    const computed = getComputedStyle(node);
+    return { background: computed.backgroundColor, color: computed.color, border: `${computed.borderTopWidth} ${computed.borderTopStyle} ${computed.borderTopColor}` };
+  });
+  expect(style.background).toBe('rgb(255, 214, 10)');
+  expect(contrastOf(style.color, style.background)).toBeGreaterThanOrEqual(4.5);
+  expect(style.border).toBe('1px solid rgb(0, 0, 0)');
+  await axe(page, 'Activity, High contrast light');
+});
+
 test('every kind in the table has its mark and leads with the server’s words', async ({ page }) => {
   await fixture(page);
   await open(page);
