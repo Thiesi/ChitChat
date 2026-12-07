@@ -66,8 +66,13 @@
     }
   }
 
-  /** The installation theme's only mode, or null when the mode is the member's choice. */
+  /**
+   * The installation theme's only mode, or null when the mode is the member's choice. The theme
+   * only forces its mode while it is the member's look: with a built-in scheme applied (High
+   * contrast above all), that scheme's colours and the member's own mode apply.
+   */
   function forcedMode() {
+    if (document.documentElement.dataset.scheme !== undefined) return null;
     const value = document.documentElement.dataset.themeModes;
     return value === 'light' || value === 'dark' ? value : null;
   }
@@ -77,8 +82,9 @@
   }
 
   function apply() {
-    document.documentElement.dataset.theme = mode(preference());
+    // The scheme first: whether the theme forces a mode depends on it.
     applyScheme(scheme());
+    document.documentElement.dataset.theme = mode(preference());
   }
 
   apply();
@@ -131,6 +137,8 @@
         // Storage can be unavailable; the scheme then lasts for this page only.
       }
       applyScheme(chosen);
+      // Leaving or returning to the installation theme can change the mode it forces.
+      document.documentElement.dataset.theme = mode(preference());
       window.dispatchEvent(new CustomEvent('chitchat:scheme-chosen', { detail: { scheme: chosen } }));
     },
     /** Starts or ends a guest visit; ending it forgets the guest's choices. */
