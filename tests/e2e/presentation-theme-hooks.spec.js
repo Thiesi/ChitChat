@@ -219,10 +219,14 @@ test('a long header link at 320 px: the mark gives way and never runs under the 
   const link = await box(bar.getByRole('link', { name: label }));
   expect(mark.x + mark.width).toBeLessThanOrEqual(link.x);
   expect(image.x + image.width).toBeLessThanOrEqual(link.x);
-  // Both keep their 44px targets; the link keeps its words on one line.
+  // Both keep their 44px targets. The link stays on screen and inside the bar: with wide
+  // fonts (CI's) it wraps onto a second line rather than leaving the viewport.
+  const barBox = await box(bar);
   expect(mark.width).toBeGreaterThanOrEqual(44);
   expect(link.height).toBeGreaterThanOrEqual(44);
   expect(link.x + link.width).toBeLessThanOrEqual(320);
+  expect(link.y).toBeGreaterThanOrEqual(barBox.y);
+  expect(link.y + link.height).toBeLessThanOrEqual(barBox.y + barBox.height);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 

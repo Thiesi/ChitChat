@@ -168,15 +168,19 @@ body:not(:has(.app-frame.has-nav)) .parent-bar[data-place="shell"] { display: no
   background: var(--surface);
   color: var(--text);
 }
-/* The mark gives way to a long link on narrow phones; the link keeps its size. */
-.parent-bar-mark { display: inline-flex; flex: 0 1 auto; align-items: center; min-width: 44px; height: 100%; min-height: 44px; }
+/* On narrow phones the mark gives way first (down to 44px); then a long link wraps onto a
+   second line rather than leaving the screen. Its minimum is its longest word. */
+.parent-bar-mark { display: inline-flex; flex: 0 1000 auto; align-items: center; min-width: 44px; height: 100%; min-height: 44px; }
 .parent-bar-mark img { display: block; width: auto; max-width: 100%; height: 100%; max-height: 3rem; object-fit: contain; object-position: left; }
 .parent-bar-link {
   display: inline-flex;
-  flex: none;
+  flex: 0 1 auto;
   align-items: center;
   min-height: 44px;
   padding: 0 1rem;
+  line-height: 1.15;
+  text-align: center;
+  text-wrap: balance;
   border: 1px solid var(--field-line);
   border-radius: var(--radius-pill);
   color: var(--text);
@@ -185,7 +189,6 @@ body:not(:has(.app-frame.has-nav)) .parent-bar[data-place="shell"] { display: no
   letter-spacing: var(--control-tracking);
   text-decoration: none;
   text-transform: var(--control-case);
-  white-space: nowrap;
 }
 .parent-bar-link:hover { border-color: var(--text); }
 .status-page-body:has(> .parent-bar) { grid-template-rows: auto 1fr; }
