@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { forcedColorsAxe, storeDark } from './support/forced-colors.js';
 
 // #462 PR 2a: an installation theme's presentation switches (data-* on <html>) and the type
 // roles. There is no theme on the server until PR 4, so these specs put one into the page
@@ -227,12 +228,13 @@ for (const mode of ['light', 'dark']) {
   });
 }
 
-// Forced colours: the lamps are system colours without a glow, and the connection's shapes
-// keep its states apart. axe isn't run here: under Chromium's forced-colours emulation it
-// reports contrast all over the Rooms page with or without a theme, so it can't judge this.
-test('forced colours: the lamps are system colours with no glow, and the states differ by shape', async ({ page, browserName }) => {
+// Forced colours, with Lantern dark stored: axe without color-contrast (see forcedColorsAxe),
+// and the duties checked directly: the lamps are system colours without a glow, and the
+// connection's states differ by shape.
+test('forced colours: axe, and the lamps are system colours with no glow and states that differ by shape', async ({ page, browserName }) => {
   test.skip(browserName === 'webkit', 'WebKit\'s forced-colours emulation only flips the media query');
   await page.emulateMedia({ forcedColors: 'active' });
+  await storeDark(page);
   await api(page);
   await theme(page, { switches: LAMP });
   await openRoom(page);
@@ -250,4 +252,7 @@ test('forced colours: the lamps are system colours with no glow, and the states 
   }
   expect(shapes).toEqual(['solid', 'dashed']);
   await test.info().attach('lamp in forced colours', { body: await page.screenshot(), contentType: 'image/png' });
+  await status.evaluate((node) => { node.dataset.state = 'connected'; });
+  await page.mouse.move(0, 0);
+  expect(await forcedColorsAxe(page)).toEqual([]);
 });
