@@ -363,6 +363,10 @@ test('administrators publish rules and choose whether members agree again', asyn
   await rules.getByRole('textbox', { name: /Text/ }).fill('ä'.repeat(30000));
   await expect(rulesText.locator('.policy-size')).toHaveText('59 KB of 64 KB used.');
   await rules.getByRole('textbox', { name: /Text/ }).fill('ä'.repeat(33000));
+  // Over the limit the line says so in words, not only in colour (#462).
+  await expect(rulesText.locator('.policy-size')).toHaveText('65 KB of 64 KB: too long. Shorten it before saving.');
+  await expect(rulesText.locator('.policy-size')).toHaveClass(/policy-size-over/);
+  await expect(rules.getByRole('textbox', { name: /Text/ })).toHaveAccessibleDescription(/too long\. Shorten it before saving\./);
   await rules.getByRole('button', { name: 'Save community rules' }).click();
   await expect(rules.locator('.error-text[role="alert"]')).toHaveText(/The text is too long: 65 KB of at most 64 KB/);
   await rules.getByRole('textbox', { name: /Text/ }).fill('## Be kind');
