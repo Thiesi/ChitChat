@@ -3,6 +3,7 @@
 declare(strict_types=1);
 namespace ChitChat\View;
 
+use ChitChat\Theme\Package\ThemeUrl;
 use ChitChat\Theme\ThemeLink;
 use ChitChat\Theme\ThemePresentation;
 use InvalidArgumentException;
@@ -88,8 +89,8 @@ final class ThemeChrome
     }
 
     /**
-     * An absolute https address with a host: printable ASCII only (an international host must be
-     * punycode), no backslash, no credentials, and no ':' in the host.
+     * An absolute https address: printable ASCII only (an international host must be punycode),
+     * no backslash, no credentials, and a DNS host with an optional port (ThemeUrl's rule).
      */
     private static function isHttps(string $url): bool
     {
@@ -97,12 +98,10 @@ final class ThemeChrome
             return false;
         }
         $parts = parse_url($url);
-        $host = is_array($parts) ? ($parts['host'] ?? '') : '';
 
         return is_array($parts)
             && strtolower($parts['scheme'] ?? '') === 'https'
-            && $host !== ''
-            && !str_contains($host, ':')
+            && ThemeUrl::hasDnsHost($parts)
             && !isset($parts['user'])
             && !isset($parts['pass']);
     }

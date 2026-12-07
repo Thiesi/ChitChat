@@ -8,6 +8,9 @@
 // be told apart from "never chose" and move to Lantern; from now on every
 // explicit choice is stored, Lantern included. A guest's choices last
 // only for the visit: they go to sessionStorage and leave the device's own alone.
+// An installation theme that is light or dark only (#462) says so on <html> as
+// data-theme-modes; its mode then applies whatever was chosen, and the stored
+// choice stays, so it returns if the theme is removed.
 (() => {
   const storageKey = 'chitchat-theme';
   const schemeKey = 'chitchat-scheme';
@@ -63,11 +66,18 @@
     }
   }
 
+  /** The installation theme's only mode, or null when the mode is the member's choice. */
+  function forcedMode() {
+    const value = document.documentElement.dataset.themeModes;
+    return value === 'light' || value === 'dark' ? value : null;
+  }
+
+  function mode(chosen) {
+    return forcedMode() ?? (chosen === 'system' ? (lightQuery.matches ? 'light' : 'dark') : chosen);
+  }
+
   function apply() {
-    const chosen = preference();
-    document.documentElement.dataset.theme = chosen === 'system'
-      ? (lightQuery.matches ? 'light' : 'dark')
-      : chosen;
+    document.documentElement.dataset.theme = mode(preference());
     applyScheme(scheme());
   }
 
@@ -92,6 +102,7 @@
 
   window.chitchatTheme = {
     preference,
+    forcedMode,
     scheme,
     hasStoredScheme,
     schemes: [...schemes],
@@ -105,9 +116,7 @@
         }
       } catch {
         // Storage can be unavailable (private modes); the choice then lasts for this page only.
-        document.documentElement.dataset.theme = value === 'system'
-          ? (lightQuery.matches ? 'light' : 'dark')
-          : value;
+        document.documentElement.dataset.theme = mode(value);
         return;
       }
       apply();

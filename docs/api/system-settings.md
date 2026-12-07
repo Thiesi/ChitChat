@@ -238,3 +238,5 @@ The server still enforces registration, retention, role authorization, and step-
 ## Installation icon
 
 See [installation-icon.md](installation-icon.md) for the Super-Administrator setting, server preview, public discovery and cache contract.
+
+See [installation-theme.md](installation-theme.md) for the Super-Administrator installation theme: upload, removal, download, the served files and their cache contract.

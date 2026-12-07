@@ -42,6 +42,8 @@ final class ThemeSwitches
         return ' data-presence-style="' . ($switches->presenceStyle === 'lamp' ? 'lamp' : 'ring') . '"'
             . ' data-warm-glow="' . ($switches->warmGlow ? 'true' : 'false') . '"'
             . ' data-sign-in-illustration="' . ($switches->signInIllustration ? 'true' : 'false') . '"'
-            . ' data-panel-shadows="' . ($switches->panelShadows ? 'true' : 'false') . '"';
+            . ' data-panel-shadows="' . ($switches->panelShadows ? 'true' : 'false') . '"'
+            // A light- or dark-only theme: theme.js applies that mode before paint (#462 PR 4).
+            . (count($theme->modes) === 1 ? ' data-theme-modes="' . ($theme->modes[0] === 'light' ? 'light' : 'dark') . '"' : '');
     }
 }
