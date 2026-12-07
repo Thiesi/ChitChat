@@ -14,37 +14,10 @@ const TEXT = 4.5;      // A-01: text and icons that carry meaning
 const BOUNDARY = 3;    // A-02: component boundaries and meaningful non-text marks
 const IDENTITY = 8.4;  // ink on every identity hue
 
-// [foreground, background, minimum, why]
-const PAIRS = [
-  ['text', 'ground', TEXT, 'body text'],
-  ['text', 'surface', TEXT, 'text on cards and fields'],
-  ['text', 'raised', TEXT, 'incoming bubbles'],
-  ['text', 'presence-wash', TEXT, 'mention highlight'],
-  ['text-muted', 'ground', TEXT, 'secondary text'],
-  ['text-muted', 'surface', TEXT, 'secondary text on cards'],
-  ['text-muted', 'raised', TEXT, 'times on incoming bubbles'],
-  // Lantern Next (L0, #382): the conversation sits on --surface and its bubbles, chips and
-  // quiet buttons on --raised, so every text role that can appear there is held to the floor.
-  ['signature-text', 'raised', TEXT, 'links in incoming bubbles and on quiet buttons'],
-  ['steward', 'raised', TEXT, 'stewardship text on quiet chips'],
-  ['error', 'raised', TEXT, 'error text on quiet chips'],
-  ['presence-text', 'raised', TEXT, 'honey text on quiet chips'],
-  ['presence-text', 'ground', TEXT, 'honey used as text (ping labels)'],
-  ['presence-text', 'surface', TEXT, 'honey used as text on cards'],
-  ['on-signature', 'signature', TEXT, 'labels on persimmon (never white)'],
-  ['on-signature', 'signature-hover', TEXT, 'labels on hovered and pressed primary buttons (#235)'],
-  ['signature-text', 'ground', TEXT, 'persimmon as text'],
-  ['signature-text', 'surface', TEXT, 'persimmon as text on cards'],
-  ['on-outgoing', 'outgoing', TEXT, 'your bubbles'],
-  ['steward', 'ground', TEXT, 'links and stewardship'],
-  ['steward', 'surface', TEXT, 'links and stewardship on cards'],
-  ['error', 'ground', TEXT, 'errors'],
-  ['error', 'surface', TEXT, 'errors on cards'],
-  ['field-line', 'surface', BOUNDARY, 'field and outlined-button borders'],
-  ['field-line', 'ground', BOUNDARY, 'field borders on the page'],
-  ['unsure-line', 'ground', BOUNDARY, 'uncertain-send notice border'],
-  ['unsure-line', 'outgoing', BOUNDARY, 'requested-message ring on your bubble'],
-];
+// [foreground, background, minimum, why], from the list the PHP theme validator reads too (#462).
+const PAIR_FILE = new URL('../../resources/design-contrast-pairs.json', import.meta.url);
+const LIST = JSON.parse(readFileSync(PAIR_FILE, 'utf8'));
+const PAIRS = LIST.pairs.map(({ fg, bg, min, why }) => [fg, bg, min, why]);
 
 // Persimmon *fill* on paper is about 2.9:1, so it may never be the only cue
 // (labels on buttons, numbers on badges, bold on the active tab). That is a
@@ -70,13 +43,27 @@ function parseSchemes(css) {
   return schemes;
 }
 
+// The #462 slots are aliases in the shared :root block (--live: var(--presence)), so each
+// scheme resolves them to its own value. --accent-stripe is transparent: left unset.
+function parseAliases(css) {
+  const aliases = {};
+  const block = /(:root[^{]*)\{([^}]*)\}/g;
+  for (const [, selector, body] of css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(block)) {
+    if (selector.trim() !== ':root') continue;
+    for (const [, name, target] of body.matchAll(/--([a-z-]+)\s*:\s*var\(--([a-z-]+)\)\s*;/g)) aliases[name] = target;
+  }
+  return aliases;
+}
+
 function resolved(schemes) {
   const result = new Map();
   const names = new Set([...schemes.keys()].map((key) => key.split('/')[0]));
   for (const scheme of names) {
     for (const theme of ['light', 'dark']) {
       const base = schemes.get(`lantern/${theme}`) ?? {};
-      result.set(`${scheme}/${theme}`, { ...base, ...(schemes.get(`${scheme}/${theme}`) ?? {}) });
+      const tokens = { ...base, ...(schemes.get(`${scheme}/${theme}`) ?? {}) };
+      for (const name of ['live', 'mention', 'mention-text', 'mention-wash']) tokens[name] ??= tokens[ALIASES[name]];
+      result.set(`${scheme}/${theme}`, tokens);
     }
   }
   return result;
@@ -95,6 +82,7 @@ function contrast(a, b) {
   return (light + 0.05) / (dark + 0.05);
 }
 
+const ALIASES = parseAliases(readFileSync(SOURCE, 'utf8'));
 const schemes = resolved(parseSchemes(readFileSync(SOURCE, 'utf8')));
 
 test('the contrast formula matches WCAG reference values', () => {
@@ -104,7 +92,8 @@ test('the contrast formula matches WCAG reference values', () => {
 });
 
 test('Lantern defines every role in both themes', () => {
-  const roles = PAIRS.flatMap(([fg, bg]) => [fg, bg]).concat(['line', 'presence', 'steward']);
+  const roles = PAIRS.flatMap(([fg, bg]) => [fg, bg]).concat(['line', 'presence', 'steward'])
+    .filter((name) => !(name in LIST.fixed) && !(name in LIST.derived) && name !== 'accent-stripe');
   for (const theme of ['light', 'dark']) {
     const tokens = schemes.get(`lantern/${theme}`);
     for (const role of new Set(roles)) assert.match(tokens[role] ?? '', /^#[0-9a-fA-F]{6}$/, `lantern/${theme} --${role}`);
@@ -118,97 +107,94 @@ test('every scheme the picker offers has its token blocks', () => {
   assert.ok(schemes.has('midnight/dark'), 'midnight');
 });
 
-test('every scheme and theme meets the text and boundary floors', () => {
-  const failures = [];
-  for (const [key, tokens] of schemes) {
-    for (const [fg, bg, minimum, why] of PAIRS) {
-      const ratio = contrast(tokens[fg], tokens[bg]);
-      if (ratio < minimum) failures.push(`${key}: --${fg} on --${bg} is ${ratio.toFixed(2)}:1, needs ${minimum}:1 (${why})`);
-    }
-  }
-  assert.deepEqual(failures, []);
-});
-
-test('honey presence marks stay visible on dark grounds', () => {
-  for (const [key, tokens] of schemes) {
-    if (!key.endsWith('/dark')) continue;
-    assert.ok(contrast(tokens.presence, tokens.ground) >= BOUNDARY, `${key}: --presence on --ground`);
-  }
-});
-
-test('ink reads on every identity hue', () => {
-  for (const { name, hex } of IDENTITY_HUES) {
-    const ratio = contrast(IDENTITY_INK, hex);
-    assert.ok(ratio >= IDENTITY, `${name}: ${ratio.toFixed(2)}:1`);
-  }
-});
-
-// S6 (#172): the web-only stewardship tokens, derived in tokens.css from each
-// scheme's --steward and neutrals. color-mix(in srgb, …) mixes the encoded channels.
+// color-mix(in srgb, …) mixes the encoded channels.
 function mix(a, b, share) {
   const channel = (hex, offset) => parseInt(hex.slice(offset, offset + 2), 16);
   return `#${[1, 3, 5].map((offset) => Math.round(channel(a, offset) * share + channel(b, offset) * (1 - share)).toString(16).padStart(2, '0')).join('')}`;
 }
 
-function stewardTokens(tokens, theme) {
-  return {
-    onSteward: theme === 'light' ? tokens.surface : tokens.ground,
-    hover: mix(tokens.steward, tokens.text, 0.8),
-    wash: mix(tokens.steward, tokens.surface, 0.14),
-  };
+// A colour in the shared list: a role, a fixed value or a derived value, in one mode.
+function colour(name, tokens, mode) {
+  if (LIST.fixed[name]) return LIST.fixed[name];
+  const derived = LIST.derived[name];
+  if (derived === undefined) return tokens[name];
+  if (derived.mix) {
+    const [a, b, share] = derived.mix;
+    return mix(colour(a, tokens, mode), colour(b, tokens, mode), share);
+  }
+  return colour(derived[mode], tokens, mode);
 }
 
-test('the derived stewardship tokens meet the floors in every scheme and theme', () => {
+// Gaps in the built-in schemes, with the measured ratio. Installation themes get no
+// exceptions; these lists are for ChitChat's own schemes and may only shrink: a new gap
+// fails, a fixed gap that is still listed fails, and a listed ratio that changes fails.
+
+// To fix (#474).
+const SCHEME_GAPS_TO_FIX = [
+  // High contrast light: the "@" badge's ink on --mention. An accessibility bug, fixed first.
+  ['contrast/light', 'hue-ink', 'mention', '2.41'],
+  // Ember and Rose light: mention text on its wash (low priority; not rendered as such today).
+  ['ember/light', 'mention-text', 'mention-wash', '4.45'],
+  ['rose/light', 'mention-text', 'mention-wash', '4.43'],
+];
+
+// Accepted (the visual presentation lead, #474): in the light schemes --live is the honey ring
+// halo (and a lamp, under a theme's presence style). It always sits next to "N here now", so
+// the words carry the state and the mark is decorative.
+const SCHEME_GAPS_ACCEPTED = [
+  ['lantern/light', 'live', 'ground', '1.55'], ['lantern/light', 'live', 'surface', '1.76'],
+  ['lounge/light', 'live', 'ground', '1.51'], ['lounge/light', 'live', 'surface', '1.73'],
+  ['dusk/light', 'live', 'ground', '1.54'], ['dusk/light', 'live', 'surface', '1.70'],
+  ['ember/light', 'live', 'ground', '1.54'], ['ember/light', 'live', 'surface', '1.69'],
+  ['rose/light', 'live', 'ground', '1.54'], ['rose/light', 'live', 'surface', '1.70'],
+  ['midnight/light', 'live', 'ground', '1.55'], ['midnight/light', 'live', 'surface', '1.76'],
+];
+
+test('every scheme and theme meets every pair in the shared list, apart from the listed gaps', () => {
   const failures = [];
+  const gaps = new Map([...SCHEME_GAPS_TO_FIX, ...SCHEME_GAPS_ACCEPTED].map(([key, fg, bg, ratio]) => [`${key}: ${fg} on ${bg}`, ratio]));
+  const seen = new Set();
   for (const [key, tokens] of schemes) {
-    const { onSteward, hover, wash } = stewardTokens(tokens, key.split('/')[1]);
-    for (const [fg, bg, minimum, why] of [
-      [onSteward, tokens.steward, TEXT, 'labels on steward buttons'],
-      [onSteward, hover, TEXT, 'labels on hovered steward buttons'],
-      [tokens.text, wash, TEXT, 'text on a selected row or the current tab'],
-      [tokens.steward, wash, TEXT, 'steward text on a selected row'],
-      [tokens.steward, tokens.surface, BOUNDARY, 'the current tab’s edge'],
-    ]) {
-      const ratio = contrast(fg, bg);
-      if (ratio < minimum) failures.push(`${key}: ${why} is ${ratio.toFixed(2)}:1, needs ${minimum}:1`);
+    const mode = key.split('/')[1];
+    for (const { fg, bg, min, why, modes, optional } of LIST.pairs) {
+      if (modes && !modes.includes(mode)) continue;
+      const [a, b] = [colour(fg, tokens, mode), colour(bg, tokens, mode)];
+      if (optional && (a === undefined || b === undefined)) continue;
+      const ratio = contrast(a, b);
+      if (ratio >= min) continue;
+      const pair = `${key}: ${fg} on ${bg}`;
+      if (gaps.get(pair) === ratio.toFixed(2)) seen.add(pair);
+      else failures.push(`${pair} is ${ratio.toFixed(2)}:1, needs ${min}:1 (${why})`);
     }
   }
   assert.deepEqual(failures, []);
+  // A gap that has been fixed (or whose ratio changed) comes off the list.
+  assert.deepEqual([...gaps.keys()].filter((pair) => !seen.has(pair)), []);
 });
 
-// Lantern Next (L0, #382): the derived roles at the end of tokens.css, computed here the way
-// the cascade resolves them (--selected is --surface or --raised, already covered above).
-function derivedTokens(tokens, theme) {
-  return {
-    wash: mix(tokens.signature, tokens.surface, 0.18),
-    toast: theme === 'light' ? tokens.text : tokens.raised,
-    onToast: theme === 'light' ? tokens.ground : tokens.text,
-  };
-}
-
-test('the derived Lantern Next roles meet the floors in every scheme and theme', () => {
-  const failures = [];
-  for (const [key, tokens] of schemes) {
-    const { wash, toast, onToast } = derivedTokens(tokens, key.split('/')[1]);
-    // The selected row in Rooms, Direct and You is --selected (L3): --surface in light,
-    // --raised in dark. Its text pairs are in PAIRS; its bar is persimmon as text.
-    const selected = key.endsWith('/light') ? tokens.surface : tokens.raised;
-    for (const [fg, bg, minimum, why] of [
-      [tokens.text, wash, TEXT, 'the current tab’s label on its pill'],
-      [tokens['text-muted'], wash, TEXT, 'secondary text on the signature wash'],
-      [tokens['presence-text'], selected, TEXT, '“here now” on the selected row'],
-      [tokens['signature-text'], selected, BOUNDARY, 'the selected row’s bar'],
-      [onToast, toast, TEXT, 'toast text'],
-    ]) {
-      const ratio = contrast(fg, bg);
-      if (ratio < minimum) failures.push(`${key}: ${why} is ${ratio.toFixed(2)}:1, needs ${minimum}:1`);
-    }
+test('every colour the list names is a role, a fixed value or a derivation', () => {
+  const roles = new Set(Object.keys(schemes.get('lantern/dark')).concat(['accent-stripe']));
+  const known = (name) => roles.has(name) || name in LIST.fixed || name in LIST.derived;
+  for (const { fg, bg } of LIST.pairs) assert.ok(known(fg) && known(bg), `${fg} on ${bg}`);
+  for (const [name, derived] of Object.entries(LIST.derived)) {
+    const parts = derived.mix ? derived.mix.slice(0, 2) : [derived.light, derived.dark];
+    for (const part of parts) assert.ok(known(part), `${name}: ${part}`);
   }
-  assert.deepEqual(failures, []);
 });
 
-test('the derived roles in tokens.css are the ones this test computes', () => {
+test('the derived roles in tokens.css are the ones the shared list computes', () => {
   const css = readFileSync(SOURCE, 'utf8');
+  assert.ok(css.includes('--steward-hover: color-mix(in srgb, var(--steward) 80%, var(--text));'), '--steward-hover');
+  assert.ok(css.includes('--steward-wash: color-mix(in srgb, var(--steward) 14%, var(--surface));'), '--steward-wash');
+  assert.match(css, /:root \{\s*--on-steward: var\(--ground\);/, 'dark --on-steward');
+  assert.ok(css.includes(':root[data-theme="light"] { --on-steward: var(--surface); }'), 'light --on-steward');
+  for (const [name, target] of [['live', 'presence'], ['mention', 'presence'], ['mention-text', 'presence-text'], ['mention-wash', 'presence-wash']]) {
+    assert.equal(ALIASES[name], target, `--${name}`);
+  }
+  assert.ok(css.includes('--accent-stripe: transparent;'), '--accent-stripe');
+  // The badge's ink is fixed, not a theme role: the list's value is the identity ink.
+  assert.equal(LIST.fixed['hue-ink'], IDENTITY_INK.toLowerCase());
+  assert.match(css, new RegExp(`--hue-ink: ${IDENTITY_INK};`, 'i'), '--hue-ink');
   assert.ok(css.includes('--signature-wash: color-mix(in srgb, var(--signature) 18%, var(--surface));'), '--signature-wash');
   for (const file of ['app.css', 'panes.css', 'you.css']) {
     const sheet = readFileSync(new URL(`../../public/assets/css/${file}`, import.meta.url), 'utf8');

@@ -131,6 +131,11 @@ final class ThemeChromeTest extends TestCase
         yield 'tab in the scheme' => ["ht\ttps://harbour.example/"];
         yield 'backslash' => ['https:\\\\harbour.example\\'];
         yield 'empty' => [''];
+        // From the security review of #475.
+        yield 'trailing newline' => ["https://harbour.example/\n"];
+        yield 'two ports' => ['https://harbour.example:80:80/'];
+        yield 'international host not in punycode' => ["https://h\u{00E4}rbour.example/"];
+        yield 'C1 control' => ["https://harbour.example/\u{0085}"];
     }
 
     #[DataProvider('unsafeAddresses')]
@@ -160,6 +165,8 @@ final class ThemeChromeTest extends TestCase
         yield 'data' => ['data:image/svg+xml,<svg onload=alert(1)>'];
         yield 'space' => ['/mark.png onerror=alert(1)'];
         yield 'empty' => [''];
+        // $ also matches before a final newline; the pattern ends in \z (security review of #475).
+        yield 'trailing newline' => ["/mark.png\n"];
     }
 
     #[DataProvider('unsafeMarks')]
@@ -177,7 +184,7 @@ final class ThemeChromeTest extends TestCase
         self::assertStringContainsString('<a href="https://harbour.example/i" lang="de">', $footer('de'));
         self::assertStringContainsString('<a href="https://harbour.example/i" lang="de-CH">', $footer('de-CH'));
         self::assertStringContainsString('<a href="https://harbour.example/i">', $footer(null));
-        foreach (['de" onclick="x', 'd', 'deutsch', 'de_DE', ''] as $bad) {
+        foreach (['de" onclick="x', 'd', 'deutsch', 'de_DE', '', "de\n"] as $bad) {
             self::assertStringContainsString('<a href="https://harbour.example/i">', $footer($bad), $bad);
         }
     }
