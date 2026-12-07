@@ -43,6 +43,7 @@ final class NativeAuthPage
     public static function render(array $view, ?DateTimeImmutable $now = null, ?ThemePresentation $theme = null): string
     {
         $themeAttributes = ThemeSwitches::attributes($theme);
+        $parentBar = ThemeChrome::parentBar($theme);
         $installation = self::text($view['installation_name'] ?? '');
         $installation = $installation !== '' ? $installation : 'ChitChat';
         $phase = self::text($view['phase'] ?? '');
@@ -80,6 +81,7 @@ final class NativeAuthPage
   <link rel="stylesheet" href="/assets/css/native-auth.css">
 </head>
 <body>
+{$parentBar}
   <main class="native-auth" data-phase="{$e($phase)}">
     <section class="native-auth-card" aria-labelledby="native-auth-heading">
       <header class="native-auth-header">

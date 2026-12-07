@@ -6,8 +6,9 @@ namespace ChitChat\Theme;
 use ChitChat\Config;
 
 /**
- * What an installation theme (#462) changes in the pages ChitChat renders: so far its
- * presentation switches; the parent-site header, footer line and sign-in eyebrow follow.
+ * What an installation theme (#462) changes in the pages ChitChat renders: its
+ * presentation switches, and optionally a parent-site bar, a footer line and a line above
+ * the sign-in lockup (View\ThemeChrome renders those three).
  *
  * There is no theme until an operator can upload one (#462 PR 4): current() is the one
  * place that will read it, and until then it always answers null, so every page renders
@@ -17,8 +18,12 @@ use ChitChat\Config;
  */
 final class ThemePresentation
 {
-    public function __construct(public readonly ThemeSwitches $switches)
-    {
+    public function __construct(
+        public readonly ThemeSwitches $switches = new ThemeSwitches(),
+        public readonly ?ThemeHeader $header = null,
+        public readonly ?ThemeFooter $footer = null,
+        public readonly ?string $signInEyebrow = null,
+    ) {
     }
 
     /**

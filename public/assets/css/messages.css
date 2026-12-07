@@ -434,8 +434,8 @@
 @media (min-width: 48.0625rem) and (min-height: 56rem) {
   .messages-shell {
     display: flex;
-    height: 100vh;
-    height: 100dvh;
+    height: calc(100vh - var(--parent-bar));
+    height: calc(100dvh - var(--parent-bar));
     flex-direction: column;
     padding-bottom: 1rem;
   }

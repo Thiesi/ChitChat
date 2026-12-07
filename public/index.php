@@ -58,6 +58,7 @@ $appName = htmlspecialchars(\ChitChat\View\SignInPageSettings::read($config)['na
 
   <!-- #422: the sign-in pages size their layout to the text (auth.css: .auth-frame). -->
   <div class="auth-frame">
+  <?= \ChitChat\View\ThemeChrome::parentBar(\ChitChat\Theme\ThemePresentation::current($config), 'auth') ?>
   <main id="auth-shell" class="auth-shell hidden">
     <div class="auth-layout">
       <!-- S3 (#169): the installation's lockup is the headline (#227, web only).
@@ -65,6 +66,7 @@ $appName = htmlspecialchars(\ChitChat\View\SignInPageSettings::read($config)['na
            (sign_in_decoration, #242) is placed around it by sign-in-season.js. -->
       <header class="auth-intro">
         <div class="auth-season" data-season hidden aria-hidden="true"></div>
+        <?= \ChitChat\View\ThemeChrome::signInEyebrow(\ChitChat\Theme\ThemePresentation::current($config)) ?>
         <?= \ChitChat\View\Lockup::html($config, 'auth-title') ?>
         <!-- Lantern Next L5 (#389): a small conversation in Lantern's own shapes: someone
              speaks, you answer, someone is typing. Three groups that settle into place once

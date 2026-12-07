@@ -16,8 +16,8 @@
 
 .auth-shell {
   display: grid;
-  min-height: 100vh;
-  min-height: 100dvh;
+  min-height: calc(100vh - var(--parent-bar));
+  min-height: calc(100dvh - var(--parent-bar));
   grid-template-rows: 1fr auto;
   gap: 2rem;
   padding: clamp(1.25rem, 5vw, 4rem);
@@ -226,7 +226,18 @@
   border: 1px solid transparent;
   border-radius: var(--radius-sheet);
   background: var(--surface);
-  box-shadow: var(--elev-2);
+  /* A theme's accent stripe on the start edge (#462); Lantern's is transparent. */
+  box-shadow: inset 3px 0 0 var(--accent-stripe), var(--elev-2);
+}
+
+/* A theme's line above the lockup (#462). */
+.sign-in-eyebrow {
+  margin: 0 0 0.75rem;
+  color: var(--text-muted);
+  font-family: var(--machine-font);
+  font-size: var(--type-caption);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
 }
 
 .auth-greeting {

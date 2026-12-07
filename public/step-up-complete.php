@@ -21,6 +21,7 @@ $appName = htmlspecialchars(\ChitChat\Admin\ApplicationNameService::resolve($con
   <link rel="stylesheet" href="/assets/css/auth.css">
 </head>
 <body>
+  <?= \ChitChat\View\ThemeChrome::parentBar(\ChitChat\Theme\ThemePresentation::current($config)) ?>
   <!-- #422: the sign-in pages size their layout to the text (auth.css: .auth-frame). -->
   <div class="auth-frame">
   <main class="auth-shell auth-shell-single">

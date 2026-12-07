@@ -23,6 +23,7 @@ $appName = htmlspecialchars(\ChitChat\Admin\ApplicationNameService::resolve($con
   <link rel="stylesheet" href="/assets/css/auth.css">
 </head>
 <body>
+  <?= \ChitChat\View\ThemeChrome::parentBar(\ChitChat\Theme\ThemePresentation::current($config)) ?>
   <!-- A moderator required a new username (#164): the onboarding card (S3),
        one field, and back to the conversation once it's chosen. -->
   <!-- #422: the sign-in pages size their layout to the text (auth.css: .auth-frame). -->

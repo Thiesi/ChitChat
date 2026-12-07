@@ -139,6 +139,83 @@ button:disabled {
   .powered-by > a::before { forced-color-adjust: none; background: LinkText; }
 }
 
+/* ---- What an installation theme adds around the pages (#462, spec 5) ----
+   ThemeChrome renders these only when a theme has them, so without one none of this
+   matches and --parent-bar stays 0px. */
+
+/* The parent-site bar sits in the flow above the page, so it never covers a focused
+   control; the full-height shells subtract its height. It shows where its page shows:
+   the sign-in bar with the sign-in screen, the app's bar with the app (like the skip link). */
+:root { --parent-bar: 0px; }
+:root:has(.parent-bar[data-place="page"]),
+:root:has(.auth-frame > .auth-shell:not(.hidden)):has(.parent-bar[data-place="auth"]),
+:root:has(.app-frame.has-nav):has(.parent-bar[data-place="shell"]) { --parent-bar: 4.25rem; }
+.auth-frame:has(> .auth-shell.hidden) > .parent-bar,
+body:not(:has(.app-frame.has-nav)) .parent-bar[data-place="shell"] { display: none; }
+
+.parent-bar {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  justify-self: stretch;
+  align-self: start;
+  gap: 1rem;
+  width: 100%;
+  height: 4.25rem;
+  padding: 0.5rem clamp(1rem, 3vw, 1.5rem);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+}
+.parent-bar-mark { display: inline-flex; align-items: center; min-width: 44px; height: 100%; min-height: 44px; }
+.parent-bar-mark img { display: block; width: auto; height: 100%; max-height: 3rem; }
+.parent-bar-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-pill);
+  color: var(--text);
+  font-family: var(--control-font);
+  font-weight: var(--control-weight);
+  letter-spacing: var(--control-tracking);
+  text-decoration: none;
+  text-transform: var(--control-case);
+  white-space: nowrap;
+}
+.parent-bar-link:hover { border-color: var(--text); }
+.status-page-body:has(> .parent-bar) { grid-template-rows: auto 1fr; }
+
+@media (max-width: 47.99rem) {
+  :root:has(.parent-bar[data-place="page"]),
+  :root:has(.auth-frame > .auth-shell:not(.hidden)):has(.parent-bar[data-place="auth"]),
+  :root:has(.app-frame.has-nav):has(.parent-bar[data-place="shell"]) { --parent-bar: 3.25rem; }
+  .parent-bar { height: 3.25rem; padding-block: 0.25rem; }
+  /* An open conversation keeps the whole screen; the list and other pages show the bar. */
+  /* As specific as the rule above it, and later, so it wins. */
+  :root:has(.app-frame.has-nav):has([data-panes][data-stack="conversation"]) { --parent-bar: 0px; }
+  body:has([data-panes][data-stack="conversation"]) .parent-bar { display: none; }
+}
+
+@media (forced-colors: active) {
+  .parent-bar { border-bottom-color: CanvasText; }
+  .parent-bar-link { border-color: LinkText; }
+}
+
+/* The theme's footer line, before ChitChat's own. */
+.theme-footer {
+  margin: 1.5rem 0 0;
+  color: var(--text-muted);
+  font-family: var(--machine-font);
+  font-size: var(--type-caption);
+  letter-spacing: var(--machine-tracking);
+  text-align: center;
+}
+.theme-footer a { color: inherit; }
+.theme-footer + .powered-by { margin-top: 0.35rem; }
+
 /* The installation's documents (#160), when configured: 44px tall targets. */
 .powered-by .footer-documents a { display: inline-block; padding-block: 0.75rem; font-weight: 600; }
 /* "Report an accessibility problem" on the sign-in screens (#219): the same target as the document links. */
@@ -285,8 +362,8 @@ a.secondary-button { display: inline-block; text-decoration: none; text-align: c
   --sidebar-width: 15.5rem;
   display: grid;
   grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
-  height: 100vh;
-  height: 100dvh;
+  height: calc(100vh - var(--parent-bar));
+  height: calc(100dvh - var(--parent-bar));
   padding: 1rem;
   gap: 1rem;
 }

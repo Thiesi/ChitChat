@@ -143,8 +143,8 @@ body:not(:has(.app-frame.has-nav)) .skip-link { display: none; }
     top: 0;
     flex-direction: column;
     align-items: center;
-    height: 100vh;
-    height: 100dvh;
+    height: calc(100vh - var(--parent-bar));
+    height: calc(100dvh - var(--parent-bar));
     padding: 1rem 0;
     /* Part of the quiet frame (L2): the page's own ground, and no line beside it. */
     background: var(--ground);
@@ -187,7 +187,7 @@ body:not(:has(.app-frame.has-nav)) .skip-link { display: none; }
   }
 
   /* The chat page is exactly one viewport tall; the bar takes its share. */
-  .app-frame.has-nav .chat-shell { height: calc(100vh - var(--bar-space)); height: calc(100dvh - var(--bar-space)); }
+  .app-frame.has-nav .chat-shell { height: calc(100vh - var(--bar-space) - var(--parent-bar)); height: calc(100dvh - var(--bar-space) - var(--parent-bar)); }
 }
 
 @media (any-pointer: coarse) {
