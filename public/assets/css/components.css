@@ -26,6 +26,8 @@ select:disabled {
   color: var(--text-muted);
   font-size: 0.78rem;
   font-weight: 400;
+  font-family: var(--machine-font);
+  letter-spacing: var(--machine-tracking);
 }
 
 .visually-hidden {
@@ -353,8 +355,11 @@ form:has(.attachment-selection > button:not(.hidden)) .attachment-button {
   background: transparent;
   color: var(--error);
   font: inherit;
-  font-weight: 600;
+  font-weight: var(--control-weight);
   cursor: pointer;
+  font-family: var(--control-font);
+  text-transform: var(--control-case);
+  letter-spacing: var(--control-tracking);
 }
 
 /* A firmer outline instead of a tint: any fill behind the red label costs it
@@ -408,7 +413,7 @@ form:has(.attachment-selection > button:not(.hidden)) .attachment-button {
   font-size: 0.9rem;
   cursor: pointer;
 }
-.duration-chip:has(input:checked) { border-color: var(--signature-text); background: var(--raised); font-weight: 700; }
+.duration-chip:has(input:checked) { border-color: var(--signature-text); background: var(--raised); font-weight: clamp(100, calc(var(--control-weight) + 100), 900); }
 .duration-chip input { margin: 0; accent-color: var(--signature-text); }
 .duration-custom { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .duration-custom.hidden { display: none; }

@@ -17,6 +17,7 @@
   letter-spacing: 0.02em;
   vertical-align: 0.1em;
   white-space: nowrap;
+  font-family: var(--machine-font);
 }
 .message-header .guest-badge { margin-left: -0.15rem; margin-right: 0.15rem; }
 .profile-badge.guest-badge { margin-left: 0; font-size: 0.72rem; }

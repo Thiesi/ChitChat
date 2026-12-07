@@ -6,6 +6,7 @@ namespace ChitChat\View;
 
 use ChitChat\Config;
 use ChitChat\Http\SecurityHeaders;
+use ChitChat\Theme\ThemePresentation;
 use Throwable;
 
 /**
@@ -81,7 +82,7 @@ final class PageErrors
         }
         SecurityHeaders::send($config);
         // The configured name, not the database's: the database may be why the page failed.
-        StatusPage::respond(500, $config->applicationName);
+        StatusPage::respond(500, $config->applicationName, ThemePresentation::current($config));
     }
 
     /**

@@ -515,6 +515,28 @@
   --elev-2: 0 0 0 1px var(--field-line);
   --elev-3: 0 0 0 1px var(--field-line);
 }
+/* Installation themes (#462): two presentation switches that only a theme sets (on <html>).
+   `panel_shadows: false` takes elevation away; inset hairlines, focus rings and outlines are
+   written at their uses and stay. A zero shadow, not `none`, because some of these sit in a
+   list with an inset line. High contrast and Midnight keep their edges (they win on
+   specificity), which is the same intent. `warm_glow: false` takes away Lantern's warm halos:
+   the empty states', the status pages' and the sign-in lockup's (auth.css). */
+:root[data-panel-shadows="false"] {
+  --shadow: 0 0 #0000;
+  --shadow-popover: 0 0 #0000;
+  --shadow-sheet-up: 0 0 #0000;
+  --shadow-drawer: 0 0 #0000;
+  --shadow-raised: 0 0 #0000;
+  --shadow-float: 0 0 #0000;
+  --elev-1: 0 0 #0000;
+  --elev-2: 0 0 #0000;
+  --elev-3: 0 0 #0000;
+}
+:root[data-warm-glow="false"] {
+  --glow-empty: 0 0 #0000;
+  --glow-empty-small: 0 0 #0000;
+  --glow-status: 0 0 #0000;
+}
 @media (any-pointer: coarse) {
   :root { --target-min: 3rem; }
 }

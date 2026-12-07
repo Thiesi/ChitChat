@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace ChitChat\View;
 
+use ChitChat\Theme\ThemePresentation;
+use ChitChat\Theme\ThemeSwitches;
+
 /**
  * The error and not-found pages (S7, #173), in Lantern: a plain sentence, what
  * still works, and a way back to Rooms. It never needs the database: the
@@ -38,7 +41,7 @@ final class StatusPage
     ];
 
     /** Sends the page with its status code; safe to call after other headers were sent. */
-    public static function respond(int $status, ?string $appName = null): void
+    public static function respond(int $status, ?string $appName = null, ?ThemePresentation $theme = null): void
     {
         $status = isset(self::PAGES[$status]) ? $status : 500;
         if (!headers_sent()) {
@@ -49,11 +52,12 @@ final class StatusPage
         $uri = $_SERVER['REQUEST_URI'] ?? '/';
         // "Try again" reloads the same address; only a local path, never another site.
         $again = self::localAddress($uri);
-        echo self::render($status, $appName, $again);
+        echo self::render($status, $appName, $again, $theme);
     }
 
-    public static function render(int $status, ?string $appName = null, string $again = '/'): string
+    public static function render(int $status, ?string $appName = null, string $again = '/', ?ThemePresentation $theme = null): string
     {
+        $themeAttributes = ThemeSwitches::attributes($theme);
         $page = self::PAGES[$status] ?? self::PAGES[500];
         $name = self::escape($appName !== null && trim($appName) !== '' ? $appName : 'ChitChat');
         $title = self::escape($page['title']);
@@ -67,7 +71,7 @@ final class StatusPage
 
         return <<<HTML
 <!doctype html>
-<html lang="en">
+<html lang="en"{$themeAttributes}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">

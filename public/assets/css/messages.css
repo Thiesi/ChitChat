@@ -45,8 +45,9 @@
 .messages-header h1, .inspection-header h1 {
   font-family: var(--display-font);
   font-size: clamp(2rem, 4vw, 2.75rem);
-  font-weight: 400;
+  font-weight: clamp(100, calc(var(--display-weight) - 300), 900);
   letter-spacing: var(--display-tracking);
+  text-transform: var(--display-case);
 }
 
 .privacy-notice,
@@ -180,6 +181,8 @@
   font-size: var(--type-caption);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  font-family: var(--machine-font);
+  letter-spacing: var(--machine-tracking);
 }
 
 .conversation-preview {

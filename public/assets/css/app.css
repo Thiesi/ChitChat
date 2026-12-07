@@ -171,7 +171,7 @@ button:disabled {
   border-radius: var(--radius-pill);
   background: transparent;
   color: var(--text);
-  font-weight: 600;
+  font-weight: var(--control-weight);
 }
 
 .room-button {
@@ -236,8 +236,11 @@ button:focus-visible {
   border-radius: var(--radius-pill);
   background: var(--signature);
   color: var(--on-signature);
-  font-weight: 700;
+  font-weight: clamp(100, calc(var(--control-weight) + 100), 900);
   padding: 0.85rem 1.25rem;
+  font-family: var(--control-font);
+  text-transform: var(--control-case);
+  letter-spacing: var(--control-tracking);
 }
 
 /* Hover and press move the fill away from the label colour (lighter under a
@@ -257,6 +260,9 @@ a.secondary-button { display: inline-block; text-decoration: none; text-align: c
 .secondary-button,
 .join-button {
   padding: 0.7rem 1.1rem;
+  font-family: var(--control-font);
+  text-transform: var(--control-case);
+  letter-spacing: var(--control-tracking);
 }
 
 /* Very narrow windows (a 360 phone at 200% is 180 CSS px): the pills give their side
@@ -353,6 +359,28 @@ a.secondary-button { display: inline-block; text-decoration: none; text-align: c
   background: transparent;
 }
 
+/* Installation themes (#462), `presence_style: lamp`: the connection follows the lamp set,
+   so the states differ by shape as well as colour. Lit when connected, an outline in the
+   warning colour while reconnecting, dashed when offline. Static: no state blinks. The
+   words and their colours stay as above. */
+:root[data-presence-style="lamp"] .connection-status::before {
+  box-sizing: border-box;
+  width: 0.6rem;
+  height: 0.6rem;
+}
+:root[data-presence-style="lamp"] .connection-status[data-state="connected"]::before {
+  background: var(--live);
+  box-shadow: 0 0 0.4rem color-mix(in srgb, var(--live) 60%, transparent);
+}
+:root[data-presence-style="lamp"] .connection-status[data-state="reconnecting"]::before {
+  border: 2px solid var(--warning);
+  background: transparent;
+}
+:root[data-presence-style="lamp"] .connection-status[data-state="offline"]::before {
+  border: 2px dashed var(--live);
+  background: transparent;
+}
+
 .rooms-heading {
   margin: 0;
   color: var(--text-muted);
@@ -434,6 +462,8 @@ a.secondary-button { display: inline-block; text-decoration: none; text-align: c
   font-variant-numeric: tabular-nums;
   line-height: 1.25rem;
   text-align: center;
+  font-family: var(--machine-font);
+  letter-spacing: var(--machine-tracking);
 }
 
 /* Small round initials, shared by direct messages, members, and the account menu. */
@@ -595,8 +625,11 @@ a.secondary-button { display: inline-block; text-decoration: none; text-align: c
   background: transparent;
   color: var(--text-muted);
   font-size: 0.85rem;
-  font-weight: 650;
+  font-weight: clamp(100, calc(var(--control-weight) + 50), 900);
   text-decoration: none;
+  font-family: var(--control-font);
+  text-transform: var(--control-case);
+  letter-spacing: var(--control-tracking);
 }
 
 .header-button:hover,
@@ -699,6 +732,9 @@ a.secondary-button { display: inline-block; text-decoration: none; text-align: c
   font-size: 0.82rem;
   text-align: center;
   cursor: pointer;
+  font-family: var(--control-font);
+  text-transform: var(--control-case);
+  letter-spacing: var(--control-tracking);
 }
 
 .segmented input {
@@ -714,7 +750,7 @@ a.secondary-button { display: inline-block; text-decoration: none; text-align: c
 .segmented label:has(input:checked) {
   background: var(--raised);
   color: var(--text);
-  font-weight: 700;
+  font-weight: clamp(100, calc(var(--control-weight) + 100), 900);
   box-shadow: 0 1px 0 var(--field-line);
 }
 
@@ -781,6 +817,9 @@ a.secondary-button { display: inline-block; text-decoration: none; text-align: c
   background: none;
   color: var(--signature-text);
   font-size: 0.8rem;
+  font-family: var(--control-font);
+  text-transform: var(--control-case);
+  letter-spacing: var(--control-tracking);
 }
 
 .text-button:hover { text-decoration: underline; }
@@ -825,6 +864,8 @@ button.user-name.mention { padding: 0 0.2rem; border-radius: var(--radius-0-25);
   color: var(--signature-text);
   font-size: 0.72rem;
   font-weight: 700;
+  font-family: var(--machine-font);
+  letter-spacing: var(--machine-tracking);
 }
 .name-menu .profile-meta { color: var(--text-muted); font-size: 0.8rem; }
 .name-menu-status { margin: 0.2rem 0.7rem 0.5rem; color: var(--text-muted); font-size: 0.82rem; }
@@ -891,7 +932,7 @@ button.user-name.mention { padding: 0 0.2rem; border-radius: var(--radius-0-25);
 .room-heading h2 {
   font-family: var(--display-font);
   font-size: var(--type-title);
-  font-weight: 700;
+  font-weight: var(--display-weight);
   letter-spacing: var(--title-tracking);
   line-height: var(--leading-tight);
 }
@@ -917,7 +958,7 @@ button.user-name.mention { padding: 0 0.2rem; border-radius: var(--radius-0-25);
   gap: 1.75rem;
   font-family: var(--display-font);
   font-size: var(--type-display-m);
-  font-weight: 700;
+  font-weight: var(--display-weight);
   letter-spacing: var(--title-tracking);
   line-height: var(--leading-display);
 }
@@ -1004,6 +1045,8 @@ button.user-name.mention { padding: 0 0.2rem; border-radius: var(--radius-0-25);
 .message-time {
   color: var(--text-muted);
   font-size: 0.75rem;
+  font-family: var(--machine-font);
+  letter-spacing: var(--machine-tracking);
 }
 
 .message-body {
@@ -1272,6 +1315,8 @@ button.user-name.mention { padding: 0 0.2rem; border-radius: var(--radius-0-25);
 .reaction-button-count {
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
+  font-family: var(--machine-font);
+  letter-spacing: var(--machine-tracking);
 }
 
 .reaction-button-active .reaction-button-count {
@@ -1769,7 +1814,7 @@ button.user-name.mention { padding: 0 0.2rem; border-radius: var(--radius-0-25);
   text-wrap: balance;
   font-family: var(--display-font);
   font-size: var(--type-title);
-  font-weight: 700;
+  font-weight: var(--display-weight);
   letter-spacing: var(--title-tracking);
   line-height: var(--leading-tight);
   overflow-wrap: break-word;
@@ -1810,7 +1855,7 @@ button.user-name.mention { padding: 0 0.2rem; border-radius: var(--radius-0-25);
    button, in the page's own face, not the display face of the words above it. */
 .activity-empty:not(.hidden) { justify-items: center; }
 .activity-empty:not(.hidden) p { font-weight: 700; }
-.activity-empty:not(.hidden) .secondary-button { min-height: var(--target-min); font-family: var(--body-font); font-size: 1rem; letter-spacing: normal; }
+.activity-empty:not(.hidden) .secondary-button { min-height: var(--target-min); font-family: var(--control-font); font-size: 1rem; letter-spacing: var(--control-tracking); }
 /* Where the words need the room (narrow phones, large text), the picture gives way. */
 @media (max-width: 24rem) {
   .dm-empty-state:not(.hidden),

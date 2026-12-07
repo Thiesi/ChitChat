@@ -34,10 +34,11 @@
   margin: 0;
   font-family: var(--display-font);
   font-size: var(--type-display-m);
-  font-weight: 700;
+  font-weight: var(--display-weight);
   letter-spacing: var(--title-tracking);
   line-height: var(--leading-display);
   overflow-wrap: anywhere;
+  text-transform: var(--display-case);
 }
 
 /* The installation's name heads every list pane (Lantern Next L2, owner decision): on
@@ -121,6 +122,29 @@
    Static, and always next to "N here now". */
 .lantern.glow {
   box-shadow: 0 0 0 2px var(--surface), var(--glow-live);
+}
+/* Installation themes (#462), `presence_style: lamp`: the lantern keeps a quiet hairline ring
+   and the lamp before "N here now" carries the state (room-list.css draws it in the list). */
+:root[data-presence-style="lamp"] .lantern.glow {
+  box-shadow: 0 0 0 2px var(--glow-gap, var(--surface)), 0 0 0 3px var(--field-line);
+}
+:root[data-presence-style="lamp"] :is(.room-here, .room-row-here)::before {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-inline-end: 0.35rem;
+  border-radius: 50%;
+  background: var(--live);
+  box-shadow: 0 0 0.4rem color-mix(in srgb, var(--live) 60%, transparent);
+  vertical-align: middle;
+  content: "";
+}
+@media (forced-colors: active) {
+  :root[data-presence-style="lamp"] :is(.room-here, .room-row-here)::before {
+    forced-color-adjust: none;
+    background: CanvasText;
+    box-shadow: none;
+  }
 }
 
 /* ---- The conversation header ---- */
@@ -248,7 +272,7 @@
 .dm-shell .conversation-header h2 {
   font-family: var(--display-font);
   font-size: var(--type-title);
-  font-weight: 700;
+  font-weight: var(--display-weight);
   letter-spacing: var(--title-tracking);
   line-height: var(--leading-tight);
 }

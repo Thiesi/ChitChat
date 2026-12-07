@@ -17,13 +17,13 @@ if (is_string($requestPath) && isset(\ChitChat\InstallationIcon\IconResponse::FI
 // The web server sends every unknown path here (FallbackResource, try_files): only the chat's
 // own address is the chat; anything else is a real 404 (S7), not the chat page with a 200.
 if (!in_array($requestPath, ['/', '/index.php'], true)) {
-    \ChitChat\View\StatusPage::respond(404, \ChitChat\View\StatusPage::applicationName($config));
+    \ChitChat\View\StatusPage::respond(404, \ChitChat\View\StatusPage::applicationName($config), \ChitChat\Theme\ThemePresentation::current($config));
     return;
 }
 // #429: one read for the name, the lockup's line and the description (one connection, not three).
 $appName = htmlspecialchars(\ChitChat\View\SignInPageSettings::read($config)['name'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 ?><!doctype html>
-<html lang="en">
+<html lang="en"<?= \ChitChat\Theme\ThemeSwitches::attributes(\ChitChat\Theme\ThemePresentation::current($config)) ?>>
 <head>
   <meta charset="utf-8">
   <meta name="application-name" content="<?= $appName ?>">
