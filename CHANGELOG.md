@@ -6,6 +6,19 @@ The project uses semantic versioning. Release-candidate versions are pre-release
 
 ## [Unreleased]
 
+## [3.20.2] - 2026-12-07
+
+An accessibility fix: in High contrast light, the "@" mention badge and Activity's mention icon read at 13.2:1 instead of 2.41:1. More groundwork for installation themes, with no visible change. No database migrations, no configuration or API changes, and nobody is signed out. See the [`v3.20.2` release notes](docs/releases/v3.20.2.md).
+
+### Fixed
+
+- High contrast light: the room list's "@" mention badge and Activity's mention icon drew dark ink on a dark brown mention colour (2.41:1). The mention colour there is now High contrast dark's yellow (13.2:1 under the ink), and both marks get a thin text-coloured border for their shape. No other scheme changes (#474, #476).
+
+### Internal
+
+- Installation themes, continued, with no visible change: the theme chrome (parent-site bar, footer line, sign-in eyebrow and accent stripe) renders nothing without a theme (#462, #473); the theme package validator, independently security-reviewed and not yet called; and the contrast pairs every scheme is tested against, now one shared list that themes will be held to as well (#462, #475).
+- CI runs each browser suite in four parallel shards (#469, #470).
+
 ## [3.20.1] - 2026-12-07
 
 A security update for the certificate library `spomky-labs/pki-framework`, and presentation switches that prepare installation themes with no visible change. No database migrations, no configuration or API changes, and nobody is signed out. See the [`v3.20.1` release notes](docs/releases/v3.20.1.md).
