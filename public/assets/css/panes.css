@@ -171,8 +171,8 @@
   display: grid;
   width: auto;
   max-width: none;
-  height: 100vh;
-  height: 100dvh;
+  height: calc(100vh - var(--parent-bar));
+  height: calc(100dvh - var(--parent-bar));
   margin: 0;
   padding: 1rem;
   gap: 1rem;
@@ -384,8 +384,8 @@
 
   .messages-shell.dm-shell {
     grid-template-columns: minmax(0, 1fr);
-    height: calc(100vh - var(--bar-space));
-    height: calc(100dvh - var(--bar-space));
+    height: calc(100vh - var(--bar-space) - var(--parent-bar));
+    height: calc(100dvh - var(--bar-space) - var(--parent-bar));
     padding: 0;
     gap: 0;
   }

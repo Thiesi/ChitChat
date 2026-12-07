@@ -59,7 +59,9 @@ final class PolicyPage
     /** @param array<string, mixed> $document */
     public static function render(Config $config, string $kind, array $document, bool $embedded = false): string
     {
-        $themeAttributes = ThemeSwitches::attributes(ThemePresentation::current($config));
+        $theme = ThemePresentation::current($config);
+        $themeAttributes = ThemeSwitches::attributes($theme);
+        $parentBar = ThemeChrome::parentBar($theme);
         $appName = self::escape(ApplicationNameService::resolve($config));
         $title = self::TITLES[$kind] ?? 'Document';
         $html = is_string($document['html'] ?? null) ? $document['html'] : '';
@@ -89,6 +91,7 @@ final class PolicyPage
   <link rel="stylesheet" href="/assets/css/rules.css">
 </head>
 <body>
+{$parentBar}
   <main class="policy-page">
     <header class="policy-header">
       <p class="policy-eyebrow">{$appName}</p>
@@ -110,7 +113,9 @@ HTML;
 
     private static function notFound(Config $config, string $kind): string
     {
-        $themeAttributes = ThemeSwitches::attributes(ThemePresentation::current($config));
+        $theme = ThemePresentation::current($config);
+        $themeAttributes = ThemeSwitches::attributes($theme);
+        $parentBar = ThemeChrome::parentBar($theme);
         $appName = self::escape(ApplicationNameService::resolve($config));
         $title = self::TITLES[$kind] ?? 'Document';
         $headAssets = HeadAssets::html(\ChitChat\InstallationIcon\IconService::resolve($config));
@@ -130,6 +135,7 @@ HTML;
   <link rel="stylesheet" href="/assets/css/rules.css">
 </head>
 <body>
+{$parentBar}
   <main class="policy-page">
     <header class="policy-header">
       <p class="policy-eyebrow">{$appName}</p>

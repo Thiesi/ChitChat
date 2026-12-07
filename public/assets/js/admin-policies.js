@@ -207,13 +207,18 @@ function closePreview(block) {
   if (t.previewButton.dataset.label) t.previewButton.textContent = t.previewButton.dataset.label;
 }
 
-// Shown once the text is past three quarters of the limit, so it stays quiet normally.
+// Shown once the text is past three quarters of the limit, so it stays quiet normally. Over
+// the limit the words say so, not only the colour (#462: a theme may give errors the warning
+// colour). The textarea is described by it; no live region, or every keystroke would speak.
 function renderSize(t) {
   const bytes = markdownBytes(t.markdown.value);
   const near = bytes >= MARKDOWN_MAX_BYTES * 0.75;
+  const over = bytes > MARKDOWN_MAX_BYTES;
   t.size.classList.toggle('hidden', !near);
-  t.size.textContent = near ? `${kilobytes(bytes)} of ${kilobytes(MARKDOWN_MAX_BYTES)} used.` : '';
-  t.size.classList.toggle('policy-size-over', bytes > MARKDOWN_MAX_BYTES);
+  t.size.textContent = !near ? ''
+    : over ? `${kilobytes(bytes)} of ${kilobytes(MARKDOWN_MAX_BYTES)}: too long. Shorten it before saving.`
+      : `${kilobytes(bytes)} of ${kilobytes(MARKDOWN_MAX_BYTES)} used.`;
+  t.size.classList.toggle('policy-size-over', over);
 }
 
 function kilobytes(bytes) {

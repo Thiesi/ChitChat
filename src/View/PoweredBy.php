@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace ChitChat\View;
 
 use ChitChat\Config;
+use ChitChat\Theme\ThemePresentation;
 
 /**
  * The small line at the bottom of each page: the installation's own
@@ -26,11 +27,14 @@ final class PoweredBy
         $attribution = 'Powered by <a href="' . self::REPOSITORY_URL . '">ChitChat</a>';
         $documents = $config === null ? '' : PolicyLinks::footerHtml($config);
         $feedback = $accessibilityFeedback ? self::feedbackSlot() : '';
+        // An installation theme's own line comes first, inside the same paragraph so every layout
+        // keeps the two together (#462); ChitChat's documents stay where they are.
+        $themeLine = $config === null ? '' : ThemeChrome::footerLine(ThemePresentation::current($config));
         if ($documents === '') {
-            return '<p class="powered-by">' . $feedback . $attribution . '</p>';
+            return '<p class="powered-by">' . $themeLine . $feedback . $attribution . '</p>';
         }
 
-        return '<p class="powered-by"><span class="footer-documents">' . $documents . '</span>'
+        return '<p class="powered-by">' . $themeLine . '<span class="footer-documents">' . $documents . '</span>'
             . self::SEPARATOR . $feedback . $attribution . '</p>';
     }
 

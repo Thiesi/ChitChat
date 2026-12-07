@@ -58,6 +58,7 @@ final class StatusPage
     public static function render(int $status, ?string $appName = null, string $again = '/', ?ThemePresentation $theme = null): string
     {
         $themeAttributes = ThemeSwitches::attributes($theme);
+        $parentBar = ThemeChrome::parentBar($theme);
         $page = self::PAGES[$status] ?? self::PAGES[500];
         $name = self::escape($appName !== null && trim($appName) !== '' ? $appName : 'ChitChat');
         $title = self::escape($page['title']);
@@ -86,6 +87,7 @@ final class StatusPage
   <link rel="stylesheet" href="/assets/css/status-page.css">
 </head>
 <body class="status-page-body">
+{$parentBar}
   <main class="status-page" data-status="{$status}">
     <p class="status-page-eyebrow">{$name}</p>
     <h1>{$heading}</h1>

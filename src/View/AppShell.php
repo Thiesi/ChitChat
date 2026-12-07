@@ -6,6 +6,7 @@ namespace ChitChat\View;
 use ChitChat\Admin\ApplicationNameService;
 use ChitChat\Config;
 use ChitChat\InstallationIcon\IconService;
+use ChitChat\Theme\ThemePresentation;
 use InvalidArgumentException;
 
 /**
@@ -52,6 +53,8 @@ final class AppShell
         }
 
         $html = '<a class="skip-link" href="#' . $skipTarget . '">' . self::escape($skipLabel) . '</a>'
+            // An installation theme's parent-site bar (#462), after the skip link; nothing without one.
+            . ($config !== null ? ThemeChrome::parentBar(ThemePresentation::current($config), 'shell') : '')
             . '<div class="app-frame" data-tab="' . $tab . '"'
             . ($pageCountsActivity ? ' data-activity-source="page"' : '') . '>'
             . '<nav id="app-nav" class="app-nav" aria-label="Main" hidden>'
