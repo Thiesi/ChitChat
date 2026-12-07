@@ -55,27 +55,28 @@ async function api(page, { user = viewer } = {}) {
 // after the skip link, the sign-in bar at the top of the sign-in frame with the eyebrow
 // above the lockup, a page of its own's bar right after <body>, the footer line before
 // "Powered by".
-function withChrome(html) {
+function withChrome(html, linkLabel) {
   let out = html;
+  const bar = (place) => (linkLabel ? part(`parent-bar-${place}`).replace('>Programme</a>', () => `>${linkLabel}</a>`) : part(`parent-bar-${place}`));
   const skip = /<a class="skip-link"[^>]*>[^<]*<\/a>/;
   const shell = skip.test(out);
   const auth = out.includes('<div class="auth-frame">');
-  if (shell) out = out.replace(skip, (tag) => tag + part('parent-bar-shell'));
+  if (shell) out = out.replace(skip, (tag) => tag + bar('shell'));
   if (auth) {
-    out = out.replace('<div class="auth-frame">', (tag) => tag + part('parent-bar-auth'));
+    out = out.replace('<div class="auth-frame">', (tag) => tag + bar('auth'));
     out = out.replace('<div class="lockup">', (tag) => part('eyebrow') + tag);
   }
-  if (!shell && !auth) out = out.replace(/<body[^>]*>/, (tag) => tag + part('parent-bar-page'));
-  return out.replaceAll('<p class="powered-by">', (tag) => part('footer-line') + tag);
+  if (!shell && !auth) out = out.replace(/<body[^>]*>/, (tag) => tag + bar('page'));
+  return out.replaceAll('<p class="powered-by">', (tag) => tag + part('footer-line'));
 }
 
-async function theme(page) {
+async function theme(page, { linkLabel = null } = {}) {
   await page.route('**/theme-fixture/harbour-mark.png', (route) => route.fulfill({ contentType: 'image/svg+xml', body: MARK }));
   await page.route('**/theme-fixture.css', (route) => route.fulfill({ contentType: 'text/css', body: `:root { --accent-stripe: ${STRIPE}; }` }));
   await page.route('**/*', async (route) => {
     if (route.request().resourceType() !== 'document') return route.fallback();
     const response = await route.fetch();
-    const body = withChrome(await response.text()).replace('</head>', '<link rel="stylesheet" href="/theme-fixture.css">\n</head>');
+    const body = withChrome(await response.text(), linkLabel).replace('</head>', '<link rel="stylesheet" href="/theme-fixture.css">\n</head>');
     await route.fulfill({ response, body });
   });
 }
@@ -107,8 +108,11 @@ async function expectFooterLine(page) {
   await expect(line).toHaveText('Part of Harbour Collective · Pier 2 · Blue quay · Impressum · Datenschutz');
   await expect(line.getByRole('link', { name: 'Impressum' })).toHaveAttribute('lang', 'de');
   await expect(line.getByRole('link', { name: 'Datenschutz' })).toHaveAttribute('lang', 'de');
-  // Before ChitChat's own line, which keeps its documents and attribution.
-  await expect(line.locator('xpath=following-sibling::p[1]')).toHaveClass(/powered-by/);
+  // The first line of ChitChat's own paragraph, which keeps its documents and attribution,
+  // so every layout keeps the two together, 0.35rem apart.
+  expect(await line.evaluate((node) => node.parentElement.matches('p.powered-by') && node.parentElement.firstElementChild === node)).toBe(true);
+  // 0.35rem; WebKit rounds it to 5.59375px.
+  expect(parseFloat(await line.evaluate((node) => getComputedStyle(node).marginBottom))).toBeCloseTo(5.6, 1);
   // WebKit drops the quotes around "Segoe UI" in the computed value.
   const unquoted = (value) => value.replaceAll('"', '');
   expect(unquoted(await line.evaluate((node) => getComputedStyle(node).fontFamily))).toBe(unquoted(await token(page, '--machine-font')));
@@ -196,6 +200,27 @@ test('phone: the bar shows over the room list and hides in an open conversation'
   const shell = await box(page.locator('#chat-shell'));
   expect(shell.y).toBe(0);
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(800);
+});
+
+test('a long header link at 320 px: the mark gives way and never runs under the link', async ({ page }) => {
+  const label = 'Programme and timetables';
+  expect(label.length).toBeGreaterThanOrEqual(24);
+  await api(page, { user: null });
+  await theme(page, { linkLabel: label });
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto('/');
+  await expect(page.locator('#auth-shell')).toBeVisible();
+  const bar = visibleBars(page);
+  const mark = await box(bar.locator('.parent-bar-mark'));
+  const image = await box(bar.locator('.parent-bar-mark img'));
+  const link = await box(bar.getByRole('link', { name: label }));
+  expect(mark.x + mark.width).toBeLessThanOrEqual(link.x);
+  expect(image.x + image.width).toBeLessThanOrEqual(link.x);
+  // Both keep their 44px targets; the link keeps its words on one line.
+  expect(mark.width).toBeGreaterThanOrEqual(44);
+  expect(link.height).toBeGreaterThanOrEqual(44);
+  expect(link.x + link.width).toBeLessThanOrEqual(320);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
 test('You: the bar and the footer line', async ({ page }) => {

@@ -168,10 +168,12 @@ body:not(:has(.app-frame.has-nav)) .parent-bar[data-place="shell"] { display: no
   background: var(--surface);
   color: var(--text);
 }
-.parent-bar-mark { display: inline-flex; align-items: center; min-width: 44px; height: 100%; min-height: 44px; }
-.parent-bar-mark img { display: block; width: auto; height: 100%; max-height: 3rem; }
+/* The mark gives way to a long link on narrow phones; the link keeps its size. */
+.parent-bar-mark { display: inline-flex; flex: 0 1 auto; align-items: center; min-width: 44px; height: 100%; min-height: 44px; }
+.parent-bar-mark img { display: block; width: auto; max-width: 100%; height: 100%; max-height: 3rem; object-fit: contain; object-position: left; }
 .parent-bar-link {
   display: inline-flex;
+  flex: none;
   align-items: center;
   min-height: 44px;
   padding: 0 1rem;
@@ -192,7 +194,7 @@ body:not(:has(.app-frame.has-nav)) .parent-bar[data-place="shell"] { display: no
   :root:has(.parent-bar[data-place="page"]),
   :root:has(.auth-frame > .auth-shell:not(.hidden)):has(.parent-bar[data-place="auth"]),
   :root:has(.app-frame.has-nav):has(.parent-bar[data-place="shell"]) { --parent-bar: 3.25rem; }
-  .parent-bar { height: 3.25rem; padding-block: 0.25rem; }
+  .parent-bar { height: 3.25rem; padding-block: 0.2rem; }
   /* An open conversation keeps the whole screen; the list and other pages show the bar. */
   /* As specific as the rule above it, and later, so it wins. */
   :root:has(.app-frame.has-nav):has([data-panes][data-stack="conversation"]) { --parent-bar: 0px; }
@@ -204,9 +206,10 @@ body:not(:has(.app-frame.has-nav)) .parent-bar[data-place="shell"] { display: no
   .parent-bar-link { border-color: LinkText; }
 }
 
-/* The theme's footer line, before ChitChat's own. */
+/* The theme's footer line: the first line of ChitChat's own paragraph. */
 .theme-footer {
-  margin: 1.5rem 0 0;
+  display: block;
+  margin: 0 0 0.35rem;
   color: var(--text-muted);
   font-family: var(--machine-font);
   font-size: var(--type-caption);
@@ -214,7 +217,6 @@ body:not(:has(.app-frame.has-nav)) .parent-bar[data-place="shell"] { display: no
   text-align: center;
 }
 .theme-footer a { color: inherit; }
-.theme-footer + .powered-by { margin-top: 0.35rem; }
 
 /* The installation's documents (#160), when configured: 44px tall targets. */
 .powered-by .footer-documents a { display: inline-block; padding-block: 0.75rem; font-weight: 600; }

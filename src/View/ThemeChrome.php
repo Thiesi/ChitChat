@@ -61,7 +61,8 @@ final class ThemeChrome
             }
         }
 
-        return '<p class="theme-footer">' . implode(self::SEPARATOR, $parts) . '</p>';
+        // A block span inside PoweredBy's paragraph, so it sits with ChitChat's line in every layout.
+        return '<span class="theme-footer">' . implode(self::SEPARATOR, $parts) . '</span>';
     }
 
     public static function signInEyebrow(?ThemePresentation $theme): string

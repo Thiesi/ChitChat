@@ -232,7 +232,7 @@
 
 /* A theme's line above the lockup (#462). */
 .sign-in-eyebrow {
-  margin: 0 0 0.75rem;
+  margin: 0;
   color: var(--text-muted);
   font-family: var(--machine-font);
   font-size: var(--type-caption);
