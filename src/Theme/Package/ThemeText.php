@@ -18,6 +18,9 @@ use Normalizer;
  *
  * Which code points are unassigned (Cn) depends on the Unicode version of the server's PCRE
  * build: an older build also refuses characters added since.
+ *
+ * isClean() checks stored text against the same rules without intl, so pages can re-check a
+ * stored theme on every request (#462 PR 4).
  */
 final class ThemeText
 {
@@ -41,22 +44,40 @@ final class ThemeText
         if (!is_string($normal)) {
             return [null, 'must be valid UTF-8'];
         }
-        if (preg_match(self::REFUSED, $normal) === 1) {
-            return [null, 'must not contain control, direction, invisible or unassigned characters'];
-        }
-        // Unicode spaces (Zs) at either end; controls such as tabs are already refused. Not
-        // trim(), which works on bytes and would cut multi-byte characters.
+        // Unicode spaces (Zs) at either end; controls such as tabs are refused below. Not trim(),
+        // which works on bytes and would cut multi-byte characters.
         $text = (string) preg_replace('/^\p{Zs}+|\p{Zs}+\z/u', '', $normal);
+        $problem = self::problem($text, $maxLength);
+
+        return $problem === null ? [$text, null] : [null, $problem];
+    }
+
+    /**
+     * Whether stored text is what clean() would have accepted and returned. Needs no intl: NFC
+     * isn't checked again, as normalisation changes how text is encoded, never what it shows.
+     */
+    public static function isClean(mixed $value, int $maxLength): bool
+    {
+        return is_string($value) && mb_check_encoding($value, 'UTF-8')
+            && preg_match('/^\p{Zs}|\p{Zs}\z/u', $value) === 0
+            && self::problem($value, $maxLength) === null;
+    }
+
+    private static function problem(string $text, int $maxLength): ?string
+    {
+        if (preg_match(self::REFUSED, $text) === 1) {
+            return 'must not contain control, direction, invisible or unassigned characters';
+        }
         if ($text === '') {
-            return [null, 'must not be empty'];
+            return 'must not be empty';
         }
         if (preg_match(self::VISIBLE, $text) !== 1) {
-            return [null, 'must contain at least one visible character'];
+            return 'must contain at least one visible character';
         }
         if (mb_strlen($text, 'UTF-8') > $maxLength) {
-            return [null, "must be at most {$maxLength} characters"];
+            return "must be at most {$maxLength} characters";
         }
 
-        return [$text, null];
+        return null;
     }
 }

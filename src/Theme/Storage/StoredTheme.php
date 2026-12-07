@@ -5,6 +5,8 @@ namespace ChitChat\Theme\Storage;
 
 use ChitChat\Theme\Package\ThemePackageLimits;
 use ChitChat\Theme\Package\ThemePackageValidator;
+use ChitChat\Theme\Package\ThemeText;
+use ChitChat\Theme\Package\ThemeUrl;
 use ChitChat\Theme\ThemeAssets;
 use ChitChat\Theme\ThemeFooter;
 use ChitChat\Theme\ThemeHeader;
@@ -17,9 +19,13 @@ use UnexpectedValueException;
  * The active installation theme as the pages and the generated stylesheet use it (#462 PR 4),
  * read back from the stored manifest. Every value is checked again on the way in, so a
  * hand-edited row can't put anything into a page or the stylesheet that the validator wouldn't
- * have let through: anything unexpected throws, and the caller falls back to Lantern.
+ * have let through: typed values against their ranges, text against the package's text rules
+ * and lengths (ThemeText::isClean), addresses against its address rules (ThemeUrl), file paths
+ * against the archive's names. Anything unexpected throws, and the caller falls back to Lantern.
  *
- * This needs no PHP extension beyond the core: pages read it on every request.
+ * Files are numbered as ThemeManifest stores them: each path once, by first use.
+ *
+ * This needs no PHP extension beyond the core and mbstring: pages read it on every request.
  */
 final class StoredTheme
 {
@@ -28,12 +34,15 @@ final class StoredTheme
     private const CASES = ['none', 'uppercase'];
     private const FALLBACKS = ['sans-serif', 'serif', 'monospace'];
     private const RADII = ['radius-1', 'radius-2', 'radius-field', 'radius-bubble', 'radius-sheet', 'radius-pill'];
+    private const FONT_ID = '/^[a-z][a-z0-9-]{0,19}\z/';
+    private const FONT_PATH = '/^fonts\/[a-z0-9][a-z0-9._-]*\.woff2\z/';
+    private const LICENSE_PATH = '/^(?:fonts|licenses)\/[a-z0-9][a-z0-9._-]*\.txt\z/';
 
     /**
      * @param non-empty-list<'light'|'dark'> $modes
      * @param array<string, array<string, string>> $colors mode => role => #rrggbb
      * @param array<string, array{font?: int, weight?: int, case?: string, tracking?: float}> $type font is the 1-based font number
-     * @param list<array{family: string, fallback: string, files: list<array{ordinal: int, min: int, max: int}>}> $fonts the family is for the admin card only, never the stylesheet
+     * @param list<array{family: string, fallback: string, files: list<array{ordinal: int, min: int, max: int}>, license: int}> $fonts file ordinals and the licence number are the stored files' numbers; the family is for the admin card only, never the stylesheet
      * @param array<string, float|string> $shape
      */
     private function __construct(
@@ -85,24 +94,47 @@ final class StoredTheme
 
         $fonts = [];
         $fontIds = [];
-        $fileOrdinal = 0;
+        $fontFiles = [];
+        $licences = [];
+        $uses = 0;
         foreach (self::list($manifest['fonts'] ?? []) as $font) {
             $font = self::map($font);
-            $fontIds[self::string($font['id'] ?? null)] = count($fonts) + 1;
+            $id = $font['id'] ?? null;
+            if (!is_string($id) || preg_match(self::FONT_ID, $id) !== 1 || isset($fontIds[$id])) {
+                throw new UnexpectedValueException('Invalid font id.');
+            }
+            $fontIds[$id] = count($fonts) + 1;
             $fallback = $font['fallback'] ?? null;
             if (!in_array($fallback, self::FALLBACKS, true)) {
                 throw new UnexpectedValueException('Invalid font fallback.');
             }
             $files = [];
             foreach (self::list($font['files'] ?? null) as $file) {
-                $weight = self::map($file)['weight'] ?? null;
-                [$min, $max] = is_array($weight) ? array_values($weight) + [null, null] : [$weight, $weight];
-                $files[] = ['ordinal' => ++$fileOrdinal, 'min' => self::weight($min), 'max' => self::weight($max)];
+                $file = self::map($file);
+                $path = self::path($file['file'] ?? null, self::FONT_PATH);
+                $weight = $file['weight'] ?? null;
+                if (is_array($weight) && (!array_is_list($weight) || count($weight) !== 2)) {
+                    throw new UnexpectedValueException('Invalid weight range.');
+                }
+                [$min, $max] = is_array($weight) ? [self::weight($weight[0]), self::weight($weight[1])] : [self::weight($weight), self::weight($weight)];
+                if ($min > $max) {
+                    throw new UnexpectedValueException('Reversed weight range.');
+                }
+                if (!isset($fontFiles[$path])) {
+                    $fontFiles[$path] = count($fontFiles) + 1;
+                }
+                $files[] = ['ordinal' => $fontFiles[$path], 'min' => $min, 'max' => $max];
+                ++$uses;
             }
-            if ($files === [] || $fileOrdinal > ThemePackageLimits::FONT_FILES) {
+            if ($files === [] || $uses > ThemePackageLimits::FONT_FILES) {
                 throw new UnexpectedValueException('Invalid font files.');
             }
-            $fonts[] = ['family' => self::string($font['family'] ?? null), 'fallback' => $fallback, 'files' => $files];
+            $licence = self::path($font['license'] ?? null, self::LICENSE_PATH);
+            if (!isset($licences[$licence])) {
+                $licences[$licence] = count($licences) + 1;
+            }
+            $fonts[] = ['family' => self::text($font['family'] ?? null, ThemePackageLimits::FAMILY_LENGTH), 'fallback' => $fallback,
+                'files' => $files, 'license' => $licences[$licence]];
         }
         if (count($fonts) > ThemePackageLimits::FONTS) {
             throw new UnexpectedValueException('Too many fonts.');
@@ -160,25 +192,32 @@ final class StoredTheme
             $value = self::map($manifest['header']);
             $header = new ThemeHeader(
                 ThemeAssets::markUrl($revision),
-                self::string($value['alt'] ?? null),
-                self::string($value['href'] ?? null),
-                isset($value['link']) ? self::link($value['link']) : null,
+                self::text($value['alt'] ?? null, ThemePackageLimits::LABEL_LENGTH),
+                self::url($value['href'] ?? null),
+                isset($value['link']) ? self::link($value['link'], ThemePackageLimits::HEADER_LINK_LABEL_LENGTH, false) : null,
             );
         }
         $footer = null;
         if (isset($manifest['footer'])) {
             $value = self::map($manifest['footer']);
+            $links = self::list($value['links'] ?? []);
+            if (count($links) > ThemePackageLimits::FOOTER_LINKS) {
+                throw new UnexpectedValueException('Too many footer links.');
+            }
             $footer = new ThemeFooter(
-                self::string($value['lead'] ?? null),
-                self::link($value['parent'] ?? null),
-                isset($value['note']) ? self::string($value['note']) : null,
-                array_map(self::link(...), self::list($value['links'] ?? [])),
+                self::text($value['lead'] ?? null, ThemePackageLimits::LABEL_LENGTH),
+                self::link($value['parent'] ?? null, ThemePackageLimits::LABEL_LENGTH, false),
+                isset($value['note']) ? self::text($value['note'], ThemePackageLimits::NOTE_LENGTH) : null,
+                array_map(static fn (mixed $link): ThemeLink => self::link($link, ThemePackageLimits::LABEL_LENGTH, true), $links),
             );
         }
-        $eyebrow = isset($manifest['sign_in']) ? self::string(self::map($manifest['sign_in'])['eyebrow'] ?? null) : null;
+        $eyebrow = isset($manifest['sign_in'])
+            ? self::text(self::map($manifest['sign_in'])['eyebrow'] ?? null, ThemePackageLimits::EYEBROW_LENGTH)
+            : null;
 
-        return new self($revision, self::string($manifest['name'] ?? null), self::string($manifest['version'] ?? null),
-            isset($manifest['about']) ? self::string($manifest['about']) : null,
+        return new self($revision, self::text($manifest['name'] ?? null, ThemePackageLimits::NAME_LENGTH),
+            self::text($manifest['version'] ?? null, ThemePackageLimits::VERSION_LENGTH),
+            isset($manifest['about']) ? self::text($manifest['about'], ThemePackageLimits::ABOUT_LENGTH) : null,
             $modes, $colors, $type, $fonts, $shape, $switches, $header, $footer, $eyebrow);
     }
 
@@ -195,7 +234,8 @@ final class StoredTheme
 
     private static function weight(mixed $value): int
     {
-        if (!is_int($value) || $value < ThemePackageLimits::WEIGHT_MIN || $value > ThemePackageLimits::WEIGHT_MAX) {
+        if (!is_int($value) || $value < ThemePackageLimits::WEIGHT_MIN || $value > ThemePackageLimits::WEIGHT_MAX
+            || $value % ThemePackageLimits::WEIGHT_STEP !== 0) {
             throw new UnexpectedValueException('Invalid weight.');
         }
 
@@ -216,17 +256,40 @@ final class StoredTheme
         return is_string($value) && $value !== '' ? $value : throw new UnexpectedValueException('Invalid text.');
     }
 
+    /** Text as the validator accepted it: its text rules and length. */
+    private static function text(mixed $value, int $maxLength): string
+    {
+        return ThemeText::isClean($value, $maxLength) && is_string($value) ? $value : throw new UnexpectedValueException('Invalid text.');
+    }
+
+    private static function url(mixed $value): string
+    {
+        return ThemeUrl::problem($value) === null && is_string($value) ? $value : throw new UnexpectedValueException('Invalid address.');
+    }
+
+    /** A file path as the archive accepts it, and as stored. */
+    private static function path(mixed $value, string $pattern): string
+    {
+        return is_string($value) && strlen($value) <= ThemePackageLimits::ENTRY_NAME_LENGTH && preg_match($pattern, $value) === 1
+            && !str_contains($value, '..')
+            ? $value
+            : throw new UnexpectedValueException('Invalid file path.');
+    }
+
     private static function bool(mixed $value): bool
     {
         return is_bool($value) ? $value : throw new UnexpectedValueException('Invalid switch.');
     }
 
-    private static function link(mixed $value): ThemeLink
+    private static function link(mixed $value, int $labelLength, bool $withLang): ThemeLink
     {
         $value = self::map($value);
+        $lang = $value['lang'] ?? null;
+        if ($lang !== null && (!$withLang || ThemeUrl::langProblem($lang) !== null || !is_string($lang))) {
+            throw new UnexpectedValueException('Invalid link language.');
+        }
 
-        return new ThemeLink(self::string($value['label'] ?? null), self::string($value['href'] ?? null),
-            isset($value['lang']) ? self::string($value['lang']) : null);
+        return new ThemeLink(self::text($value['label'] ?? null, $labelLength), self::url($value['href'] ?? null), $lang);
     }
 
     /** @return array<string, mixed> */

@@ -60,7 +60,7 @@ final class ThemeStorageTest extends DatabaseTestCase
         self::assertSame(['display' => 1, 'body' => 2, 'machine' => 3], $summary['font_roles']);
         self::assertSame(['alt' => 'Harbour Collective'], $summary['header']);
         $revision = $summary['revision'];
-        self::assertSame(['number' => 3, 'family' => 'Harbour Mono', 'license_url' => '/installation-theme-license.php?revision=' . $revision . '&font=3'], $summary['fonts'][2]);
+        self::assertSame(['number' => 3, 'family' => 'Harbour Mono', 'license_url' => '/installation-theme-license.php?revision=' . $revision . '&license=3'], $summary['fonts'][2]);
         self::assertSame($revision, $this->setting());
         self::assertSame(1, $this->rows('installation_themes'));
         self::assertSame(7, $this->rows('installation_theme_files'));
@@ -210,25 +210,54 @@ final class ThemeStorageTest extends DatabaseTestCase
         self::assertSame($revision, ThemeManifest::fromPackage($package)->revision);
     }
 
+    public function testALicenceAndAFontFileSharedByTwoFontsAreStoredOnce(): void
+    {
+        // One OFL for two fonts, and a font file both use (#478 review): this was a 500.
+        $manifest = HarbourTheme::manifest();
+        $manifest['fonts'][1]['license'] = $manifest['fonts'][0]['license'];
+        $manifest['fonts'][1]['files'][] = ['file' => 'fonts/harbour-sans-700.woff2', 'weight' => 800];
+        $files = HarbourTheme::files();
+        unset($files['fonts/ofl-harbour-text.txt']);
+        $service = $this->service();
+
+        $summary = $service->upload($this->root, $this->file(HarbourTheme::zip($manifest, $files)), '127.0.0.1')['installation_theme'];
+
+        self::assertIsArray($summary);
+        $revision = $summary['revision'];
+        self::assertSame(4, (int) $this->pdo->query("SELECT count(*) FROM installation_theme_files WHERE kind = 'font'")->fetchColumn());
+        self::assertSame(2, (int) $this->pdo->query("SELECT count(*) FROM installation_theme_files WHERE kind = 'license'")->fetchColumn());
+        self::assertSame(['/installation-theme-license.php?revision=' . $revision . '&license=1', '/installation-theme-license.php?revision=' . $revision . '&license=1',
+            '/installation-theme-license.php?revision=' . $revision . '&license=2'], array_column($summary['fonts'], 'license_url'));
+        $repository = new ThemeRepository($this->pdo);
+        self::assertSame($files['licenses/ofl-harbour-mono.txt'], $repository->file($revision, 'license', 2));
+        self::assertNull($repository->file($revision, 'license', 3));
+        self::assertSame($files['fonts/harbour-sans-700.woff2'], $repository->file($revision, 'font', 2));
+        self::assertNull($repository->file($revision, 'font', 5));
+        $package = ThemePackageValidator::validate($service->download($this->root)['bytes']);
+        self::assertSame($revision, ThemeManifest::fromPackage($package)->revision, 'The download is the same theme.');
+    }
+
     public function testTheTotalSizeIsHeldInsideTheTransaction(): void
     {
         $manifest = HarbourTheme::manifest();
         $files = [];
         for ($ordinal = 1; $ordinal <= 6; ++$ordinal) {
-            $files[] = new StoredFile('font', $ordinal, "fonts/f{$ordinal}.woff2", 400, 400, str_repeat('x', ThemePackageLimits::FONT_FILE_BYTES));
+            $files[] = new StoredFile('font', $ordinal, "fonts/f{$ordinal}.woff2", str_repeat('x', ThemePackageLimits::FONT_FILE_BYTES));
         }
         for ($ordinal = 1; $ordinal <= 3; ++$ordinal) {
-            $files[] = new StoredFile('license', $ordinal, "licenses/l{$ordinal}.txt", null, null, str_repeat('l', ThemePackageLimits::LICENSE_BYTES));
+            $files[] = new StoredFile('license', $ordinal, "licenses/l{$ordinal}.txt", str_repeat('l', ThemePackageLimits::LICENSE_BYTES));
         }
         $package = new StoredPackage($manifest, $files, str_repeat('m', ThemePackageLimits::MARK_BYTES));
         $repository = new ThemeRepository($this->pdo);
 
+        // Every row is within its own cap; only the database's total in the transaction catches it,
+        // as a refusal the upload answers with 422.
         $this->pdo->beginTransaction();
         try {
             $repository->activate($package, $repository->lockSettings(), $this->root->id);
             self::fail('A theme over the uncompressed cap must not be stored.');
-        } catch (RuntimeException $exception) {
-            self::assertStringContainsString('larger than a package may be', $exception->getMessage());
+        } catch (ThemePackageRefused $refused) {
+            self::assertSame('theme package: is larger than 8 MB once stored (theme.json, the mark as PNG and every font and licence count)', (string) $refused->problems[0]);
         } finally {
             $this->pdo->rollBack();
         }
@@ -239,7 +268,7 @@ final class ThemeStorageTest extends DatabaseTestCase
     {
         $this->pdo->exec("INSERT INTO installation_themes (revision, manifest) VALUES ('" . str_repeat('a', 64) . "', '{}')");
         $this->expectException(PDOException::class);
-        $statement = $this->pdo->prepare("INSERT INTO installation_theme_files (revision, ordinal, kind, path, min_weight, max_weight, bytes) VALUES (:revision, 1, 'font', 'fonts/a.woff2', 400, 400, :bytes)");
+        $statement = $this->pdo->prepare("INSERT INTO installation_theme_files (revision, ordinal, kind, path, bytes) VALUES (:revision, 1, 'font', 'fonts/a.woff2', :bytes)");
         $statement->bindValue(':revision', str_repeat('a', 64));
         $statement->bindValue(':bytes', str_repeat('x', ThemePackageLimits::FONT_FILE_BYTES + 1), \PDO::PARAM_LOB);
         $statement->execute();

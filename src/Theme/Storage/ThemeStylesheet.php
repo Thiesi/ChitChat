@@ -20,6 +20,12 @@ use UnexpectedValueException;
  */
 final class ThemeStylesheet
 {
+    /**
+     * The generator's version, part of the stylesheet's address. Browsers cache the stylesheet
+     * as immutable, so bump this whenever a release changes what render() writes.
+     */
+    public const VERSION = 1;
+
     private const FALLBACK_STACKS = [
         'sans-serif' => 'ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
         'serif' => 'ui-serif, Georgia, Cambria, "Times New Roman", serif',

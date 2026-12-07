@@ -4,6 +4,8 @@ declare(strict_types=1);
 namespace ChitChat\Theme\Storage;
 
 use ChitChat\Theme\Package\ThemePackageLimits;
+use ChitChat\Theme\Package\ThemePackageRefused;
+use ChitChat\Theme\Package\ThemeProblem;
 use JsonException;
 use PDO;
 use RuntimeException;
@@ -87,6 +89,7 @@ SQL);
      * after lockSettings().
      *
      * @return bool whether the theme changed (false for the same package again)
+     * @throws ThemePackageRefused when the theme as stored is larger than a package may be
      */
     public function activate(StoredPackage $package, ?string $previous, int $actorId): bool
     {
@@ -97,9 +100,6 @@ SQL);
 
             return false;
         }
-        if ($package->bytes() > ThemePackageLimits::ARCHIVE_UNCOMPRESSED_BYTES) {
-            throw new RuntimeException('The theme is larger than a package may be.');
-        }
         $insert = $this->pdo->prepare('INSERT INTO installation_themes (revision, manifest, mark_png, uploaded_by) VALUES (:revision, CAST(:manifest AS jsonb), :mark, :actor)');
         $insert->bindValue(':revision', $package->revision);
         $insert->bindValue(':manifest', StoredPackage::json($package->manifest));
@@ -107,20 +107,20 @@ SQL);
         $insert->bindValue(':actor', $actorId, PDO::PARAM_INT);
         $insert->execute();
         $file = $this->pdo->prepare(<<<'SQL'
-INSERT INTO installation_theme_files (revision, ordinal, kind, path, min_weight, max_weight, bytes)
-VALUES (:revision, :ordinal, :kind, :path, :min, :max, :bytes)
+INSERT INTO installation_theme_files (revision, ordinal, kind, path, bytes)
+VALUES (:revision, :ordinal, :kind, :path, :bytes)
 SQL);
         foreach ($package->files as $stored) {
             $file->bindValue(':revision', $package->revision);
             $file->bindValue(':ordinal', $stored->ordinal, PDO::PARAM_INT);
             $file->bindValue(':kind', $stored->kind);
             $file->bindValue(':path', $stored->path);
-            $file->bindValue(':min', $stored->minWeight, $stored->minWeight === null ? PDO::PARAM_NULL : PDO::PARAM_INT);
-            $file->bindValue(':max', $stored->maxWeight, $stored->maxWeight === null ? PDO::PARAM_NULL : PDO::PARAM_INT);
             $file->bindValue(':bytes', $stored->bytes, PDO::PARAM_LOB);
             $file->execute();
         }
-        // The total across rows, which no CHECK can see: the database's own count, in this transaction.
+        // The total across rows, which no CHECK can see: the database's own count, in this
+        // transaction. The re-serialised theme.json and the re-encoded mark can make it larger
+        // than the uploaded package was.
         $total = $this->pdo->prepare(<<<'SQL'
 SELECT octet_length(t.manifest::text) + COALESCE(octet_length(t.mark_png), 0)
      + COALESCE((SELECT SUM(octet_length(f.bytes)) FROM installation_theme_files f WHERE f.revision = t.revision), 0)
@@ -128,7 +128,9 @@ FROM installation_themes t WHERE t.revision = :revision
 SQL);
         $total->execute(['revision' => $package->revision]);
         if ((int) $total->fetchColumn() > ThemePackageLimits::ARCHIVE_UNCOMPRESSED_BYTES) {
-            throw new RuntimeException('The stored theme is larger than a package may be.');
+            throw new ThemePackageRefused([new ThemeProblem('theme package', 'is larger than '
+                . intdiv(ThemePackageLimits::ARCHIVE_UNCOMPRESSED_BYTES, 1024 * 1024)
+                . ' MB once stored (theme.json, the mark as PNG and every font and licence count)')]);
         }
         $this->point($package->revision, $actorId);
         $this->delete($previous);
@@ -188,13 +190,11 @@ SQL);
             return null;
         }
         $files = [];
-        $statement = $this->pdo->prepare('SELECT kind, ordinal, path, min_weight, max_weight, bytes FROM installation_theme_files WHERE revision = :revision ORDER BY kind, ordinal');
+        $statement = $this->pdo->prepare('SELECT kind, ordinal, path, bytes FROM installation_theme_files WHERE revision = :revision ORDER BY kind, ordinal');
         $statement->execute(['revision' => $row['revision']]);
         foreach ($statement->fetchAll(PDO::FETCH_ASSOC) as $file) {
             $kind = $file['kind'] === 'font' ? 'font' : 'license';
             $files[] = new StoredFile($kind, (int) $file['ordinal'], (string) $file['path'],
-                $file['min_weight'] === null ? null : (int) $file['min_weight'],
-                $file['max_weight'] === null ? null : (int) $file['max_weight'],
                 self::bytes($file['bytes']) ?? throw new RuntimeException('A stored theme file is unreadable.'));
         }
 

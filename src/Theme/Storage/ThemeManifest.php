@@ -13,9 +13,10 @@ use ChitChat\Theme\ThemeLink;
  * the parsed values in the package format, the font and licence files in manifest order, and
  * the re-encoded mark. Nothing is copied from the uploaded theme.json text.
  *
- * Files are numbered in manifest order: font files 1–6 across the fonts, licences 1–3 by font.
- * StoredTheme numbers them the same way when it reads the manifest back, so the served
- * addresses carry those numbers and never a name from the package. The mark is always PNG
+ * Each file is stored once and numbered by first use in the manifest: font files 1–6 across
+ * the fonts, licences 1–3 (one OFL for a regular and an italic font is common). StoredTheme
+ * numbers them the same way when it reads the manifest back, so the served addresses carry
+ * those numbers and never a name from the package. The mark is always PNG
  * after re-encoding, so its path becomes images/{name}.png.
  *
  * Keys are written in a fixed order (modes, colour roles, type roles, radii), so the revision
@@ -56,16 +57,23 @@ final class ThemeManifest
             }
         }
         $files = [];
-        $fontFile = 0;
         if ($package->fonts !== []) {
             $manifest['fonts'] = [];
-            foreach ($package->fonts as $index => $font) {
+            $fontFiles = [];
+            $licences = [];
+            foreach ($package->fonts as $font) {
                 $entries = [];
                 foreach ($font->files as $file) {
-                    $files[] = new StoredFile('font', ++$fontFile, $file->path, $file->minWeight, $file->maxWeight, $file->bytes);
+                    if (!isset($fontFiles[$file->path])) {
+                        $fontFiles[$file->path] = count($fontFiles) + 1;
+                        $files[] = new StoredFile('font', $fontFiles[$file->path], $file->path, $file->bytes);
+                    }
                     $entries[] = ['file' => $file->path, 'weight' => $file->minWeight === $file->maxWeight ? $file->minWeight : [$file->minWeight, $file->maxWeight]];
                 }
-                $files[] = new StoredFile('license', $index + 1, $font->licensePath, null, null, $font->license);
+                if (!isset($licences[$font->licensePath])) {
+                    $licences[$font->licensePath] = count($licences) + 1;
+                    $files[] = new StoredFile('license', $licences[$font->licensePath], $font->licensePath, $font->license);
+                }
                 $manifest['fonts'][] = ['id' => $font->id, 'family' => $font->family, 'fallback' => $font->fallback,
                     'files' => $entries, 'license' => $font->licensePath];
             }

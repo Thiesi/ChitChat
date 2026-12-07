@@ -9,6 +9,7 @@ use ChitChat\Tests\Support\HarbourTheme;
 use ChitChat\Tests\Support\PhpHttpFixture;
 use ChitChat\Tests\Support\TemporaryPaths;
 use ChitChat\Theme\Package\ThemePackageValidator;
+use ChitChat\Theme\Storage\ThemeStylesheet;
 use CURLFile;
 
 /**
@@ -65,7 +66,7 @@ final class ThemeHttpTest extends DatabaseTestCase
             PhpHttpFixture::waitUntilReady($process, $address, $log);
 
             // No theme: nothing is served and pages carry no link.
-            self::assertSame(404, $this->request('public', '/installation-theme-css.php?revision=' . self::STALE)['status']);
+            self::assertSame(404, $this->request('public', '/installation-theme-css.php?revision=' . self::STALE . '&v=1')['status']);
             $page = $this->request('public', '/');
             self::assertSame(200, $page['status']);
             self::assertStringNotContainsString('installation-theme', $page['body']);
@@ -107,14 +108,15 @@ final class ThemeHttpTest extends DatabaseTestCase
             self::assertSame('Harbour', $this->json($this->request('root', $admin . 'get.php'))['installation_theme']['name']);
 
             // The four endpoints.
-            $css = $this->request('public', '/installation-theme-css.php?revision=' . $revision);
+            $cssUrl = '/installation-theme-css.php?revision=' . $revision . '&v=' . ThemeStylesheet::VERSION;
+            $css = $this->request('public', $cssUrl);
             self::assertSame(200, $css['status']);
             self::assertSame('text/css; charset=utf-8', $css['headers']['content-type']);
             self::assertStringContainsString('--ground: #0b0d10;', $css['body']);
             $font = $this->request('public', '/installation-theme-font.php?revision=' . $revision . '&file=1');
             self::assertSame('font/woff2', $font['headers']['content-type']);
             self::assertSame('wOF2', substr($font['body'], 0, 4));
-            $licence = $this->request('public', '/installation-theme-license.php?revision=' . $revision . '&font=3');
+            $licence = $this->request('public', '/installation-theme-license.php?revision=' . $revision . '&license=3');
             self::assertSame('text/plain; charset=utf-8', $licence['headers']['content-type']);
             self::assertSame("Fictional licence for the Harbour test fonts.\n", $licence['body']);
             $mark = $this->request('public', '/installation-theme-mark.php?revision=' . $revision);
@@ -127,30 +129,33 @@ final class ThemeHttpTest extends DatabaseTestCase
                 self::assertSame('same-origin', $response['headers']['cross-origin-resource-policy']);
                 self::assertSame('public, max-age=31536000, immutable', $response['headers']['cache-control']);
                 self::assertArrayNotHasKey('set-cookie', $response['headers']);
-                self::assertSame(304, $this->request('public', '/installation-theme-css.php?revision=' . $revision, null,
-                    ['If-None-Match' => $css['headers']['etag']])['status']);
+                self::assertSame(304, $this->request('public', $cssUrl, null, ['If-None-Match' => $css['headers']['etag']])['status']);
             }
             $head = $this->request('public', '/installation-theme-font.php?revision=' . $revision . '&file=1', null, ['X-Test-Head' => '1']);
             self::assertSame('', $head['body']);
             self::assertSame(strlen($font['body']), (int) $head['headers']['content-length']);
             foreach (['/installation-theme-font.php?revision=' . $revision . '&file=7', '/installation-theme-font.php?revision=' . $revision . '&file=01',
-                '/installation-theme-font.php?revision=' . $revision, '/installation-theme-license.php?revision=' . $revision . '&font=4',
-                '/installation-theme-css.php?revision=' . strtoupper($revision), '/installation-theme-css.php?revision=' . $revision . '%0A',
-                '/installation-theme-css.php?revision=' . self::STALE, '/installation-theme-mark.php'] as $missing) {
+                '/installation-theme-font.php?revision=' . $revision, '/installation-theme-license.php?revision=' . $revision . '&license=4',
+                '/installation-theme-license.php?revision=' . $revision . '&font=3',
+                '/installation-theme-css.php?revision=' . strtoupper($revision) . '&v=1', '/installation-theme-css.php?revision=' . $revision . '%0A&v=1',
+                '/installation-theme-css.php?revision=' . self::STALE . '&v=1', '/installation-theme-mark.php',
+                // Another generator version's stylesheet is stale too.
+                '/installation-theme-css.php?revision=' . $revision, '/installation-theme-css.php?revision=' . $revision . '&v=0',
+                '/installation-theme-css.php?revision=' . $revision . '&v=' . (ThemeStylesheet::VERSION + 1)] as $missing) {
                 $response = $this->request('public', $missing);
                 self::assertSame(404, $response['status'], $missing);
                 self::assertSame('no-store', $response['headers']['cache-control'], $missing);
             }
-            self::assertSame(405, $this->request('public', '/installation-theme-css.php?revision=' . $revision, ['x' => 1])['status']);
+            self::assertSame(405, $this->request('public', $cssUrl, ['x' => 1])['status']);
 
             // Pages: the stylesheet right after tokens.css, the switches and the dark-only mode.
             $page = $this->request('public', '/');
-            self::assertMatchesRegularExpression('#<link rel="stylesheet" href="/assets/css/tokens\.css">\R  <link rel="stylesheet" href="/installation-theme-css\.php\?revision=' . $revision . '">#', $page['body']);
+            self::assertMatchesRegularExpression('#<link rel="stylesheet" href="/assets/css/tokens\.css">\R  <link rel="stylesheet" href="/installation-theme-css\.php\?revision=' . $revision . '&amp;v=' . ThemeStylesheet::VERSION . '">#', $page['body']);
             self::assertStringContainsString(' data-theme-modes="dark"', $page['body']);
             self::assertStringContainsString('data-presence-style="lamp"', $page['body']);
             self::assertStringContainsString('/installation-theme-mark.php?revision=' . $revision, $page['body']);
             self::assertSame('no-store', $page['headers']['cache-control']);
-            self::assertStringContainsString("/installation-theme-css.php?revision={$revision}", $this->request('public', '/privacy.php')['body']);
+            self::assertStringContainsString("/installation-theme-css.php?revision={$revision}&amp;v=", $this->request('public', '/privacy.php')['body']);
 
             // The download: the live package, for Super-Administrators only.
             $download = $this->request('root', $admin . 'download.php');
@@ -163,7 +168,7 @@ final class ThemeHttpTest extends DatabaseTestCase
 
             // Removal: Lantern again, and the old revision is gone.
             self::assertSame(200, $this->request('root', $admin . 'remove.php', [])['status']);
-            self::assertSame(404, $this->request('public', '/installation-theme-css.php?revision=' . $revision)['status']);
+            self::assertSame(404, $this->request('public', $cssUrl)['status']);
             self::assertStringNotContainsString('installation-theme', $this->request('public', '/')['body']);
             self::assertSame(404, $this->request('root', $admin . 'download.php')['status']);
         } finally {

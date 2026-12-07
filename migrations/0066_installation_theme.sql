@@ -17,15 +17,11 @@ CREATE TABLE installation_theme_files (
     ordinal smallint NOT NULL CHECK (ordinal BETWEEN 1 AND 6),
     kind text NOT NULL CHECK (kind IN ('font', 'license')),
     path text NOT NULL CHECK (path ~ '^(fonts|licenses)/[a-z0-9][a-z0-9._-]*$' AND length(path) <= 120),
-    min_weight smallint CHECK (min_weight BETWEEN 100 AND 900),
-    max_weight smallint CHECK (max_weight BETWEEN 100 AND 900),
     bytes bytea NOT NULL,
     PRIMARY KEY (revision, kind, ordinal),
     UNIQUE (revision, path),
-    CHECK ((kind = 'font' AND min_weight IS NOT NULL AND max_weight IS NOT NULL AND min_weight <= max_weight
-            AND octet_length(bytes) BETWEEN 1 AND 1048576)
-        OR (kind = 'license' AND min_weight IS NULL AND max_weight IS NULL AND ordinal <= 3
-            AND octet_length(bytes) BETWEEN 1 AND 102400))
+    CHECK ((kind = 'font' AND path LIKE '%.woff2' AND octet_length(bytes) BETWEEN 1 AND 1048576)
+        OR (kind = 'license' AND path LIKE '%.txt' AND ordinal <= 3 AND octet_length(bytes) BETWEEN 1 AND 102400))
 );
 
 ALTER TABLE system_settings ADD COLUMN installation_theme_revision text

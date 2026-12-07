@@ -3,6 +3,8 @@
 declare(strict_types=1);
 namespace ChitChat\Theme;
 
+use ChitChat\Theme\Storage\ThemeStylesheet;
+
 /**
  * The addresses an installation theme is served from (#462 PR 4), all keyed by its revision,
  * and the stylesheet link every page prints right after tokens.css. Each address carries only
@@ -24,12 +26,13 @@ final class ThemeAssets
 
         return $revision === null || preg_match('/^[0-9a-f]{64}\z/', $revision) !== 1
             ? ''
-            : '<link rel="stylesheet" href="' . self::stylesheetUrl($revision) . '">';
+            : '<link rel="stylesheet" href="' . htmlspecialchars(self::stylesheetUrl($revision), ENT_QUOTES | ENT_HTML5, 'UTF-8') . '">';
     }
 
-    public static function stylesheetUrl(string $revision): string
+    /** Also keyed by the generator's version: the stylesheet is cached as immutable. */
+    public static function stylesheetUrl(string $revision, int $version = ThemeStylesheet::VERSION): string
     {
-        return '/installation-theme-css.php?revision=' . $revision;
+        return '/installation-theme-css.php?revision=' . $revision . '&v=' . $version;
     }
 
     public static function fontUrl(string $revision, int $file): string
@@ -42,8 +45,8 @@ final class ThemeAssets
         return '/installation-theme-mark.php?revision=' . $revision;
     }
 
-    public static function licenseUrl(string $revision, int $font): string
+    public static function licenseUrl(string $revision, int $license): string
     {
-        return '/installation-theme-license.php?revision=' . $revision . '&font=' . $font;
+        return '/installation-theme-license.php?revision=' . $revision . '&license=' . $license;
     }
 }

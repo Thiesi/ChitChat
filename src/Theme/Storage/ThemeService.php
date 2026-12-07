@@ -166,7 +166,7 @@ final readonly class ThemeService
         }
         $fonts = [];
         foreach ($theme->fonts as $index => $font) {
-            $fonts[] = ['number' => $index + 1, 'family' => $font['family'], 'license_url' => ThemeAssets::licenseUrl($theme->revision, $index + 1)];
+            $fonts[] = ['number' => $index + 1, 'family' => $font['family'], 'license_url' => ThemeAssets::licenseUrl($theme->revision, $font['license'])];
         }
 
         return [

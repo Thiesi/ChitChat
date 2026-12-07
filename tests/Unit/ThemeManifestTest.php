@@ -10,6 +10,7 @@ use ChitChat\Theme\Storage\StoredFile;
 use ChitChat\Theme\Storage\StoredPackage;
 use ChitChat\Theme\Storage\StoredTheme;
 use ChitChat\Theme\Storage\ThemeManifest;
+use ChitChat\Theme\Storage\ThemeStylesheet;
 use PHPUnit\Framework\TestCase;
 
 /** A validated package turned into what is stored, and back into a package (#462 PR 4). */
@@ -102,6 +103,30 @@ final class ThemeManifestTest extends TestCase
             ThemeManifest::fromPackage(ThemePackageValidator::validate(HarbourTheme::zip()))->revision,
             ThemeManifest::fromPackage(ThemePackageValidator::validate(HarbourTheme::zip(array_reverse($manifest, true))))->revision,
         );
+    }
+
+    public function testAFileSharedByTwoFontsIsStoredOnceAndBothUseIt(): void
+    {
+        // One OFL for a regular and an italic font, and a font file used by both (#478 review).
+        $manifest = HarbourTheme::manifest();
+        $manifest['fonts'][1]['license'] = $manifest['fonts'][0]['license'];
+        $manifest['fonts'][1]['files'][] = ['file' => 'fonts/harbour-sans-700.woff2', 'weight' => 800];
+        $files = HarbourTheme::files();
+        unset($files['fonts/ofl-harbour-text.txt']);
+
+        $stored = ThemeManifest::fromPackage(ThemePackageValidator::validate(HarbourTheme::zip($manifest, $files)));
+
+        self::assertSame(
+            ['font 1 fonts/harbour-sans-600.woff2', 'font 2 fonts/harbour-sans-700.woff2', 'license 1 fonts/ofl-harbour-sans.txt',
+                'font 3 fonts/harbour-text-variable.woff2', 'font 4 fonts/harbour-mono-400.woff2', 'license 2 licenses/ofl-harbour-mono.txt'],
+            array_map(static fn (StoredFile $file): string => "{$file->kind} {$file->ordinal} {$file->path}", $stored->files),
+        );
+        $theme = StoredTheme::read($stored->revision, $stored->manifest, true);
+        self::assertSame([['ordinal' => 3, 'min' => 100, 'max' => 900], ['ordinal' => 2, 'min' => 800, 'max' => 800]], $theme->fonts[1]['files']);
+        self::assertSame([1, 1, 2], array_column($theme->fonts, 'license'));
+        $css = ThemeStylesheet::render($theme);
+        self::assertSame(2, substr_count($css, '&file=2")'), 'Both fonts load the shared file.');
+        self::assertStringNotContainsString('&file=5', $css);
     }
 
     public function testAPackageWithoutOptionalPartsStoresNoFilesAndNoMark(): void

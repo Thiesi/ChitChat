@@ -46,7 +46,7 @@ final class ThemeAssetResponse
                 'css' => ['text/css; charset=utf-8', self::stylesheet($repository, $revision)],
                 'font' => ['font/woff2', $repository->file($revision, 'font', self::number('file', 6))],
                 'mark' => ['image/png', $repository->mark($revision)],
-                'license' => ['text/plain; charset=utf-8', $repository->file($revision, 'license', self::number('font', 3))],
+                'license' => ['text/plain; charset=utf-8', $repository->file($revision, 'license', self::number('license', 3))],
             };
             if ($bytes === null) {
                 self::missing();
@@ -82,6 +82,10 @@ final class ThemeAssetResponse
 
     private static function stylesheet(ThemeRepository $repository, string $revision): ?string
     {
+        // Another generator version's address is stale too: it was cached as immutable.
+        if (($_GET['v'] ?? null) !== (string) ThemeStylesheet::VERSION) {
+            return null;
+        }
         $theme = $repository->active();
 
         return $theme !== null && hash_equals($theme->revision, $revision) ? ThemeStylesheet::render($theme) : null;

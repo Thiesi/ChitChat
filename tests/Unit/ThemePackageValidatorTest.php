@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use ChitChat\Theme\Package\ThemeContrast;
 use ChitChat\Theme\Package\ThemePackage;
+use ChitChat\Theme\Package\ThemePackageLimits;
 use ChitChat\Theme\Package\ThemePackageRefused;
 use ChitChat\Theme\Package\ThemePackageValidator;
 use ChitChat\Tests\Support\TestScratch;
@@ -531,6 +532,23 @@ final class ThemePackageValidatorTest extends TestCase
         $manifest['footer']['links'][0]['href'] = 'https://xn--hrbour-bua.example/impressum/';
 
         self::assertSame('https://xn--hrbour-bua.example/impressum/', ThemePackageValidator::validate(self::zip($manifest, self::files()))->footer?->links[0]->href);
+    }
+
+    public function testAnEntryNameIsHeldToTheStoredPathCap(): void
+    {
+        // The stored path's cap applies at upload, so it never fails in the database (#478 review).
+        $fits = 'fonts/' . str_repeat('a', ThemePackageLimits::ENTRY_NAME_LENGTH - 12) . '.woff2';
+        $long = 'fonts/' . str_repeat('a', ThemePackageLimits::ENTRY_NAME_LENGTH - 11) . '.woff2';
+        self::assertSame(ThemePackageLimits::ENTRY_NAME_LENGTH, strlen($fits));
+        $manifest = self::manifest();
+        $files = self::files();
+        unset($files['fonts/harbour-mono-400.woff2']);
+
+        $manifest['fonts'][2]['files'][0]['file'] = $fits;
+        self::assertSame($fits, ThemePackageValidator::validate(self::zip($manifest, $files + [$fits => self::woff2()]))->fonts[2]->files[0]->path);
+        $manifest['fonts'][2]['files'][0]['file'] = $long;
+        $messages = array_map(static fn ($problem): string => (string) $problem, self::problemsFor(self::zip($manifest, $files + [$long => self::woff2()]), true));
+        self::assertNotEmpty(preg_grep('/^archive: fonts\/a+.*: must be at most 120 characters long, folder included\z/', $messages), implode("\n", $messages));
     }
 
     public function testAHostWithAPortIsAccepted(): void

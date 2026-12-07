@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ChitChat\Tests\Unit;
 
 use ChitChat\Tests\Support\HarbourTheme;
+use ChitChat\Theme\Package\ThemePackageLimits;
 use ChitChat\Theme\Storage\StoredTheme;
 use ChitChat\Theme\Storage\ThemeStylesheet;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -55,17 +56,19 @@ final class ThemeStylesheetTest extends TestCase
     public function testNoStringFromThePackageEverReachesTheStylesheet(): void
     {
         $hostile = '} body { display: none; } </style><script>x</script> url(https://evil.example/x) @import "y";';
+        // As much of it as each field's limit lets through: read-back holds text to the validator's rules.
+        $fit = static fn (int $limit): string => rtrim(mb_substr($hostile, 0, $limit));
         $manifest = HarbourTheme::manifest();
-        $manifest['name'] = $hostile;
-        $manifest['version'] = $hostile;
+        $manifest['name'] = $fit(ThemePackageLimits::NAME_LENGTH);
+        $manifest['version'] = $fit(ThemePackageLimits::VERSION_LENGTH);
         $manifest['about'] = $hostile;
-        $manifest['fonts'][0]['family'] = $hostile;
-        $manifest['header']['alt'] = $hostile;
-        $manifest['header']['link']['label'] = $hostile;
-        $manifest['footer']['lead'] = $hostile;
-        $manifest['footer']['note'] = $hostile;
-        $manifest['footer']['links'][0]['label'] = $hostile;
-        $manifest['sign_in']['eyebrow'] = $hostile;
+        $manifest['fonts'][0]['family'] = $fit(ThemePackageLimits::FAMILY_LENGTH);
+        $manifest['header']['alt'] = $fit(ThemePackageLimits::LABEL_LENGTH);
+        $manifest['header']['link']['label'] = $fit(ThemePackageLimits::HEADER_LINK_LABEL_LENGTH);
+        $manifest['footer']['lead'] = $fit(ThemePackageLimits::LABEL_LENGTH);
+        $manifest['footer']['note'] = $fit(ThemePackageLimits::NOTE_LENGTH);
+        $manifest['footer']['links'][0]['label'] = $fit(ThemePackageLimits::LABEL_LENGTH);
+        $manifest['sign_in']['eyebrow'] = $fit(ThemePackageLimits::EYEBROW_LENGTH);
 
         $css = ThemeStylesheet::render(StoredTheme::read(self::REVISION, $manifest, true));
 
@@ -123,6 +126,28 @@ final class ThemeStylesheetTest extends TestCase
         yield 'an unknown presence style' => [static function (array $m): array { $m['switches']['presence_style'] = 'spotlight'; return $m; }];
         yield 'a switch as text' => [static function (array $m): array { $m['switches']['warm_glow'] = 'false'; return $m; }];
         yield 'empty text' => [static function (array $m): array { $m['footer']['lead'] = ''; return $m; }];
+        // Text and addresses are held to the package's rules on read-back too (#478 review).
+        yield 'a name over its length' => [static function (array $m): array { $m['name'] = str_repeat('H', ThemePackageLimits::NAME_LENGTH + 1); return $m; }];
+        yield 'a direction override in a label' => [static function (array $m): array { $m['footer']['lead'] = "Harbour\u{202E}evil"; return $m; }];
+        yield 'a zero-width space in the name' => [static function (array $m): array { $m['name'] = "Har\u{200B}bour"; return $m; }];
+        yield 'leading space in the eyebrow' => [static function (array $m): array { $m['sign_in']['eyebrow'] = ' Harbour'; return $m; }];
+        yield 'invalid UTF-8 in the note' => [static function (array $m): array { $m['footer']['note'] = "Harbour\xC3"; return $m; }];
+        yield 'a javascript: header address' => [static function (array $m): array { $m['header']['href'] = 'javascript:alert(1)'; return $m; }];
+        yield 'an http footer address' => [static function (array $m): array { $m['footer']['links'][0]['href'] = 'http://harbour.example/'; return $m; }];
+        yield 'an IP address as a link host' => [static function (array $m): array { $m['footer']['parent']['href'] = 'https://192.0.2.1/'; return $m; }];
+        yield 'a header link label over its length' => [static function (array $m): array { $m['header']['link']['label'] = str_repeat('a', ThemePackageLimits::HEADER_LINK_LABEL_LENGTH + 1); return $m; }];
+        yield 'an invalid link language' => [static function (array $m): array { $m['footer']['links'][0]['lang'] = 'en"x'; return $m; }];
+        yield 'a language on the parent link' => [static function (array $m): array { $m['footer']['parent']['lang'] = 'en'; return $m; }];
+        yield 'too many footer links' => [static function (array $m): array { $m['footer']['links'] = array_fill(0, ThemePackageLimits::FOOTER_LINKS + 1, $m['footer']['links'][0]); return $m; }];
+        yield 'a reversed weight range' => [static function (array $m): array { $m['fonts'][1]['files'][0]['weight'] = [900, 100]; return $m; }];
+        yield 'a weight off the step' => [static function (array $m): array { $m['fonts'][2]['files'][0]['weight'] = 450; return $m; }];
+        yield 'a weight range of three' => [static function (array $m): array { $m['fonts'][1]['files'][0]['weight'] = [100, 500, 900]; return $m; }];
+        yield 'a font path outside fonts/' => [static function (array $m): array { $m['fonts'][0]['files'][0]['file'] = 'images/a.woff2'; return $m; }];
+        yield 'a font path with markup' => [static function (array $m): array { $m['fonts'][0]['files'][0]['file'] = 'fonts/<x>.woff2'; return $m; }];
+        yield 'a licence that is not text' => [static function (array $m): array { $m['fonts'][0]['license'] = 'licenses/ofl.woff2'; return $m; }];
+        yield 'a path over the entry cap' => [static function (array $m): array { $m['fonts'][0]['license'] = 'licenses/' . str_repeat('a', 120) . '.txt'; return $m; }];
+        yield 'a font id with markup' => [static function (array $m): array { $m['fonts'][0]['id'] = 'x"y'; return $m; }];
+        yield 'a repeated font id' => [static function (array $m): array { $m['fonts'][1]['id'] = $m['fonts'][0]['id']; return $m; }];
         yield 'too many font files' => [static function (array $m): array {
             $m['fonts'][1]['files'] = array_fill(0, 5, ['file' => 'fonts/x.woff2', 'weight' => 400]);
             return $m;

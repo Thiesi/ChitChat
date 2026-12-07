@@ -41,12 +41,6 @@ final class StoredPackage
     }
 
     /** The total stored size: what the repository holds to the package's uncompressed cap. */
-    public function bytes(): int
-    {
-        return strlen(self::json($this->manifest)) + strlen($this->markPng ?? '')
-            + array_sum(array_map(static fn (StoredFile $file): int => strlen($file->bytes), $this->files));
-    }
-
     /**
      * @param array<string, mixed> $manifest
      * @param list<StoredFile> $files

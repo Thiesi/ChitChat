@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ChitChat\Tests\Unit;
 
+use ChitChat\Theme\Storage\ThemeStylesheet;
 use ChitChat\Theme\ThemeAssets;
 use ChitChat\Theme\ThemePresentation;
 use ChitChat\Theme\ThemeSwitches;
@@ -19,8 +20,17 @@ final class ThemeAssetsTest extends TestCase
         self::assertSame('', ThemeAssets::link(null));
         self::assertSame('', ThemeAssets::link(new ThemePresentation()), 'A theme that is not stored has no stylesheet.');
         self::assertSame('', ThemeAssets::link(new ThemePresentation(revision: 'abc" onload="x')));
-        self::assertSame('<link rel="stylesheet" href="/installation-theme-css.php?revision=' . self::REVISION . '">',
+        self::assertSame('<link rel="stylesheet" href="/installation-theme-css.php?revision=' . self::REVISION . '&amp;v=' . ThemeStylesheet::VERSION . '">',
             ThemeAssets::link(new ThemePresentation(revision: self::REVISION)));
+    }
+
+    public function testTheStylesheetAddressChangesWithTheGeneratorVersion(): void
+    {
+        // The stylesheet is cached as immutable: a release that changes the generator's output
+        // bumps ThemeStylesheet::VERSION, and browsers fetch the new address.
+        self::assertSame('/installation-theme-css.php?revision=' . self::REVISION . '&v=' . ThemeStylesheet::VERSION, ThemeAssets::stylesheetUrl(self::REVISION));
+        self::assertNotSame(ThemeAssets::stylesheetUrl(self::REVISION), ThemeAssets::stylesheetUrl(self::REVISION, ThemeStylesheet::VERSION + 1));
+        self::assertStringEndsWith('&v=' . (ThemeStylesheet::VERSION + 1), ThemeAssets::stylesheetUrl(self::REVISION, ThemeStylesheet::VERSION + 1));
     }
 
     public function testEveryPageThatLoadsTokensLoadsTheThemeStylesheetRightAfter(): void
