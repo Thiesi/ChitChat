@@ -51,10 +51,13 @@ body:not(:has(.app-frame.has-nav)) .skip-link { display: none; }
   border-radius: var(--radius-0-9);
   color: var(--text-muted);
   font-size: 0.75rem;
-  font-weight: 500;
+  font-weight: clamp(100, calc(var(--control-weight) - 100), 900);
   line-height: 1.1;
   text-align: center;
   text-decoration: none;
+  font-family: var(--control-font);
+  text-transform: var(--control-case);
+  letter-spacing: var(--control-tracking);
 }
 .app-nav-item:hover { color: var(--text); }
 .app-nav-item:focus-visible { outline: 2px solid var(--signature-text); outline-offset: 2px; }
@@ -69,7 +72,7 @@ body:not(:has(.app-frame.has-nav)) .skip-link { display: none; }
 }
 .app-nav-icon svg { width: 1.4rem; height: 1.4rem; }
 
-.app-nav-item[aria-current] { color: var(--text); font-weight: 700; }
+.app-nav-item[aria-current] { color: var(--text); font-weight: clamp(100, calc(var(--control-weight) + 100), 900); }
 .app-nav-item[aria-current] .app-nav-icon { background: color-mix(in srgb, var(--signature) 18%, var(--surface)); }
 
 .app-nav-badge {
@@ -87,6 +90,8 @@ body:not(:has(.app-frame.has-nav)) .skip-link { display: none; }
   font-variant-numeric: tabular-nums;
   line-height: 1.25rem;
   text-align: center;
+  font-family: var(--machine-font);
+  letter-spacing: var(--machine-tracking);
 }
 
 /* The installation's own icon heads the rail (Lantern Next L2, owner decision). Its
@@ -203,6 +208,8 @@ body:not(:has(.app-frame.has-nav)) .skip-link { display: none; }
   font-size: 0;
   line-height: 0;
   white-space: nowrap;
+  font-family: var(--machine-font);
+  letter-spacing: var(--machine-tracking);
 }
 
 /* Very narrow (a phone with large text): icons only; each label stays the link's name. */
@@ -242,8 +249,9 @@ body:not(:has(.app-frame.has-nav)) .skip-link { display: none; }
 :is(.account-header, .admin-header, .message-search-header, .inspection-header, .moderation-header) h1 {
   font-family: var(--display-font);
   font-size: var(--type-display-m);
-  font-weight: 700;
+  font-weight: var(--display-weight);
   letter-spacing: var(--title-tracking);
   line-height: var(--leading-display);
   overflow-wrap: anywhere;
+  text-transform: var(--display-case);
 }

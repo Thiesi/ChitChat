@@ -41,18 +41,20 @@ body { background: var(--ground); }
   min-width: 0;
   font-family: var(--display-font);
   font-size: 1.35rem;
-  font-weight: 800;
+  font-weight: clamp(100, calc(var(--display-weight) + 100), 900);
   letter-spacing: var(--display-tracking);
   overflow-wrap: anywhere;
+  text-transform: var(--display-case);
 }
 
 #native-auth-heading {
   font-family: var(--display-font);
   font-size: clamp(1.3rem, 5vw, 1.6rem);
-  font-weight: 700;
+  font-weight: var(--display-weight);
   line-height: 1.25;
   letter-spacing: var(--display-tracking);
   overflow-wrap: anywhere;
+  text-transform: var(--display-case);
 }
 
 .native-auth-card p { line-height: 1.55; overflow-wrap: anywhere; }

@@ -90,6 +90,8 @@
   padding: 0.25rem 0.65rem;
   font-size: 0.85rem;
   font-weight: 700;
+  font-family: var(--machine-font);
+  letter-spacing: var(--machine-tracking);
 }
 
 .status-badge.ok {

@@ -33,7 +33,7 @@
   gap: 0.25rem;
 }
 
-.conversation-time { color: var(--text-muted); font-size: var(--type-caption); font-weight: 400; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.conversation-time { color: var(--text-muted); font-size: var(--type-caption); font-weight: 400; font-variant-numeric: tabular-nums; white-space: nowrap; font-family: var(--machine-font); letter-spacing: var(--machine-tracking); }
 .conversation-button.unread .conversation-time { color: var(--text); font-weight: 700; }
 
 /* Blocked, Unavailable, Account closed: a quiet line instead of the last message. */

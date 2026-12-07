@@ -10,6 +10,7 @@ use ChitChat\Database;
 use ChitChat\Http\ApiException;
 use ChitChat\Http\Request;
 use ChitChat\Http\SecurityHeaders;
+use ChitChat\Theme\ThemePresentation;
 use ChitChat\View\NativeAuthPage;
 
 /** The native entry/callback bootstrap runs before PHP may create or replace a session. */
@@ -28,7 +29,7 @@ final class NativeAuthController
                 if (!self::receivedSession($config)) {
                     $bootstrap = $browser->prepareEntryBootstrap($id, $entry);
                     NativeAuthBootstrap::send($bootstrap['cookie'], $bootstrap['remaining']);
-                    self::render($bootstrap['view']);
+                    self::render($config, $bootstrap['view']);
                 } else {
                     SessionManager::start($config);
                     $browser->enterWithSession($id, $entry);
@@ -44,7 +45,7 @@ final class NativeAuthController
                 $view = $service->browserView();
             }
             if (in_array($view['phase'], ['cancelled', 'expired', 'used', 'disabled'], true)) NativeAuthBootstrap::clear();
-            self::render($view);
+            self::render($config, $view);
         } catch (\Throwable $exception) {
             self::failure($config, $exception);
         }
@@ -105,7 +106,7 @@ final class NativeAuthController
             } else {
                 $bootstrap = $flow->park($_GET, Request::clientIp());
                 NativeAuthBootstrap::send($bootstrap['cookie'], $bootstrap['remaining']);
-                self::render($service->browser()->bootstrapView($bootstrap['cookie']));
+                self::render($config, $service->browser()->bootstrapView($bootstrap['cookie']));
             }
             self::redirect('/native-auth.php');
         } catch (\Throwable $exception) {
@@ -114,10 +115,10 @@ final class NativeAuthController
     }
 
     /** @param array<string,mixed> $view */
-    private static function render(array $view): never
+    private static function render(Config $config, array $view): never
     {
         header('Content-Type: text/html; charset=utf-8');
-        echo NativeAuthPage::render($view);
+        echo NativeAuthPage::render($view, null, ThemePresentation::current($config));
         exit;
     }
 
@@ -170,9 +171,9 @@ final class NativeAuthController
         } : 'disabled';
         try {
             $view = (new NativeAuthViewModel(Database::connect($config), $config))->model(null, $phase, null, '');
-            echo NativeAuthPage::render($view);
+            echo NativeAuthPage::render($view, null, ThemePresentation::current($config));
         } catch (\Throwable) {
-            echo NativeAuthPage::render(['phase' => 'disabled', 'installation_name' => $config->applicationName]);
+            echo NativeAuthPage::render(['phase' => 'disabled', 'installation_name' => $config->applicationName], null, ThemePresentation::current($config));
         }
         exit;
     }

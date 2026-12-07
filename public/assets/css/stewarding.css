@@ -129,14 +129,17 @@ body:has(> .app-frame[data-tab="stewarding"]) .steward-nav a {
   border-radius: var(--radius-pill);
   color: var(--text-muted);
   text-decoration: none;
-  font-weight: 600;
+  font-weight: var(--control-weight);
+  font-family: var(--control-font);
+  text-transform: var(--control-case);
+  letter-spacing: var(--control-tracking);
 }
 body:has(> .app-frame[data-tab="stewarding"]) .steward-nav a:hover { color: var(--text); border-color: var(--steward); }
 body:has(> .app-frame[data-tab="stewarding"]) .steward-nav a[aria-current="page"] {
   border-color: var(--steward);
   background: var(--steward-wash);
   color: var(--text);
-  font-weight: 700;
+  font-weight: clamp(100, calc(var(--control-weight) + 100), 900);
 }
 @media (forced-colors: active) {
   body:has(> .app-frame[data-tab="stewarding"]) .steward-nav a { border-color: LinkText; color: LinkText; }

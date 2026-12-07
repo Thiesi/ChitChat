@@ -21,8 +21,9 @@
 .account-header h1 {
   font-family: var(--display-font);
   font-size: clamp(2.25rem, 5vw, 3.25rem);
-  font-weight: 400;
+  font-weight: clamp(100, calc(var(--display-weight) - 300), 900);
   letter-spacing: var(--display-tracking);
+  text-transform: var(--display-case);
 }
 
 .account-card h2 { font-size: 1.35rem; letter-spacing: -0.025em; }

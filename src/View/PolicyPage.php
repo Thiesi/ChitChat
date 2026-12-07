@@ -5,6 +5,8 @@ namespace ChitChat\View;
 
 use ChitChat\Admin\ApplicationNameService;
 use ChitChat\Config;
+use ChitChat\Theme\ThemePresentation;
+use ChitChat\Theme\ThemeSwitches;
 use DateTimeImmutable;
 use Throwable;
 
@@ -57,6 +59,7 @@ final class PolicyPage
     /** @param array<string, mixed> $document */
     public static function render(Config $config, string $kind, array $document, bool $embedded = false): string
     {
+        $themeAttributes = ThemeSwitches::attributes(ThemePresentation::current($config));
         $appName = self::escape(ApplicationNameService::resolve($config));
         $title = self::TITLES[$kind] ?? 'Document';
         $html = is_string($document['html'] ?? null) ? $document['html'] : '';
@@ -71,7 +74,7 @@ final class PolicyPage
 
         return <<<HTML
 <!doctype html>
-<html lang="en">
+<html lang="en"{$themeAttributes}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -107,13 +110,14 @@ HTML;
 
     private static function notFound(Config $config, string $kind): string
     {
+        $themeAttributes = ThemeSwitches::attributes(ThemePresentation::current($config));
         $appName = self::escape(ApplicationNameService::resolve($config));
         $title = self::TITLES[$kind] ?? 'Document';
         $headAssets = HeadAssets::html(\ChitChat\InstallationIcon\IconService::resolve($config));
 
         return <<<HTML
 <!doctype html>
-<html lang="en">
+<html lang="en"{$themeAttributes}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">

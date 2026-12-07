@@ -33,7 +33,7 @@
   margin: 0 0 0.9rem;
   font-family: var(--display-font);
   font-size: clamp(1.35rem, 9vw, 2.5rem);
-  font-weight: 400;
+  font-weight: clamp(100, calc(var(--display-weight) - 300), 900);
   line-height: 1.1;
   overflow-wrap: break-word;
 }
@@ -96,7 +96,7 @@
   background: var(--signature);
 }
 .status-page-eyebrow { font-size: var(--type-label); font-weight: 600; letter-spacing: 0; text-transform: none; }
-.status-page h1 { font-weight: 700; letter-spacing: var(--title-tracking); }
+.status-page h1 { font-weight: var(--display-weight); letter-spacing: var(--title-tracking); text-transform: var(--display-case); }
 @media (max-width: 24rem) {
   .status-page { border-radius: var(--radius-field); }
   .status-page::before,

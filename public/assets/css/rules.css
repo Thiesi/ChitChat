@@ -97,7 +97,7 @@
 }
 .policy-header { padding-bottom: 1rem; border-bottom: 1px solid var(--line); }
 .policy-eyebrow { margin: 0 0 0.4rem; color: var(--text-muted); font-size: 0.78rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
-.policy-header h1 { margin: 0; font-family: var(--display-font); font-size: clamp(2rem, 6vw, 2.75rem); font-weight: 400; line-height: 1.1; }
+.policy-header h1 { margin: 0; font-family: var(--display-font); font-size: clamp(2rem, 6vw, 2.75rem); font-weight: clamp(100, calc(var(--display-weight) - 300), 900); line-height: 1.1; text-transform: var(--display-case); }
 .policy-updated { margin: 0.5rem 0 0; color: var(--text-muted); font-size: 0.9rem; }
 .policy-back { margin: 2rem 0 0; }
 
@@ -137,7 +137,7 @@
 .policy-translation-link { margin: 0.75rem 0 0; font-weight: 600; }
 .policy-translation-link a { color: var(--signature-text); text-underline-offset: 0.15em; }
 .policy-translation { margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--line); scroll-margin-top: 1rem; }
-.policy-translation > h2 { margin: 0; font-family: var(--display-font); font-size: clamp(1.6rem, 5vw, 2rem); font-weight: 400; line-height: 1.15; }
+.policy-translation > h2 { margin: 0; font-family: var(--display-font); font-size: clamp(1.6rem, 5vw, 2rem); font-weight: clamp(100, calc(var(--display-weight) - 300), 900); line-height: 1.15; text-transform: var(--display-case); }
 /* One heading level lower, the same sizes as the binding text's. */
 .policy-translation .policy-content h3 { margin: 1.4em 0 0.4em; font-size: 1.3rem; line-height: 1.25; }
 .policy-translation .policy-content :is(h4, h5, h6) { margin: 1.2em 0 0.3em; font-size: 1.08rem; }

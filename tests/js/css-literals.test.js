@@ -66,18 +66,22 @@ test('every custom property a stylesheet uses is defined', () => {
 
 // Shape and type are tokens too (#462 PR 1), so an installation theme can set them in one
 // place. Outside tokens.css a corner radius is a var(--radius-…) (or a calc of one), 0, the
-// identity shapes 50% and 22%, or inherit; a font-family is a var(--…-font) or inherit.
+// identity shapes 50% and 22%, or inherit; a font-family is a var(--…-font) or inherit; and
+// the font shorthand, which always names a family, is a CSS-wide keyword or ends in a
+// var(--…-font) (#462 PR 2).
 const RADIUS_PROPERTY = /^border(-(top|bottom|start|end)-(left|right|start|end))?-radius$/i;
 const RADIUS_ALLOWED = /^(0|50%|22%|inherit)$/;
 const radiusLiteral = (value) => value.trim().split(/\s+(?![^(]*\))/)
   .some((part) => !RADIUS_ALLOWED.test(part) && !/^(var\(--radius-[a-z0-9-]+\)|calc\(.*var\(--radius-[a-z0-9-]+\).*\))$/.test(part));
 const fontLiteral = (value) => !/^(var\(--[a-z-]+-font\)|inherit)$/.test(value.trim());
+const fontShorthandLiteral = (value) => !/^(inherit|initial|unset|revert)$|var\(--[a-z-]+-font\)$/.test(value.trim());
 
 function shapeAndTypeLiterals(css) {
   const found = [];
   for (const { property, value } of declarations(css)) {
     if (RADIUS_PROPERTY.test(property) && radiusLiteral(value)) found.push(`${property}: ${value.trim()}`);
     if (property.toLowerCase() === 'font-family' && fontLiteral(value)) found.push(`${property}: ${value.trim()}`);
+    if (property.toLowerCase() === 'font' && fontShorthandLiteral(value)) found.push(`${property}: ${value.trim()}`);
   }
   return found;
 }
@@ -94,8 +98,10 @@ test('the shape and type scan catches what it should', () => {
   const sample = '.a { border-radius: 0.8rem; } .b { border-top-left-radius: 2px; } .c { border-radius: 50%; } '
     + '.d { border-radius: var(--radius-1) var(--radius-1) 0 0; } .e { border-radius: calc(var(--radius-sheet) - 1px) 0; } '
     + '.f { font-family: ui-monospace, monospace; } .g { font-family: var(--code-font); } .h { font-family: inherit; } '
-    + '.i { border-radius: 22%; } .j { border-radius: var(--radius-1) 4px; }';
+    + '.i { border-radius: 22%; } .j { border-radius: var(--radius-1) 4px; } '
+    + '.k { font: inherit; } .l { font: 600 1rem/1.4 "Harbour Text", sans-serif; } .m { font: 600 1rem var(--control-font); }';
   assert.deepEqual(shapeAndTypeLiterals(sample), [
     'border-radius: 0.8rem', 'border-top-left-radius: 2px', 'font-family: ui-monospace, monospace', 'border-radius: var(--radius-1) 4px',
+    'font: 600 1rem/1.4 "Harbour Text", sans-serif',
   ]);
 });

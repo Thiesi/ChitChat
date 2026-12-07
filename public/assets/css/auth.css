@@ -99,11 +99,12 @@
   margin: 0;
   font-family: var(--display-font);
   font-size: clamp(1.5rem, 11vw, 3.4rem);
-  font-weight: 800;
+  font-weight: clamp(100, calc(var(--display-weight) + 100), 900);
   line-height: 1.04;
   letter-spacing: var(--display-tracking);
   overflow-wrap: break-word;
   text-wrap: balance;
+  text-transform: var(--display-case);
 }
 
 .lockup-sub {
@@ -143,6 +144,9 @@
 .lockup-horizontal .lockup-mark img { width: 3rem; height: 3rem; }
 .lockup-horizontal .lockup-name { font-size: clamp(1.6rem, 6vw, 2.1rem); }
 .lockup-horizontal .lockup-mark::before { inset: -45%; }
+/* Installation themes (#462): a theme can switch the warm halo and the drawing off. */
+:root[data-warm-glow="false"] .lockup-mark::before { content: none; }
+:root[data-sign-in-illustration="false"] :is(.auth-art, .auth-band-art) { display: none; }
 
 .auth-art {
   display: block;
@@ -229,9 +233,10 @@
   margin: 0 0 1.25rem;
   font-family: var(--display-font);
   font-size: var(--type-display-m);
-  font-weight: 700;
+  font-weight: var(--display-weight);
   line-height: var(--leading-display);
   letter-spacing: var(--title-tracking);
+  text-transform: var(--display-case);
 }
 
 /* The second sign-in step (L5): one main button. With an authenticator code on offer the
@@ -252,9 +257,10 @@
   margin: 0;
   font-family: var(--display-font);
   font-size: var(--type-display-m);
-  font-weight: 700;
+  font-weight: var(--display-weight);
   line-height: var(--leading-display);
   letter-spacing: var(--title-tracking);
+  text-transform: var(--display-case);
 }
 
 /* Reset, recovery key and MFA have their own headings. */
@@ -301,12 +307,12 @@
 /* The chosen tab is the lit thumb (L5): the surface at the resting elevation, in bold.
    Weight and the thumb's shape carry it, not colour; forced colours add a Highlight
    border (accessibility.css). */
-.auth-tabs button { color: var(--text-muted); font-weight: 500; }
+.auth-tabs button { color: var(--text-muted); font-weight: clamp(100, calc(var(--control-weight) - 100), 900); font-family: var(--control-font); text-transform: var(--control-case); letter-spacing: var(--control-tracking); }
 .auth-tabs button[aria-selected="true"] {
   background: var(--surface);
   box-shadow: var(--elev-1);
   color: var(--text);
-  font-weight: 700;
+  font-weight: clamp(100, calc(var(--control-weight) + 100), 900);
 }
 
 /* 16px fields, so phones don't zoom in on focus. */

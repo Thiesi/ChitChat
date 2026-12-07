@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { forcedColorsAxe, storeDark } from './support/forced-colors.js';
 import { STEWARDING } from './support/stewarding.js';
 
 // Operational settings: the username reservation (#164; system-settings.md),
@@ -415,6 +416,8 @@ test('#460 at 1280: the section links stay at the top, mark the section in view,
 test('#460 forced colours: the pinned section links are opaque over what scrolls under them, and pass axe', async ({ page, browserName }, testInfo) => {
   test.skip(browserName === 'webkit', "WebKit's forced-colours emulation only flips the media query.");
   await page.emulateMedia({ forcedColors: 'active' });
+  // Lantern dark stored: the case that once hid behind color-contrast (see forcedColorsAxe).
+  await storeDark(page);
   await openWide(page);
   await page.locator('#settings-appearance').evaluate((section) => window.scrollTo(0, section.getBoundingClientRect().top + window.scrollY + 200));
   await expect(page.locator('.settings-sections a[aria-current="true"]')).toHaveText(['Name and appearance']);
@@ -423,8 +426,7 @@ test('#460 forced colours: the pinned section links are opaque over what scrolls
   expect(background).not.toBe('rgba(0, 0, 0, 0)');
   expect(background).not.toMatch(/rgba\(.*, 0\)$/);
   await testInfo.attach('pinned-links-forced-colours', { body: await page.screenshot({ clip: { x: 0, y: 0, width: 1280, height: 240 } }), contentType: 'image/png' });
-  const result = await new AxeBuilder({ page }).withTags(WCAG).analyze();
-  expect(result.violations.map((violation) => `${violation.id} ${violation.nodes.map((node) => node.target).join(' ')}`)).toEqual([]);
+  expect(await forcedColorsAxe(page)).toEqual([]);
 });
 
 test('lockdown: signing everyone else out asks first; saving without it doesn’t', async ({ page }) => {

@@ -16,7 +16,7 @@
 .auth-card[data-mode="key"] #password-reset { display: none !important; }
 
 /* ---- The reset form ---- */
-.password-reset h2 { margin: 0; font-family: var(--display-font); font-weight: 400; font-size: 1.75rem; line-height: 1.15; }
+.password-reset h2 { margin: 0; font-family: var(--display-font); font-weight: clamp(100, calc(var(--display-weight) - 300), 900); font-size: 1.75rem; line-height: 1.15; text-transform: var(--display-case); }
 .password-reset > p { margin: 0; color: var(--text-muted); }
 .password-reset-back { justify-self: start; min-height: 2.75rem; padding: 0; border: 0; background: none; box-shadow: none; color: var(--signature-text); font-weight: 600; text-decoration: underline; text-underline-offset: 0.15em; }
 .password-reset-help { font-size: 0.85rem; }
@@ -25,7 +25,7 @@
 .recovery-key-input::placeholder { text-transform: none; letter-spacing: 0.04em; }
 
 /* ---- "Save your recovery key" ---- */
-.recovery-key-step h2 { margin: 0; font-family: var(--display-font); font-weight: 400; font-size: 1.75rem; line-height: 1.15; }
+.recovery-key-step h2 { margin: 0; font-family: var(--display-font); font-weight: clamp(100, calc(var(--display-weight) - 300), 900); font-size: 1.75rem; line-height: 1.15; text-transform: var(--display-case); }
 .recovery-key-step h2:focus { outline: none; }
 .recovery-key-step > p { margin: 0; }
 .recovery-eyebrow { color: var(--signature-text); font-size: 0.78rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
