@@ -131,8 +131,6 @@ function colour(name, tokens, mode) {
 
 // To fix (#474).
 const SCHEME_GAPS_TO_FIX = [
-  // High contrast light: the "@" badge's ink on --mention. An accessibility bug, fixed first.
-  ['contrast/light', 'hue-ink', 'mention', '2.41'],
   // Ember and Rose light: mention text on its wash (low priority; not rendered as such today).
   ['ember/light', 'mention-text', 'mention-wash', '4.45'],
   ['rose/light', 'mention-text', 'mention-wash', '4.43'],
