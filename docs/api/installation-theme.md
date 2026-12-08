@@ -8,10 +8,10 @@ The package format and the validation rules are in the #462 spec; the operator d
 
 All four require a signed-in Super-Administrator (403 `forbidden` otherwise). Upload and removal also require CSRF and current privileged step-up (403 `step_up_required`), as for the installation icon, and share the `installation_theme_update` rate limit (20 attempts per hour per actor, refusals included).
 
-- `GET /api/v1/admin/settings/theme/get.php` returns `{installation_theme: description | null}`.
+- `GET /api/v1/admin/settings/theme/get.php` returns `{installation_theme: description | null, upload_policy: {enabled, reason, max_bytes}}`. `upload_policy.enabled` says whether this server can take an upload now; when it can't, `reason` is `extensions` (the `zip`, `intl` or GD-with-WebP PHP extensions are missing) or `upload_limit` (PHP's upload limits leave no room, see below), and `max_bytes` is the largest package it accepts.
 - `POST /api/v1/admin/settings/theme/upload.php` (multipart, field `package`, a ZIP of at most 4 MB) validates and stores the package as the active theme, replacing any previous one. It returns `{installation_theme: description, changed: bool}`. Uploading the active package again changes nothing but `uploaded_at` and `uploaded_by` (`changed: false`); the theme is addressed by its content.
 - `POST /api/v1/admin/settings/theme/remove.php` (JSON `{}`) removes the active theme, if any, and returns `{installation_theme: null}`. Pages show Lantern at once.
-- `GET /api/v1/admin/settings/theme/download.php` returns the live theme as a package (`application/zip`, `attachment`), rebuilt from what is stored: the re-serialised `theme.json`, the fonts and licences, and the re-encoded PNG mark. It validates again and uploads as the same theme. 404 `installation_theme_missing` without a theme.
+- `GET /api/v1/admin/settings/theme/download.php` returns the live theme as a package (`application/zip`, `attachment`), rebuilt from what is stored: the re-serialised `theme.json`, the fonts and licences, and the re-encoded PNG mark as `images/mark.png`. It validates again and uploads as the same theme. 404 `installation_theme_missing` without a theme.
 
 Description:
 
@@ -28,7 +28,7 @@ Description:
   "swatches": [{"role": "ground", "value": "#0b0d10"}],
   "fonts": [{"number": 1, "family": "Harbour Sans", "license_url": "/installation-theme-license.php?revision=HASH&license=1"}],
   "font_roles": {"display": 1, "body": 2, "machine": 3},
-  "header": {"alt": "Harbour Collective"},
+  "header": {"alt": "Harbour Collective", "mark_url": "/installation-theme-mark.php?revision=HASH"},
   "footer": true
 }
 ```
