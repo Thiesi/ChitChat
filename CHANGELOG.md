@@ -6,6 +6,19 @@ The project uses semantic versioning. Release-candidate versions are pre-release
 
 ## [Unreleased]
 
+## [3.22.0] - 2026-12-08
+
+The installation theme card: a Super-Administrator sees, uploads, replaces, downloads and removes the installation theme in Operational settings, and the theme takes the built-in look's place in Appearance. Without a theme nothing changes. No database migrations, no configuration changes, additive API changes, and nobody is signed out. See the [`v3.22.0` release notes](docs/releases/v3.22.0.md).
+
+### Added
+
+- The installation theme card (#462, #480) in Operational settings › Name and appearance: the active theme with its colours, fonts and licences, **Replace…**, **Download package** and **Remove theme**, every problem of a refused package listed above the button that was used, and why uploading isn't available when this server can't take one. In Appearance the theme takes the built-in look's place under its own name, and a one-mode theme says so in place of the mode choice. `get.php` adds `upload_policy`, and the theme description's `header` adds `mark_url`
+- Operator documentation for installation themes (#480, #481): how to build a package in INSTALL.md, and requirements, backups and troubleshooting in `docs/operations/installation-theme.md`
+
+### Fixed
+
+- A stored theme that can't be read on this server no longer leaves the card unable to load (#482): `get.php` answers `stored_theme_unreadable: true`, and the card offers **Remove theme** and the upload. Uploading the same package again now writes it afresh, which repairs a damaged stored copy
+
 ## [3.21.0] - 2026-12-08
 
 Installation themes: a Super-Administrator can give the installation its own look by uploading a validated theme package through the admin API. The admin card follows in a later release. Without a theme nothing changes. One forward-only database migration (`0066`), no configuration changes, additive API changes, and nobody is signed out. See the [`v3.21.0` release notes](docs/releases/v3.21.0.md).
