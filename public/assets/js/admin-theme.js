@@ -64,12 +64,12 @@ async function load() {
       return;
     }
     card.hidden = false;
-    for (const id of ['theme-none', 'theme-active', 'theme-unavailable', 'theme-upload', 'theme-actions']) $(id).classList.add('hidden');
+    for (const id of ['theme-none', 'theme-active', 'theme-unreadable', 'theme-unavailable', 'theme-upload', 'theme-actions']) $(id).classList.add('hidden');
     $('theme-load-error').classList.remove('hidden');
     return;
   }
   card.hidden = false;
-  show(response?.installation_theme ?? null, response?.upload_policy ?? null);
+  show(response?.installation_theme ?? null, response?.upload_policy ?? null, response?.stored_theme_unreadable === true);
   if (pendingNotice !== null) {
     const notice = pendingNotice;
     pendingNotice = null;
@@ -77,14 +77,20 @@ async function load() {
   }
 }
 
-function show(theme, policy) {
+// unreadable: a theme is stored but this server can't read it back (get.php's
+// stored_theme_unreadable). Everyone sees Lantern; the card says so and offers Remove theme
+// beside the upload, but nothing it can't show (Replace…, Download package).
+function show(theme, policy, unreadable = false) {
   const active = theme && typeof theme === 'object' && typeof theme.name === 'string';
   const enabled = policy?.enabled === true;
+  const stuck = !active && unreadable;
   $('theme-none').classList.toggle('hidden', Boolean(active));
   $('theme-active').classList.toggle('hidden', !active);
+  $('theme-unreadable').classList.toggle('hidden', !stuck);
   $('theme-upload').classList.toggle('hidden', Boolean(active) || !enabled);
-  $('theme-actions').classList.toggle('hidden', !active);
-  $('theme-replace').classList.toggle('hidden', !enabled);
+  $('theme-actions').classList.toggle('hidden', !active && !stuck);
+  $('theme-replace').classList.toggle('hidden', !active || !enabled);
+  $('theme-download').classList.toggle('hidden', !active);
   const unavailable = $('theme-unavailable');
   unavailable.classList.toggle('hidden', enabled);
   if (!enabled) unavailable.replaceChildren(unavailableText(policy?.reason));
@@ -234,7 +240,7 @@ async function remove() {
   } catch (error) {
     $('theme-status').textContent = '';
     if (isPageLeft(error)) return;
-    showProblems(null, [], error instanceof Error && error.message ? error.message : 'The theme couldn’t be removed. Try again.');
+    showProblems(null, [], error instanceof Error && error.message ? error.message : 'The theme couldn’t be removed. Try again.', 'actions');
   } finally {
     busy = false;
     setBusy(false);
@@ -246,10 +252,11 @@ function setBusy(on) {
 }
 
 // A refusal, or another failure: right above the button it answers.
-function showProblems(fileName, problems, message = '') {
+function showProblems(fileName, problems, message = '', near = null) {
   const box = $('theme-problems');
-  const activeShown = !$('theme-active').classList.contains('hidden');
-  (activeShown ? $('theme-actions') : $('theme-upload-button')).before(box);
+  // Above the upload button while the upload form is the answer, otherwise above the actions.
+  const uploadShown = !$('theme-upload').classList.contains('hidden') && $('theme-active').classList.contains('hidden');
+  (uploadShown && near !== 'actions' ? $('theme-upload-button') : $('theme-actions')).before(box);
   const lead = $('theme-problems-lead');
   const items = [];
   for (const problem of problems) {

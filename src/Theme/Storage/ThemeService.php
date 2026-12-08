@@ -17,6 +17,7 @@ use ChitChat\Upload\IncomingFile;
 use PDO;
 use RuntimeException;
 use Throwable;
+use UnexpectedValueException;
 use ZipArchive;
 
 /**
@@ -50,13 +51,25 @@ final readonly class ThemeService
             ini_get('upload_max_filesize') ?: '0', ini_get('post_max_size') ?: '0');
     }
 
-    /** @return array{installation_theme: array<string, mixed>|null, upload_policy: array{enabled: bool, reason: ?string, max_bytes: int}} */
+    /**
+     * The active theme for the admin card. A stored theme that fails its read-back check on this
+     * server (StoredTheme, for example under an older PCRE) is reported as unreadable rather than
+     * a 500, so the card can still offer removal and upload; pages show Lantern meanwhile. Only
+     * that failure: a database error or a missing row stays an error.
+     *
+     * @return array{installation_theme: array<string, mixed>|null, stored_theme_unreadable?: true, upload_policy: array{enabled: bool, reason: ?string, max_bytes: int}}
+     */
     public function get(AuthenticatedUser $actor): array
     {
         self::requireAdministrator($actor);
+        $policy = self::uploadPolicy(ThemePackageValidator::available(), self::limits()->maxBytes);
+        try {
+            return ['installation_theme' => $this->describe(), 'upload_policy' => $policy];
+        } catch (UnexpectedValueException $exception) {
+            ThemePresentation::logUnreadable($exception);
 
-        return ['installation_theme' => $this->describe(),
-            'upload_policy' => self::uploadPolicy(ThemePackageValidator::available(), self::limits()->maxBytes)];
+            return ['installation_theme' => null, 'stored_theme_unreadable' => true, 'upload_policy' => $policy];
+        }
     }
 
     /**

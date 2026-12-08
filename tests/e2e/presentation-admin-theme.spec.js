@@ -35,8 +35,8 @@ const refusal = {
   ] } },
 };
 
-async function fixture(page, { theme = null, policy = enabled, onUpload = null, getReply = null } = {}) {
-  const state = { theme, uploads: [], removes: 0 };
+async function fixture(page, { theme = null, policy = enabled, onUpload = null, getReply = null, unreadable = false } = {}) {
+  const state = { theme, unreadable, uploads: [], removes: 0 };
   await page.clock.setFixedTime(new Date('2026-12-08T14:00:00Z'));
   await page.route('**/installation-icon.php*', (route) => route.fulfill({ contentType: 'image/png', body: PNG }));
   await page.route('**/installation-theme-mark.php*', (route) => route.fulfill({ contentType: 'image/png', body: MARK }));
@@ -48,17 +48,19 @@ async function fixture(page, { theme = null, policy = enabled, onUpload = null, 
       state.uploads.push(/name="package"; filename="([^"]*)"/.exec(body)?.[1] ?? null);
       if (onUpload) return route.fulfill(onUpload(state));
       state.theme = harbour;
+      state.unreadable = false;
       return route.fulfill({ json: { installation_theme: harbour } });
     }
     if (path === 'admin/settings/theme/remove.php') {
       state.removes += 1;
       state.theme = null;
+      state.unreadable = false;
       return route.fulfill({ json: { installation_theme: null } });
     }
     if (path === 'admin/settings/theme/get.php') {
       const reply = getReply?.(state);
       if (reply) return route.fulfill(reply);
-      return route.fulfill({ json: { installation_theme: state.theme, upload_policy: policy } });
+      return route.fulfill({ json: { installation_theme: state.theme, ...(state.unreadable ? { stored_theme_unreadable: true } : {}), upload_policy: policy } });
     }
     if (path === 'admin/settings/totp/get.php') return route.fulfill({ status: 403, json: { error: { code: 'forbidden', message: 'Forbidden.' } } });
     const responses = {
@@ -274,6 +276,45 @@ test('uploading unavailable with a theme active: the theme stays removable, Repl
   await expect(card(page).getByRole('link', { name: 'Download package' })).toBeVisible();
 });
 
+test('a stored theme this server can’t read: Lantern, why, and Remove theme beside the upload', async ({ page }) => {
+  const state = await fixture(page, { unreadable: true });
+  await open(page);
+  await expect(card(page).getByText('ChitChat’s built-in look (Lantern).')).toBeVisible();
+  await expect(card(page).locator('#theme-unreadable')).toHaveText('The stored theme couldn’t be read on this server, so everyone sees Lantern. Remove it, or upload it again.');
+  await expect(card(page).locator('#theme-unreadable')).toHaveAttribute('role', 'note');
+  await expect(card(page).getByLabel('Upload a theme package')).toBeVisible();
+  await expect(card(page).getByRole('button', { name: 'Remove theme' })).toBeVisible();
+  await expect(card(page).getByRole('button', { name: 'Replace…' })).toBeHidden();
+  await expect(card(page).getByRole('link', { name: 'Download package' })).toBeHidden();
+
+  await card(page).getByRole('button', { name: 'Remove theme' }).click();
+  await page.getByRole('dialog', { name: 'Remove the theme?' }).getByRole('button', { name: 'Remove theme' }).click();
+  await expect(card(page).getByRole('status')).toHaveText('Back to Lantern.');
+  await expect(card(page).locator('#theme-unreadable')).toBeHidden();
+  await expect(card(page).getByRole('button', { name: 'Remove theme' })).toBeHidden();
+  expect(state.removes).toBe(1);
+});
+
+test('a stored theme this server can’t read, and no upload here: removal is still offered', async ({ page }) => {
+  await fixture(page, { unreadable: true, policy: { enabled: false, reason: 'extensions', max_bytes: enabled.max_bytes } });
+  await open(page);
+  await expect(card(page).locator('#theme-unreadable')).toBeVisible();
+  await expect(card(page).locator('#theme-unavailable')).toBeVisible();
+  await expect(card(page).getByLabel('Upload a theme package')).toBeHidden();
+  await expect(card(page).getByRole('button', { name: 'Remove theme' })).toBeVisible();
+});
+
+test('a failed removal of an unreadable theme shows above the actions', async ({ page }) => {
+  await fixture(page, { unreadable: true });
+  await page.route('**/api/v1/admin/settings/theme/remove.php', (route) => route.fulfill({ status: 503, json: { error: { code: 'unavailable', message: 'The server is busy. Try again.' } } }));
+  await open(page);
+  await card(page).getByRole('button', { name: 'Remove theme' }).click();
+  await page.getByRole('dialog', { name: 'Remove the theme?' }).getByRole('button', { name: 'Remove theme' }).click();
+  await expect(card(page).locator('#theme-problems-lead')).toHaveText('The server is busy. Try again.');
+  await expect(card(page).locator('#theme-problems')).toBeVisible();
+  expect(await card(page).locator('#theme-problems').evaluate((box) => box.nextElementSibling?.id)).toBe('theme-actions');
+});
+
 test('a failed load says so and offers to try again', async ({ page }) => {
   let failing = true;
   await fixture(page, { getReply: () => (failing ? { status: 503, json: { error: { code: 'unavailable', message: 'Busy.' } } } : null) });
@@ -295,7 +336,7 @@ test('no card for someone the server doesn’t answer', async ({ page }) => {
 
 // Visual baselines (pinned Chromium on Linux, as everywhere): the owner-approved mock-up's states.
 for (const [device, width] of [['desktop', 1280], ['phone', 390]]) {
-  for (const [name, options] of Object.entries({ none: {}, active: { theme: harbour }, refused: { onUpload: () => refusal, refuse: true } })) {
+  for (const [name, options] of Object.entries({ none: {}, active: { theme: harbour }, refused: { onUpload: () => refusal, refuse: true }, unreadable: { unreadable: true } })) {
     test(`baseline: the card, ${name}, ${device}, in Lantern dark`, async ({ page, browserName }) => {
       test.skip(browserName !== 'chromium' || process.platform !== 'linux', 'Visual baselines are pinned Chromium on Linux (CI).');
       await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
@@ -328,6 +369,7 @@ const STATES = {
   active: { theme: harbour },
   refused: { onUpload: () => refusal, refuse: true },
   unavailable: { policy: { enabled: false, reason: 'extensions', max_bytes: enabled.max_bytes } },
+  unreadable: { unreadable: true },
 };
 for (const mode of ['light', 'dark']) {
   for (const [name, options] of Object.entries(STATES)) {

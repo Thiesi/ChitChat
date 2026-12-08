@@ -94,12 +94,26 @@ SQL);
     public function activate(StoredPackage $package, ?string $previous, int $actorId): bool
     {
         if ($previous === $package->revision) {
-            $refresh = $this->pdo->prepare('UPDATE installation_themes SET uploaded_at = clock_timestamp(), uploaded_by = :actor WHERE revision = :revision');
-            $refresh->execute(['actor' => $actorId, 'revision' => $package->revision]);
+            // The same theme again: stored afresh from the validated package, so a stored copy that
+            // no longer reads back (a damaged row) is repaired. Still answered as unchanged, with
+            // the new uploaded_at and uploaded_by.
+            $this->point(null, $actorId);
+            $this->delete($previous);
+            $this->insert($package, $actorId);
             $this->point($package->revision, $actorId);
 
             return false;
         }
+        $this->insert($package, $actorId);
+        $this->point($package->revision, $actorId);
+        $this->delete($previous);
+
+        return true;
+    }
+
+    /** Stores a package's rows and holds their total to the uncompressed cap. */
+    private function insert(StoredPackage $package, int $actorId): void
+    {
         $insert = $this->pdo->prepare('INSERT INTO installation_themes (revision, manifest, mark_png, uploaded_by) VALUES (:revision, CAST(:manifest AS jsonb), :mark, :actor)');
         $insert->bindValue(':revision', $package->revision);
         $insert->bindValue(':manifest', StoredPackage::json($package->manifest));
@@ -132,10 +146,6 @@ SQL);
                 . intdiv(ThemePackageLimits::ARCHIVE_UNCOMPRESSED_BYTES, 1024 * 1024)
                 . ' MB once stored (theme.json, the mark as PNG and every font and licence count)')]);
         }
-        $this->point($package->revision, $actorId);
-        $this->delete($previous);
-
-        return true;
     }
 
     /** Removes the active theme, if any. Call inside a transaction, after lockSettings(). */

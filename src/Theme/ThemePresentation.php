@@ -44,6 +44,12 @@ final class ThemePresentation
      * throws: a page that can't read the theme (an error page, a database outage, a damaged
      * row) renders Lantern, and the failure is logged once, without theme content.
      */
+    /** The one log line for a theme that can't be read: the exception's class, never theme content. */
+    public static function logUnreadable(Throwable $exception): void
+    {
+        error_log('The installation theme could not be read (' . $exception::class . '); pages show the built-in look.');
+    }
+
     public static function current(Config $config): ?self
     {
         if (self::$read) {
@@ -54,7 +60,7 @@ final class ThemePresentation
             self::$current = (new ThemeRepository(Database::connect($config)))->active()?->presentation();
         } catch (Throwable $exception) {
             self::$current = null;
-            error_log('The installation theme could not be read (' . $exception::class . '); pages show the built-in look.');
+            self::logUnreadable($exception);
         }
 
         return self::$current;
