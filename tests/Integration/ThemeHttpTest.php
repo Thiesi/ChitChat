@@ -161,7 +161,8 @@ final class ThemeHttpTest extends DatabaseTestCase
             $account = $this->request('root', '/account.php')['body'];
             self::assertStringContainsString('<span class="scheme-name">Harbour</span>', $account);
             self::assertStringNotContainsString('<span class="scheme-name">Lantern</span>', $account);
-            self::assertStringContainsString('data-theme-only-mode>This server’s look is dark only.</p>', $account);
+            self::assertStringContainsString('data-theme-only-mode>Harbour is dark only.</p>', $account);
+            self::assertStringContainsString('<p>Every built-in scheme has a light and a dark variant.', $account);
 
             // The download: the live package, for Super-Administrators only.
             $download = $this->request('root', $admin . 'download.php');
@@ -180,6 +181,7 @@ final class ThemeHttpTest extends DatabaseTestCase
             $account = $this->request('root', '/account.php')['body'];
             self::assertStringContainsString('<span class="scheme-name">Lantern</span>', $account);
             self::assertStringNotContainsString('data-theme-only-mode', $account);
+            self::assertStringContainsString('<p>Every scheme has a light and a dark variant.', $account);
         } finally {
             proc_terminate($process);
             proc_close($process);

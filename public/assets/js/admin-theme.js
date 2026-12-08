@@ -12,14 +12,18 @@ import { withPrivilegedStepUp } from './step-up.js';
 
 const BASE = '/api/v1/admin/settings/theme/';
 const NOTICE_KEY = 'chitchat-theme-notice';
-const NOTICES = { applied: 'Theme applied.', removed: 'Back to Lantern.' };
+// Maps, not plain objects: a key such as "constructor" must find nothing.
+const NOTICES = new Map([['applied', 'Theme applied.'], ['removed', 'Back to Lantern.']]);
 const HEX = /^#[0-9a-f]{6}$/;
-const ROLE_NAMES = { ground: 'Ground', surface: 'Surface', text: 'Text', signature: 'Signature', live: 'Live', mention: 'Mention' };
+const ROLE_NAMES = new Map([['ground', 'Ground'], ['surface', 'Surface'], ['text', 'Text'], ['signature', 'Signature'], ['live', 'Live'], ['mention', 'Mention']]);
 // The type roles a font can serve, in the words the card uses.
 const FONT_ROLES = [['display', 'Headings and buttons'], ['body', 'Text'], ['machine', 'Labels and times']];
 
 const $ = (id) => document.getElementById(id);
 let busy = false;
+// The notice from the change that reloaded the page. Written into the live region only once
+// the card shows, a frame later, so screen readers announce it (the visual lead's review).
+let pendingNotice = null;
 
 window.addEventListener('DOMContentLoaded', () => {
   const card = $('theme-settings');
@@ -41,7 +45,7 @@ window.addEventListener('DOMContentLoaded', () => {
   });
   $('theme-remove').addEventListener('click', () => void remove());
   $('theme-retry').addEventListener('click', () => void load());
-  showNotice();
+  pendingNotice = takeNotice();
   void load();
 });
 
@@ -53,6 +57,8 @@ async function load() {
     response = await apiGet(`${BASE}get.php`);
   } catch (error) {
     if (isPageLeft(error)) return;
+    // 403/404 mean "not for you" or "not on this server": no card. "No theme" is a 200 with
+    // installation_theme null, never a 404; if that ever changes, this must change with it.
     if (error instanceof ApiError && (error.status === 404 || error.status === 403)) {
       card.hidden = true;
       return;
@@ -64,6 +70,11 @@ async function load() {
   }
   card.hidden = false;
   show(response?.installation_theme ?? null, response?.upload_policy ?? null);
+  if (pendingNotice !== null) {
+    const notice = pendingNotice;
+    pendingNotice = null;
+    window.requestAnimationFrame(() => { $('theme-status').textContent = notice; });
+  }
 }
 
 function show(theme, policy) {
@@ -107,7 +118,7 @@ function showTheme(theme) {
   const swatches = [];
   for (const swatch of Array.isArray(theme.swatches) ? theme.swatches : []) {
     const value = typeof swatch?.value === 'string' ? swatch.value.toLowerCase() : '';
-    const name = ROLE_NAMES[swatch?.role];
+    const name = ROLE_NAMES.get(swatch?.role);
     if (!name || !HEX.test(value)) continue;
     const item = document.createElement('li');
     const chip = document.createElement('span');
@@ -286,13 +297,13 @@ function reloadWith(notice) {
   window.location.reload();
 }
 
-function showNotice() {
+function takeNotice() {
   let notice = null;
   try {
     notice = window.sessionStorage.getItem(NOTICE_KEY);
     window.sessionStorage.removeItem(NOTICE_KEY);
   } catch {
-    return;
+    return null;
   }
-  if (notice && NOTICES[notice]) $('theme-status').textContent = NOTICES[notice];
+  return NOTICES.has(notice) ? NOTICES.get(notice) : null;
 }

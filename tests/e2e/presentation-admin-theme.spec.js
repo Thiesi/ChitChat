@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 import { STEWARDING } from './support/stewarding.js';
 
 // #462 PR 5: Operational settings → Installation theme. The card shows what the server
@@ -8,6 +9,8 @@ import { STEWARDING } from './support/stewarding.js';
 // isn't available. Presentation only: the real page and module against intercepted responses.
 const admin = { id: 1, username: 'Root', roles: ['super_admin'], session_version: 1 };
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+// Harbour's mark: 300 × 100, the shape of a real site mark (tests/Support/HarbourTheme::mark()).
+const MARK = readFileSync(new URL('./fixtures/harbour-mark.png', import.meta.url));
 const R = 'c'.repeat(64);
 const WCAG = ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'];
 const enabled = { enabled: true, reason: null, max_bytes: 4 * 1024 * 1024 };
@@ -36,7 +39,7 @@ async function fixture(page, { theme = null, policy = enabled, onUpload = null, 
   const state = { theme, uploads: [], removes: 0 };
   await page.clock.setFixedTime(new Date('2026-12-08T14:00:00Z'));
   await page.route('**/installation-icon.php*', (route) => route.fulfill({ contentType: 'image/png', body: PNG }));
-  await page.route('**/installation-theme-mark.php*', (route) => route.fulfill({ contentType: 'image/png', body: PNG }));
+  await page.route('**/installation-theme-mark.php*', (route) => route.fulfill({ contentType: 'image/png', body: MARK }));
   await page.route('**/api/v1/**', async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname.replace('/api/v1/', '');
@@ -138,7 +141,7 @@ test('words from a package are only ever text, and a colour that isn’t #rrggbb
   const hostile = '<img src=x onerror="window.__owned=1">';
   await fixture(page, { theme: {
     ...harbour, name: hostile, version: hostile, about: hostile,
-    swatches: [{ role: 'ground', value: 'red; background-image: url(x)' }, { role: 'text', value: '#D8DDE5' }],
+    swatches: [{ role: 'ground', value: 'red; background-image: url(x)' }, { role: 'constructor', value: '#000000' }, { role: 'text', value: '#D8DDE5' }],
     fonts: [{ number: 1, family: hostile, license_url: 'javascript:alert(1)' }], font_roles: { display: 1, body: null, machine: null },
     header: { alt: hostile, mark_url: 'https://elsewhere.example/mark.png' },
   } });
@@ -164,6 +167,14 @@ test('Upload and apply: the package goes up, the page reloads into the theme and
   // One shot: another load doesn't repeat it.
   await page.reload();
   await expect(card(page).locator('#theme-name')).toHaveText('Harbour');
+  await expect(card(page).locator('#theme-status')).toHaveText('');
+});
+
+test('a stored notice that isn’t one of the card’s own says nothing', async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem('chitchat-theme-notice', 'constructor'));
+  await fixture(page);
+  await open(page);
+  await expect(card(page).getByText('ChitChat’s built-in look (Lantern).')).toBeVisible();
   await expect(card(page).locator('#theme-status')).toHaveText('');
 });
 
@@ -281,6 +292,29 @@ test('no card for someone the server doesn’t answer', async ({ page }) => {
   await expect(page.locator('#icon-settings')).toBeVisible();
   await expect(card(page)).toBeHidden();
 });
+
+// Visual baselines (pinned Chromium on Linux, as everywhere): the owner-approved mock-up's states.
+for (const [device, width] of [['desktop', 1280], ['phone', 390]]) {
+  for (const [name, options] of Object.entries({ none: {}, active: { theme: harbour }, refused: { onUpload: () => refusal, refuse: true } })) {
+    test(`baseline: the card, ${name}, ${device}, in Lantern dark`, async ({ page, browserName }) => {
+      test.skip(browserName !== 'chromium' || process.platform !== 'linux', 'Visual baselines are pinned Chromium on Linux (CI).');
+      await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+      await fixture(page, options);
+      await open(page, width);
+      if (options.refuse) {
+        await card(page).getByLabel('Upload a theme package').setInputFiles(zip());
+        await card(page).getByRole('button', { name: 'Upload and apply' }).click();
+        await expect(card(page).locator('#theme-problems li')).toHaveCount(2);
+      } else {
+        await expect(card(page).locator('#theme-none, #theme-active').locator('visible=true')).toHaveCount(1);
+      }
+      if (options.theme) await expect(card(page).locator('.theme-mark-thumb')).toHaveJSProperty('complete', true);
+      await page.waitForLoadState('networkidle');
+      await page.mouse.move(0, 0);
+      await expect(card(page)).toHaveScreenshot(`admin-theme-${name}-${device}.png`, { animations: 'disabled', caret: 'hide', maxDiffPixelRatio: 0.003, threshold: 0.2 });
+    });
+  }
+}
 
 // axe over every state, both modes, with the pointer away and nothing moving.
 const STATES = {

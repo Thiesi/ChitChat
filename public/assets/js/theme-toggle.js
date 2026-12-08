@@ -14,8 +14,8 @@ window.addEventListener('DOMContentLoaded', () => {
   const showModeChoice = () => {
     if (onlyModeNotes.length === 0) return;
     const forced = theme.forcedMode() !== null;
-    for (const field of selectFields) field.classList.toggle('hidden', forced);
-    for (const note of onlyModeNotes) note.classList.toggle('hidden', !forced);
+    for (const field of selectFields) field.classList.toggle('theme-mode-away', forced);
+    for (const note of onlyModeNotes) note.classList.toggle('theme-mode-away', !forced);
   };
 
   const show = (value) => {

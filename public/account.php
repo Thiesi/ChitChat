@@ -238,12 +238,21 @@ $appName = htmlspecialchars(\ChitChat\Admin\ApplicationNameService::resolve($con
           <div>
             <h3 id="appearance-heading">Theme and colours</h3>
           </div>
-          <p>Every scheme has a light and a dark variant. Saved on this device.</p>
 <?php
 $installationTheme = \ChitChat\Theme\ThemePresentation::current($config);
 $installationThemeName = $installationTheme?->name === null ? null : htmlspecialchars($installationTheme->name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-$installationThemeMode = $installationTheme !== null && count($installationTheme->modes) === 1 ? $installationTheme->modes[0] : null;
+// A fixed word, never the stored value itself (as ThemeSwitches does).
+$installationThemeMode = $installationTheme !== null && count($installationTheme->modes) === 1 ? ($installationTheme->modes[0] === 'light' ? 'light' : 'dark') : null;
 ?>
+<?php if ($installationThemeMode !== null): ?>
+          <p>Every built-in scheme has a light and a dark variant. Saved on this device.</p>
+<?php else: ?>
+          <p>Every scheme has a light and a dark variant. Saved on this device.</p>
+<?php endif; ?>
+<?php if ($installationThemeMode !== null): ?>
+          <!-- #462 PR 5: the select and the note share one cell, so the picker below never moves. -->
+          <div class="theme-mode-row">
+<?php endif; ?>
           <label class="theme-select" data-theme-select-field>
             Theme
             <select data-theme-select>
@@ -253,8 +262,9 @@ $installationThemeMode = $installationTheme !== null && count($installationTheme
             </select>
           </label>
 <?php if ($installationThemeMode !== null): ?>
-          <!-- #462 PR 5: shown by theme-toggle.js instead of the select while the server's look is chosen. -->
-          <p class="theme-only-mode hidden" data-theme-only-mode>This server’s look is <?= $installationThemeMode ?> only.</p>
+          <!-- Shown by theme-toggle.js instead of the select while the server's look is chosen. -->
+          <p class="theme-only-mode theme-mode-away" data-theme-only-mode><?= $installationThemeName ?? 'This server’s look' ?> is <?= $installationThemeMode ?> only.</p>
+          </div>
 <?php endif; ?>
           <fieldset class="scheme-fieldset">
             <legend>Colour scheme</legend>
