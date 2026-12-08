@@ -239,7 +239,12 @@ $appName = htmlspecialchars(\ChitChat\Admin\ApplicationNameService::resolve($con
             <h3 id="appearance-heading">Theme and colours</h3>
           </div>
           <p>Every scheme has a light and a dark variant. Saved on this device.</p>
-          <label class="theme-select">
+<?php
+$installationTheme = \ChitChat\Theme\ThemePresentation::current($config);
+$installationThemeName = $installationTheme?->name === null ? null : htmlspecialchars($installationTheme->name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+$installationThemeMode = $installationTheme !== null && count($installationTheme->modes) === 1 ? $installationTheme->modes[0] : null;
+?>
+          <label class="theme-select" data-theme-select-field>
             Theme
             <select data-theme-select>
               <option value="system">System</option>
@@ -247,10 +252,19 @@ $appName = htmlspecialchars(\ChitChat\Admin\ApplicationNameService::resolve($con
               <option value="dark">Dark</option>
             </select>
           </label>
+<?php if ($installationThemeMode !== null): ?>
+          <!-- #462 PR 5: shown by theme-toggle.js instead of the select while the server's look is chosen. -->
+          <p class="theme-only-mode hidden" data-theme-only-mode>This server’s look is <?= $installationThemeMode ?> only.</p>
+<?php endif; ?>
           <fieldset class="scheme-fieldset">
             <legend>Colour scheme</legend>
             <div class="scheme-picker" role="radiogroup" aria-label="Colour scheme">
+<?php if ($installationThemeName !== null): ?>
+              <!-- #462 PR 5: the server's look takes Lantern's place; a stored "lantern" means the default. -->
+              <label class="scheme-option" title="<?= $installationThemeName ?>"><input type="radio" name="account-scheme" value="lantern" data-scheme-radio><span class="scheme-swatch" data-swatch="lantern" aria-hidden="true"></span><span class="scheme-name"><?= $installationThemeName ?></span></label>
+<?php else: ?>
               <label class="scheme-option" title="Lantern"><input type="radio" name="account-scheme" value="lantern" data-scheme-radio><span class="scheme-swatch" data-swatch="lantern" aria-hidden="true"></span><span class="scheme-name">Lantern</span></label>
+<?php endif; ?>
               <label class="scheme-option" title="Lounge"><input type="radio" name="account-scheme" value="lounge" data-scheme-radio><span class="scheme-swatch" data-swatch="lounge" aria-hidden="true"></span><span class="scheme-name">Lounge</span></label>
               <label class="scheme-option" title="Dusk"><input type="radio" name="account-scheme" value="dusk" data-scheme-radio><span class="scheme-swatch" data-swatch="dusk" aria-hidden="true"></span><span class="scheme-name">Dusk</span></label>
               <label class="scheme-option" title="Ember"><input type="radio" name="account-scheme" value="ember" data-scheme-radio><span class="scheme-swatch" data-swatch="ember" aria-hidden="true"></span><span class="scheme-name">Ember</span></label>

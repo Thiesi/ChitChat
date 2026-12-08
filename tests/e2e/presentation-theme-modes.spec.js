@@ -81,6 +81,42 @@ test('a light-only theme is light even when the system is dark', async ({ page }
   expect(await stored(page)).toBeNull();
 });
 
+// What account.php prints for a dark-only theme named Harbour (#462 PR 5).
+async function darkOnlyAppearance(page) {
+  await page.route('**/*', async (route) => {
+    if (route.request().resourceType() !== 'document') return route.fallback();
+    const response = await route.fetch();
+    const body = (await response.text())
+      .replace('<html lang="en">', '<html lang="en" data-theme-modes="dark">')
+      .replace('<span class="scheme-name">Lantern</span>', '<span class="scheme-name">Harbour</span>')
+      .replace('<fieldset class="scheme-fieldset">',
+        '<p class="theme-only-mode hidden" data-theme-only-mode>This server’s look is dark only.</p>\n<fieldset class="scheme-fieldset">');
+    await route.fulfill({ response, body });
+  });
+}
+
+test('Appearance: a dark-only theme replaces the mode choice only while it is chosen', async ({ page }) => {
+  await api(page);
+  await darkOnlyAppearance(page);
+  await page.goto('/account.php#appearance');
+  const shell = page.locator('#account-shell');
+  const group = shell.getByRole('radiogroup', { name: 'Colour scheme' });
+  const select = shell.locator('[data-theme-select-field]');
+  const note = shell.getByText('This server’s look is dark only.');
+
+  await expect(group.getByRole('radio', { name: 'Harbour', exact: true })).toBeChecked();
+  await expect(note).toBeVisible();
+  await expect(select).toBeHidden();
+  // A built-in scheme keeps its own light and dark.
+  await group.getByRole('radio', { name: 'High contrast', exact: true }).check();
+  await expect(select).toBeVisible();
+  await expect(note).toBeHidden();
+  await group.getByRole('radio', { name: 'Harbour', exact: true }).check();
+  await expect(note).toBeVisible();
+  await expect(select).toBeHidden();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+});
+
 test('without a theme the member choice applies as before', async ({ page }) => {
   await page.addInitScript(() => window.localStorage.setItem('chitchat-theme', 'light'));
   await api(page);

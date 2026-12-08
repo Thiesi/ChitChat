@@ -224,7 +224,7 @@ final class StoredTheme
     /** What the pages render from this theme. */
     public function presentation(): ThemePresentation
     {
-        return new ThemePresentation($this->switches, $this->header, $this->footer, $this->signInEyebrow, $this->modes, $this->revision);
+        return new ThemePresentation($this->switches, $this->header, $this->footer, $this->signInEyebrow, $this->modes, $this->revision, $this->name);
     }
 
     private static function colour(mixed $value): string

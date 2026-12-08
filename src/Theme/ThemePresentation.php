@@ -26,6 +26,7 @@ final class ThemePresentation
     /**
      * @param non-empty-list<'light'|'dark'> $modes the modes the theme supports; one mode means it is light or dark only
      * @param ?string $revision the stored theme's revision, for its stylesheet; null for a theme that isn't stored
+     * @param ?string $name the theme's name, which takes Lantern's place in Appearance; text from the package, so escape it
      */
     public function __construct(
         public readonly ThemeSwitches $switches = new ThemeSwitches(),
@@ -34,6 +35,7 @@ final class ThemePresentation
         public readonly ?string $signInEyebrow = null,
         public readonly array $modes = ['light', 'dark'],
         public readonly ?string $revision = null,
+        public readonly ?string $name = null,
     ) {
     }
 

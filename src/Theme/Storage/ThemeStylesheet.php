@@ -24,7 +24,7 @@ final class ThemeStylesheet
      * The generator's version, part of the stylesheet's address. Browsers cache the stylesheet
      * as immutable, so bump this whenever a release changes what render() writes.
      */
-    public const VERSION = 1;
+    public const VERSION = 2;
 
     private const FALLBACK_STACKS = [
         'sans-serif' => 'ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
@@ -83,6 +83,11 @@ final class ThemeStylesheet
         if ($tokens !== '') {
             $css .= ":root {\n{$tokens}}\n";
         }
+        // The theme takes Lantern's place in Appearance (#462 PR 5): its swatch there, in the
+        // theme's own colours whatever scheme the page wears.
+        $swatch = $theme->colors[$dark];
+        $css .= '.scheme-swatch[data-swatch="lantern"] { background: linear-gradient(135deg, '
+            . $swatch['signature'] . ' 50%, ' . $swatch['ground'] . " 50%); }\n";
 
         return $css;
     }
