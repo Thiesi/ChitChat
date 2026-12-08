@@ -9,6 +9,7 @@ This document describes installing and operating the current release; each relea
 - PostgreSQL 15 or newer
 - PHP extensions: `pdo`, `pdo_pgsql`, `json`, `mbstring`, `fileinfo`, `openssl`, and `curl` (needed only if Web Push is enabled)
 - Recommended: `gd` with PNG, WebP and FreeType support (Debian/Ubuntu: `php8.x-gd`; check with `php -r 'var_export(gd_info());'`). GD is used for profile pictures, image preview renditions, the installation icon (presets and uploads) and the icon preset that shows the installation name's initial, which needs FreeType. Without GD, ChitChat works normally: it shows initials instead of pictures, offers no previews, keeps the default icon, and the relevant settings explain why. ChitChat re-encodes every uploaded image with GD, so it never serves an uploaded file as-is. A `memory_limit` of at least 256M is recommended for large icon uploads.
+- Optional: `zip` and `intl`, together with `gd` with WebP, for uploading an [installation theme](#installation-themes). Serving a theme needs none of them; see [`docs/operations/installation-theme.md`](docs/operations/installation-theme.md).
 - Node.js 24 or newer only for CI-equivalent JavaScript and browser tests
 
 The deployed browser client has no Node.js runtime dependency and uses no npm packages. Composer installs the Web Push dependencies (`minishlink/web-push`, its HTTP client and PSR-7 implementation) and `league/commonmark` for bounded, sanitized policy Markdown rendering; see [ADR 0006](docs/architecture/0006-web-push.md) and the [policy API](docs/api/policies.md).
@@ -292,7 +293,7 @@ Message revisions reference their canonical room or direct message with `ON DELE
 
 An installation theme gives the web client your site's colours, type and shapes, and optionally a site header and a footer line that link back to your site. A Super-Administrator uploads it under Operational settings › Name and appearance › **Installation theme**, which shows the active theme, its colours, fonts and licences, and offers **Replace…**, **Download package** and **Remove theme**. Without a theme, every page uses ChitChat's built-in look, Lantern. Members can still choose one of the built-in schemes in Appearance, where the theme takes Lantern's place under its own name. The theme is stored in the database, so ordinary backups include it, and it is served from ChitChat's own origin. The native apps don't use it. The admin API is described in [`docs/api/installation-theme.md`](docs/api/installation-theme.md).
 
-Uploading needs the PHP extensions `zip`, `intl` and `gd` with WebP, plus PHP upload limits of at least `upload_max_filesize = 4M` and `post_max_size = 5M`. Without them, the card says which one is missing and offers no upload. An active theme keeps working either way.
+Uploading needs the PHP extensions `zip`, `intl` and `gd` with WebP, plus PHP upload limits of at least `upload_max_filesize = 4M` and `post_max_size = 5M`. Without them, the card says which one is missing and offers no upload. An active theme keeps working either way. What to check when pages show Lantern although a theme is active is in [`docs/operations/installation-theme.md`](docs/operations/installation-theme.md).
 
 ### The package
 
