@@ -906,8 +906,6 @@ a.secondary-button { display: inline-block; text-decoration: none; text-align: c
 .scheme-option:has(input:checked) .scheme-name { font-weight: 700; }
 
 
-.popover .powered-by { margin: 0.3rem 0 0.2rem; padding: 0 0.7rem; text-align: left; }
-
 .popover-title {
   display: flex;
   align-items: baseline;
