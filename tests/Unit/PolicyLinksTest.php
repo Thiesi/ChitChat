@@ -20,7 +20,7 @@ final class PolicyLinksTest extends TestCase
         PolicyLinks::useDocuments([]);
 
         self::assertSame(
-            '<p class="powered-by">Powered by <a href="' . PoweredBy::REPOSITORY_URL . '">ChitChat</a></p>',
+            '<p class="powered-by">' . '<span class="footer-attribution">Powered by <a href="' . PoweredBy::REPOSITORY_URL . '">ChitChat</a></span>' . '</p>',
             PoweredBy::html(Config::fromEnvironment()),
         );
         self::assertSame(PoweredBy::html(Config::fromEnvironment()), PoweredBy::html());
@@ -41,6 +41,28 @@ final class PolicyLinksTest extends TestCase
         self::assertStringContainsString('<a href="https://chat.example/privacy.php">Privacy</a>', $html);
         // Another site is marked visibly and for screen readers.
         self::assertStringContainsString('href="https://example.org/imprint" rel="noopener">Legal notice<span aria-hidden="true"> ↗</span><span class="visually-hidden"> (opens another site)</span>', $html);
+    }
+
+    public function testEachFooterItemKeepsItsSeparatorAndItemsAreJoinedBySpaces(): void
+    {
+        // #485: an item and the separator after it are one inline-block, so a line breaks only
+        // between items and never starts with "·". The last document keeps one for what follows.
+        PolicyLinks::useDocuments([
+            PolicyLinks::RULES => ['source' => 'hosted', 'url' => 'https://chat.example/rules.php'],
+            PolicyLinks::PRIVACY => ['source' => 'hosted', 'url' => 'https://chat.example/privacy.php'],
+        ]);
+        $separator = '<span class="footer-separator" aria-hidden="true">&nbsp;·</span>';
+
+        self::assertSame(
+            '<p class="powered-by"><span class="footer-documents">'
+            . '<span class="footer-item"><a href="https://chat.example/rules.php">Community rules</a>' . $separator . '</span> '
+            . '<span class="footer-item"><a href="https://chat.example/privacy.php">Privacy</a>' . $separator . '</span>'
+            . '</span> ' . '<span class="footer-attribution">Powered by <a href="' . PoweredBy::REPOSITORY_URL . '">ChitChat</a></span>' . '</p>',
+            PoweredBy::html(Config::fromEnvironment()),
+        );
+        // On its own, the last document has none.
+        self::assertStringEndsWith('Privacy</a></span>', PolicyLinks::footerHtml(Config::fromEnvironment()));
+        self::assertSame('', PoweredBy::items([]));
     }
 
     public function testTermsSitBetweenRulesAndPrivacyAndOnlyOtherSitesGetTheMarker(): void
@@ -71,7 +93,7 @@ final class PolicyLinksTest extends TestCase
         // Empty, so a footer without the link reads exactly as before.
         self::assertStringEndsWith('hidden></span>', $slot);
         self::assertSame(
-            '<p class="powered-by">' . $slot . 'Powered by <a href="' . PoweredBy::REPOSITORY_URL . '">ChitChat</a></p>',
+            '<p class="powered-by">' . $slot . ' ' . '<span class="footer-attribution">Powered by <a href="' . PoweredBy::REPOSITORY_URL . '">ChitChat</a></span>' . '</p>',
             PoweredBy::html(Config::fromEnvironment(), accessibilityFeedback: true),
         );
 
