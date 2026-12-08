@@ -22,7 +22,7 @@ The installation theme could not be read (PDOException); pages show the built-in
 The class in brackets says what failed; the line never contains anything from the theme itself. Common causes:
 
 - **The database was unreachable** (`PDOException`). Pages that need the database fail anyway; the theme line is a side effect. Nothing to do once the database is back.
-- **The stored theme failed its read-back check** (`UnexpectedValueException`). Pages check the stored theme against the package rules again on every read, so a row changed outside ChitChat is never served. The usual innocent cause is the PCRE version below.
+- **The stored theme failed its read-back check** (`UnexpectedValueException`). Pages check the stored theme against the package rules again on every read, so a row changed outside ChitChat is never served. The admin card then says "The stored theme couldn’t be read on this server" and offers **Remove theme** and, where uploading is available, the upload form; uploading the same package again stores it afresh. The usual innocent cause is the PCRE version below.
 
 ### PCRE and newly assigned Unicode characters
 
@@ -34,4 +34,4 @@ php -r 'echo PCRE_VERSION, PHP_EOL;'
 
 A theme uploaded on a server with a newer PCRE may use a character that an older PCRE still treats as unassigned. If the database then moves to a server with the older PCRE (a restore elsewhere, a PHP downgrade, or a PHP build that uses an older system `libpcre2`), the stored text fails the read-back check there, and pages show Lantern with the log line above. Nothing is lost: the theme is still stored, and it is served again as soon as PHP runs with the same or a newer PCRE.
 
-To fix it on the older server instead, remove the theme (`POST /api/v1/admin/settings/theme/remove.php`; removal doesn't read the stored theme, so it works here) and upload a package whose text avoids the new character. Uploading on that server checks the text against its own PCRE, so a package it accepts also reads back there.
+To fix it on the older server instead, choose **Remove theme** on the admin card (removal doesn't read the stored theme, so it works here) and upload a package whose text avoids the new character. Uploading on that server checks the text against its own PCRE, so a package it accepts also reads back there.

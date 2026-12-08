@@ -330,6 +330,60 @@ final class ThemeStorageTest extends DatabaseTestCase
         self::assertStringNotContainsString('Harbour', $logged);
     }
 
+    public function testTheCardIsToldWhenTheStoredThemeCantBeReadAndCanStillRemoveIt(): void
+    {
+        // A stored theme that fails its read-back check on this server (an older PCRE, a damaged
+        // row): get.php reports it instead of a 500, with the pages' log line and nothing from
+        // the theme, and removal still works because it never reads the theme.
+        $service = $this->service();
+        $service->upload($this->root, $this->file(HarbourTheme::zip()), '127.0.0.1');
+        self::assertArrayNotHasKey('stored_theme_unreadable', $service->get($this->root), 'Only there when it applies.');
+        $this->pdo->exec("UPDATE installation_themes SET manifest = jsonb_set(manifest, '{colors,dark,text}', '\"#d8dde5; } body { display: none\"')");
+        ThemePresentation::forgetCurrent();
+        $log = $this->temporaryFile();
+        $previous = ini_set('error_log', $log);
+        try {
+            $settings = $service->get($this->root);
+        } finally {
+            ini_set('error_log', $previous === false ? '' : $previous);
+        }
+
+        self::assertNull($settings['installation_theme']);
+        self::assertTrue($settings['stored_theme_unreadable'] ?? null);
+        self::assertTrue($settings['upload_policy']['enabled']);
+        $logged = (string) file_get_contents($log);
+        self::assertSame(1, substr_count($logged, 'The installation theme could not be read (UnexpectedValueException); pages show the built-in look.'));
+        self::assertStringNotContainsString('display: none', $logged);
+        self::assertStringNotContainsString('Harbour', $logged);
+
+        $service->remove($this->root, '127.0.0.1');
+        $after = $service->get($this->root);
+        self::assertNull($after['installation_theme']);
+        self::assertArrayNotHasKey('stored_theme_unreadable', $after);
+        self::assertSame(0, $this->rows('installation_themes'));
+    }
+
+    public function testUploadingTheSameThemeAgainRepairsADamagedStoredCopy(): void
+    {
+        // "Upload it again", as the card suggests: the same package is stored afresh, so the
+        // damage goes, though the answer still says nothing changed.
+        $service = $this->service();
+        $revision = $service->upload($this->root, $this->file(HarbourTheme::zip()), '127.0.0.1')['installation_theme']['revision'] ?? null;
+        $this->pdo->exec("UPDATE installation_themes SET manifest = jsonb_set(manifest, '{colors,dark,text}', '\"#d8dde5; } body { display: none\"')");
+        ThemePresentation::forgetCurrent();
+
+        $again = $service->upload($this->root, $this->file(HarbourTheme::zip()), '127.0.0.1');
+
+        self::assertFalse($again['changed']);
+        self::assertSame($revision, $again['installation_theme']['revision'] ?? null);
+        self::assertArrayNotHasKey('stored_theme_unreadable', $service->get($this->root));
+        ThemePresentation::forgetCurrent();
+        self::assertSame($revision, ThemePresentation::current($this->config)?->revision, 'Pages wear it again.');
+        self::assertSame(1, $this->rows('installation_themes'));
+        self::assertSame(7, $this->rows('installation_theme_files'), 'Stored afresh, with no stray rows.');
+        self::assertSame(['id' => $this->root->id, 'username' => 'Root'], $again['installation_theme']['uploaded_by'] ?? null);
+    }
+
     public function testADatabaseOutageShowsLantern(): void
     {
         $saved = getenv('DB_HOST');
