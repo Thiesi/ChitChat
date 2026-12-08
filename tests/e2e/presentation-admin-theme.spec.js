@@ -30,8 +30,9 @@ const harbour = {
 const refusal = {
   status: 422,
   json: { error: { code: 'theme_package_refused', message: 'The theme package was refused.', problems: [
-    { key: 'colors.dark.text', message: 'needs 4.5:1 against ground; it has 2.1:1' },
-    { key: 'fonts[0].license', message: 'is missing from the package' },
+    // As ThemeContrast and ThemePackageValidator word them.
+    { key: 'colors.dark', message: 'text on ground = 2.10, needs 4.5' },
+    { key: 'fonts[0].license', message: 'names a file that isn’t in the package' },
   ] } },
 };
 
@@ -197,8 +198,8 @@ test('a refused package: every problem as text, right above the button, and the 
   const problems = card(page).locator('#theme-problems');
   await expect(problems).toHaveAttribute('role', 'alert');
   await expect(problems.locator('#theme-problems-lead')).toHaveText('harbour <b>draft</b>.zip wasn’t applied. Fix these 2 problems and upload it again:');
-  await expect(problems.locator('li')).toHaveText(['colors.dark.text: needs 4.5:1 against ground; it has 2.1:1', 'fonts[0].license: is missing from the package']);
-  await expect(problems.locator('li .theme-code').first()).toHaveText('colors.dark.text');
+  await expect(problems.locator('li')).toHaveText(['colors.dark: text on ground = 2.10, needs 4.5', 'fonts[0].license: names a file that isn’t in the package']);
+  await expect(problems.locator('li .theme-code').first()).toHaveText('colors.dark');
   expect(await problems.evaluate((box) => box.nextElementSibling?.id)).toBe('theme-upload-button');
   await expect(card(page).getByLabel('Upload a theme package')).toHaveAccessibleDescription(/wasn’t applied/);
   await expect(card(page).getByText('ChitChat’s built-in look (Lantern).')).toBeVisible();
@@ -288,8 +289,11 @@ test('a stored theme this server can’t read: Lantern, why, and Remove theme be
   await expect(card(page).getByRole('link', { name: 'Download package' })).toBeHidden();
 
   await card(page).getByRole('button', { name: 'Remove theme' }).click();
-  await page.getByRole('dialog', { name: 'Remove the theme?' }).getByRole('button', { name: 'Remove theme' }).click();
-  await expect(card(page).getByRole('status')).toHaveText('Back to Lantern.');
+  const dialog = page.getByRole('dialog', { name: 'Remove the theme?' });
+  await expect(dialog).toContainText('It’s deleted from this server. Everyone already sees Lantern, so nothing changes for them.');
+  await expect(dialog).not.toContainText('built-in look again');
+  await dialog.getByRole('button', { name: 'Remove theme' }).click();
+  await expect(card(page).getByRole('status')).toHaveText('The stored theme is removed.');
   await expect(card(page).locator('#theme-unreadable')).toBeHidden();
   await expect(card(page).getByRole('button', { name: 'Remove theme' })).toBeHidden();
   expect(state.removes).toBe(1);

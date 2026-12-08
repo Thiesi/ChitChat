@@ -380,10 +380,10 @@ $appName = htmlspecialchars(\ChitChat\Admin\ApplicationNameService::resolve($con
               </section>
             </div>
           </div>
-          <div id="theme-unreadable" class="theme-unavailable hidden" role="note">
+          <div id="theme-unreadable" class="theme-note hidden" role="note">
             <p><strong>The stored theme couldn’t be read on this server, so everyone sees Lantern.</strong> Remove it, or upload it again.</p>
           </div>
-          <div id="theme-unavailable" class="theme-unavailable hidden" role="note"></div>
+          <div id="theme-unavailable" class="theme-note hidden" role="note"></div>
           <form id="theme-upload" class="theme-upload hidden" novalidate>
             <label for="theme-file">Upload a theme package
               <input id="theme-file" type="file" accept=".zip,application/zip" aria-describedby="theme-file-help">
