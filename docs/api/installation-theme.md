@@ -48,7 +48,9 @@ At most 50 problems are listed, then one `theme package: and N more problems`. K
 
 The same 422 answers a package that is larger than 8 MB once stored (the re-serialised `theme.json`, the mark as PNG and every font and licence), which the validator can't see in advance: `{"key": "theme package", "message": "is larger than 8 MB once stored …"}`.
 
-Other errors: 413 for a package over 4 MB, and 503 `theme_upload_unavailable` when the server lacks the `zip`, `intl` or GD (with WebP) PHP extensions. Serving an active theme needs none of them; downloading needs `zip` (503 `theme_download_unavailable`).
+Upload size: the largest accepted package is min(4 MiB, positive `upload_max_filesize`, positive `post_max_size` minus 64 KiB), the same rule as the installation icon; nonpositive PHP limits mean unlimited. A full 4 MiB package needs `upload_max_filesize` of at least `4M` and `post_max_size` of at least `5M`, which an installation accepting the default 10 MiB attachments already has. A file over PHP's limits, or a `Content-Length` above `post_max_size`, gets 413 `attachment_too_large` with `error.max_bytes`.
+
+Other errors: 413 `theme_package_too_large` for a package over 4 MiB, and 503 `theme_upload_unavailable` when the server lacks the `zip`, `intl` or GD (with WebP) PHP extensions. Serving an active theme needs none of them; downloading needs `zip` (503 `theme_download_unavailable`).
 
 ## Served files
 
