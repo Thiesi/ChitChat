@@ -139,7 +139,9 @@ test('baseline: Appearance with a dark-only theme in Lantern\'s place', async ({
   await expect(shell.getByText('Harbour is dark only.')).toBeVisible();
   await page.waitForLoadState('networkidle');
   await page.mouse.move(0, 0);
-  await expect(shell.locator('.account-card', { has: group })).toHaveScreenshot('appearance-theme-dark-only.png', { animations: 'disabled', caret: 'hide', maxDiffPixelRatio: 0.003, threshold: 0.2 });
+  const appearanceCard = shell.locator('.account-card:has([data-scheme-radio])');
+  await expect(appearanceCard).toHaveCount(1);
+  await expect(appearanceCard).toHaveScreenshot('appearance-theme-dark-only.png', { animations: 'disabled', caret: 'hide', maxDiffPixelRatio: 0.003, threshold: 0.2 });
 });
 
 test('without a theme the member choice applies as before', async ({ page }) => {

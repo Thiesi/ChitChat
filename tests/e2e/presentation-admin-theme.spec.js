@@ -309,6 +309,12 @@ for (const [device, width] of [['desktop', 1280], ['phone', 390]]) {
         await expect(card(page).locator('#theme-none, #theme-active').locator('visible=true')).toHaveCount(1);
       }
       if (options.theme) await expect(card(page).locator('.theme-mark-thumb')).toHaveJSProperty('complete', true);
+      if (device === 'phone') {
+        // Tall enough for the whole card above the fixed tab bar: an element screenshot taller than
+        // the viewport would show the bar over the card's last buttons.
+        await page.setViewportSize({ width, height: 1400 });
+        await card(page).evaluate((element) => element.scrollIntoView({ block: 'center' }));
+      }
       await page.waitForLoadState('networkidle');
       await page.mouse.move(0, 0);
       await expect(card(page)).toHaveScreenshot(`admin-theme-${name}-${device}.png`, { animations: 'disabled', caret: 'hide', maxDiffPixelRatio: 0.003, threshold: 0.2 });
