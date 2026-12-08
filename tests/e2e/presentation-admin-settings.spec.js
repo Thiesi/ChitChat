@@ -274,7 +274,8 @@ test('four sections with their cards under them, and links that move focus to ea
   const cards = (key) => page.locator(`#settings-${key}`).getByRole('heading', { level: 3 });
   // #460: grouped by meaning, first column then second (DOM order = Tab order = phone order).
   await expect(cards('access')).toHaveText(['Maintenance lockdown', 'Registration protection', 'Access']);
-  await expect(cards('appearance')).toHaveText(['Application name', 'Sign-in description', 'Installation icon', 'Sign-in decoration']);
+  // #462 PR 5: the installation theme last, across both columns.
+  await expect(cards('appearance')).toHaveText(['Application name', 'Sign-in description', 'Installation icon', 'Sign-in decoration', 'Installation theme']);
   await expect(cards('rules')).toHaveText(['Rules and legal documents', 'Accessibility feedback']);
   await expect(cards('data')).toHaveText(['Content retention', 'Attachment cleanup', 'Operational ledgers']);
   const links = page.getByRole('navigation', { name: 'Sections on this page' }).getByRole('link');

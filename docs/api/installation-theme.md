@@ -2,7 +2,7 @@
 
 An installation theme (#462) makes the web client look like part of the site it belongs to. A Super-Administrator uploads a theme package; it is validated, stored in the database (so ordinary backups include it) and served from ChitChat's own origin. At most one theme is active. Without one, every page is ChitChat's built-in look, Lantern. The native API carries no theme data.
 
-The package format and the validation rules are in the #462 spec; the operator documentation follows with the admin card.
+Building a package, its format and the font licence duty are described for operators in [INSTALL.md › Installation themes](../../INSTALL.md#installation-themes); the full validation rules are in the #462 spec.
 
 ## Admin API
 
