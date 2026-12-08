@@ -16,8 +16,8 @@ use ChitChat\Theme\ThemeLink;
  * Each file is stored once and numbered by first use in the manifest: font files 1–6 across
  * the fonts, licences 1–3 (one OFL for a regular and an italic font is common). StoredTheme
  * numbers them the same way when it reads the manifest back, so the served addresses carry
- * those numbers and never a name from the package. The mark is always PNG
- * after re-encoding, so its path becomes images/{name}.png.
+ * those numbers and never a name from the package. The mark is always PNG after re-encoding,
+ * stored under the fixed name images/mark.png, which the download uses too.
  *
  * Keys are written in a fixed order (modes, colour roles, type roles, radii), so the revision
  * depends on the values only: the stored jsonb hands keys back in its own order, and a package
@@ -25,6 +25,8 @@ use ChitChat\Theme\ThemeLink;
  */
 final class ThemeManifest
 {
+    /** Where the re-encoded mark is, in the stored manifest and in a downloaded package. */
+    public const MARK_PATH = 'images/mark.png';
     private const TYPE_ROLES = ['body', 'display', 'control', 'machine'];
     private const RADII = ['radius-1', 'radius-2', 'radius-field', 'radius-bubble', 'radius-sheet', 'radius-pill'];
 
@@ -89,7 +91,7 @@ final class ThemeManifest
             'sign_in_illustration' => $switches->signInIllustration, 'panel_shadows' => $switches->panelShadows];
         if ($package->header !== null) {
             $header = $package->header;
-            $manifest['header'] = ['mark' => self::pngPath($header->mark), 'alt' => $header->alt, 'href' => $header->href];
+            $manifest['header'] = ['mark' => self::MARK_PATH, 'alt' => $header->alt, 'href' => $header->href];
             if ($header->link !== null) {
                 $manifest['header']['link'] = self::link($header->link);
             }
@@ -115,10 +117,5 @@ final class ThemeManifest
     private static function link(ThemeLink $link): array
     {
         return ['label' => $link->label, 'href' => $link->href] + ($link->lang !== null ? ['lang' => $link->lang] : []);
-    }
-
-    private static function pngPath(string $path): string
-    {
-        return 'images/' . pathinfo($path, PATHINFO_FILENAME) . '.png';
     }
 }

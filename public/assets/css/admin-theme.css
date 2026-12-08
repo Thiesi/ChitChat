@@ -1,0 +1,62 @@
+/* Operational settings → "Installation theme" (#462 PR 5), as the owner-approved mock-up. Tokens only. */
+
+/* Spans both columns of "Name and appearance", after the icon and decoration (#460's grid). */
+.settings-cards > .theme-settings { grid-column: 1 / -1; }
+
+.theme-settings:not([hidden]) { display: grid; gap: 1rem; }
+.settings-page .theme-settings p { margin: 0; }
+.theme-state { display: grid; gap: 1rem; }
+.theme-current { font-weight: 600; }
+.theme-code { font-family: var(--code-font); font-size: 0.875em; overflow-wrap: anywhere; }
+.theme-load-error { display: grid; gap: 0.75rem; justify-items: start; }
+
+.theme-upload { display: grid; gap: 0.75rem; justify-items: start; }
+.theme-upload label { display: grid; gap: 0.35rem; }
+
+/* The refusal: the #458 pattern, directly above the button it answers. */
+.theme-problems { display: grid; gap: 0.35rem; }
+.theme-problems ul { display: grid; gap: 0.3rem; margin: 0; padding-inline-start: 1.25rem; color: var(--text); }
+
+.theme-unavailable {
+  padding: 0.75rem 1rem;
+  border: 1px solid color-mix(in srgb, var(--warning) 55%, var(--line));
+  border-radius: var(--radius-field);
+  background: color-mix(in srgb, var(--warning) 10%, var(--surface));
+}
+
+.theme-identity { display: grid; gap: 0.35rem; }
+.theme-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; }
+.theme-name-text { font-family: var(--display-font); font-size: 1.25rem; font-weight: var(--display-weight); letter-spacing: var(--display-tracking); overflow-wrap: anywhere; }
+.theme-version { color: var(--text-muted); font-family: var(--machine-font); letter-spacing: var(--machine-tracking); }
+.theme-about { max-width: 46rem; }
+
+.theme-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 1rem 2rem;
+  padding-block: 1rem;
+  border-block: 1px solid var(--line);
+}
+.theme-summary-part { display: grid; gap: 0.6rem; align-content: start; }
+.theme-summary-part h4 { margin: 0; font-size: var(--type-label); }
+.theme-aside { color: var(--text-muted); font-weight: 400; }
+
+.theme-swatches { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem 1rem; margin: 0; padding: 0; list-style: none; }
+.theme-swatches li { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.theme-swatches li > span:last-child { display: grid; line-height: 1.25; }
+/* The colour is set by admin-theme.js through setProperty, after a #rrggbb check. */
+.theme-chip { flex: none; width: 1.75rem; height: 1.75rem; border: 1px solid var(--field-line); border-radius: var(--radius-1); background: var(--theme-chip, transparent); }
+
+.theme-fonts { display: grid; gap: 0.5rem; margin: 0; }
+.theme-fonts dt { color: var(--text-muted); font-size: var(--type-caption); }
+.theme-fonts dd { margin: 0; overflow-wrap: anywhere; }
+
+.theme-adds { display: grid; gap: 0.5rem; margin: 0; padding-inline-start: 1.1rem; }
+.theme-mark-thumb { display: inline-block; height: 1.5rem; width: auto; margin-inline-start: 0.25rem; vertical-align: middle; }
+
+.theme-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.theme-settings #theme-status:empty { display: none; }
+
+@media (forced-colors: active) {
+  .theme-chip { forced-color-adjust: none; }
+}

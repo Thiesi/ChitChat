@@ -23,6 +23,7 @@ $appName = htmlspecialchars(\ChitChat\Admin\ApplicationNameService::resolve($con
   <link rel="stylesheet" href="/assets/css/admin.css">
   <link rel="stylesheet" href="/assets/css/rules.css">
   <link rel="stylesheet" href="/assets/css/admin-icon.css">
+  <link rel="stylesheet" href="/assets/css/admin-theme.css">
   <link rel="stylesheet" href="/assets/css/totp.css">
   <link rel="stylesheet" href="/assets/css/shell.css">
   <link rel="stylesheet" href="/assets/css/stewarding.css">
@@ -346,6 +347,59 @@ $appName = htmlspecialchars(\ChitChat\Admin\ApplicationNameService::resolve($con
             <p id="decoration-error" class="error-text" role="alert"></p>
           </section>
         </div>
+        <!-- #462 PR 5: the installation theme, across both columns (the owner-approved mock-up).
+             admin-theme.js fills it; hidden until it loads. Package text only ever as textContent. -->
+        <section id="theme-settings" class="admin-card theme-settings" aria-labelledby="theme-heading" hidden>
+          <h3 id="theme-heading">Installation theme</h3>
+          <div id="theme-load-error" class="theme-load-error hidden" role="alert">
+            <p class="error-text">The theme settings couldn’t be loaded. Check your connection and try again.</p>
+            <button id="theme-retry" class="secondary-button" type="button">Try again</button>
+          </div>
+          <div id="theme-none" class="theme-state hidden">
+            <p class="admin-muted">Your own colours, type and shapes for everyone on this server, and optionally a header and a footer line that link to your site. Members can still pick one of the built-in schemes in Appearance.</p>
+            <p class="theme-current">ChitChat’s built-in look (Lantern).</p>
+          </div>
+          <div id="theme-active" class="theme-state hidden">
+            <div class="theme-identity">
+              <p class="theme-name"><span id="theme-name" class="theme-name-text"></span> <span id="theme-version" class="theme-version"></span></p>
+              <p id="theme-uploaded" class="admin-muted"></p>
+              <p id="theme-about" class="theme-about"></p>
+            </div>
+            <div class="theme-summary">
+              <section class="theme-summary-part" aria-labelledby="theme-colours-heading">
+                <h4 id="theme-colours-heading">Colours <span id="theme-swatch-mode" class="theme-aside"></span></h4>
+                <ul id="theme-swatches" class="theme-swatches"></ul>
+              </section>
+              <section id="theme-fonts-part" class="theme-summary-part" aria-labelledby="theme-fonts-heading">
+                <h4 id="theme-fonts-heading">Fonts</h4>
+                <dl id="theme-fonts" class="theme-fonts"></dl>
+              </section>
+              <section id="theme-adds-part" class="theme-summary-part" aria-labelledby="theme-adds-heading">
+                <h4 id="theme-adds-heading">Also</h4>
+                <ul id="theme-adds" class="theme-adds"></ul>
+              </section>
+            </div>
+          </div>
+          <div id="theme-unavailable" class="theme-unavailable hidden" role="note"></div>
+          <form id="theme-upload" class="theme-upload hidden" novalidate>
+            <label for="theme-file">Upload a theme package
+              <input id="theme-file" type="file" accept=".zip,application/zip" aria-describedby="theme-file-help">
+            </label>
+            <p id="theme-file-help" class="admin-muted">A ZIP of up to 4 MB with <span class="theme-code">theme.json</span> at the top, its fonts (WOFF2, each with its licence) and an optional mark. <a href="https://github.com/Thiesi/ChitChat/blob/main/INSTALL.md#installation-themes" target="_blank" rel="noopener noreferrer">How to build a theme package<span class="visually-hidden">, in a new tab</span></a></p>
+            <div id="theme-problems" class="theme-problems hidden" role="alert">
+              <p id="theme-problems-lead" class="error-text"></p>
+              <ul id="theme-problem-list"></ul>
+            </div>
+            <button id="theme-upload-button" class="primary-button" type="submit">Upload and apply</button>
+          </form>
+          <div id="theme-actions" class="theme-actions hidden">
+            <button id="theme-replace" class="secondary-button" type="button">Replace…</button>
+            <input id="theme-replace-file" class="visually-hidden" type="file" accept=".zip,application/zip" tabindex="-1" aria-hidden="true">
+            <a id="theme-download" class="secondary-button" href="/api/v1/admin/settings/theme/download.php">Download package</a>
+            <button id="theme-remove" class="secondary-button" type="button">Remove theme</button>
+          </div>
+          <p id="theme-status" class="admin-muted" role="status" aria-live="polite"></p>
+        </section>
       </div>
     </section>
 
@@ -570,6 +624,7 @@ $appName = htmlspecialchars(\ChitChat\Admin\ApplicationNameService::resolve($con
   <script type="module" src="/assets/js/admin-settings.js"></script>
   <script type="module" src="/assets/js/admin-policies.js"></script>
   <script type="module" src="/assets/js/admin-icon.js"></script>
+  <script type="module" src="/assets/js/admin-theme.js"></script>
   <script type="module" src="/assets/js/admin-totp.js"></script>
   <script type="module" src="/assets/js/admin-decoration.js"></script>
   <script type="module" src="/assets/js/admin-sign-in-description.js"></script>

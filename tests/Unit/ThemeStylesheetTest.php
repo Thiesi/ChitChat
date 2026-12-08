@@ -187,6 +187,17 @@ final class ThemeStylesheetTest extends TestCase
         self::assertSame('lamp', $presentation->switches->presenceStyle);
         self::assertSame('Pier 2 · Blue quay · Chat', $presentation->signInEyebrow);
         self::assertSame('de', $presentation->footer?->links[0]->lang);
+        self::assertSame('Harbour', $presentation->name, 'For Lantern\'s place in Appearance.');
+    }
+
+    public function testTheThemeDrawsItsOwnSwatchInLanternsPlace(): void
+    {
+        // Appearance lists the theme where Lantern was (#462 PR 5). The swatch is in the theme's
+        // colours whatever scheme the page wears, so the rule isn't scoped to :root.
+        $css = ThemeStylesheet::render(self::harbour());
+
+        self::assertStringContainsString(".scheme-swatch[data-swatch=\"lantern\"] { background: linear-gradient(135deg, #8fb3d9 50%, #0b0d10 50%); }\n", $css);
+        self::assertSame(2, ThemeStylesheet::VERSION, 'The output changed in PR 5, so the version moved on.');
     }
 
     private static function harbour(): StoredTheme

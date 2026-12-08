@@ -10,6 +10,7 @@ use ChitChat\Theme\Storage\StoredFile;
 use ChitChat\Theme\Storage\StoredPackage;
 use ChitChat\Theme\Storage\StoredTheme;
 use ChitChat\Theme\Storage\ThemeManifest;
+use ChitChat\Theme\Storage\ThemeService;
 use ChitChat\Theme\Storage\ThemeStylesheet;
 use PHPUnit\Framework\TestCase;
 
@@ -31,7 +32,7 @@ final class ThemeManifestTest extends TestCase
         self::assertSame(array_slice(ThemePackageValidator::ROLES, 0, 3), array_slice(array_keys($stored->manifest['colors']['dark']), 0, 3), 'Roles in a fixed order.');
         self::assertSame(['font' => 'display', 'weight' => 700, 'case' => 'uppercase', 'tracking' => 0.04], $stored->manifest['type']['display']);
         self::assertSame([100, 900], $stored->manifest['fonts'][1]['files'][0]['weight']);
-        self::assertSame('images/harbour-mark.png', $stored->manifest['header']['mark']);
+        self::assertSame('images/mark.png', $stored->manifest['header']['mark'], 'The mark is stored under a fixed name.');
         // Fonts 1–4 in manifest order, licences 1–3 by font.
         self::assertSame(
             ['font 1 fonts/harbour-sans-600.woff2', 'font 2 fonts/harbour-sans-700.woff2', 'license 1 fonts/ofl-harbour-sans.txt',
@@ -61,6 +62,14 @@ final class ThemeManifestTest extends TestCase
         self::assertSame($stored->revision, $again->revision, 'A rebuilt package is the same theme.');
     }
 
+    public function testTheUploadPolicySaysWhyUploadIsUnavailable(): void
+    {
+        self::assertSame(['enabled' => true, 'reason' => null, 'max_bytes' => 4194304], ThemeService::uploadPolicy(true, 4194304));
+        self::assertSame(['enabled' => false, 'reason' => 'extensions', 'max_bytes' => 4194304], ThemeService::uploadPolicy(false, 4194304));
+        self::assertSame(['enabled' => false, 'reason' => 'upload_limit', 'max_bytes' => 0], ThemeService::uploadPolicy(true, 0));
+        self::assertSame(['enabled' => false, 'reason' => 'extensions', 'max_bytes' => 0], ThemeService::uploadPolicy(false, -1), 'Missing extensions come first.');
+    }
+
     public function testAWebpMarkIsStoredAsPngUnderAPngName(): void
     {
         $manifest = HarbourTheme::manifest();
@@ -71,7 +80,7 @@ final class ThemeManifestTest extends TestCase
 
         $stored = ThemeManifest::fromPackage(ThemePackageValidator::validate(HarbourTheme::zip($manifest, $files)));
 
-        self::assertSame('images/harbour-mark.png', $stored->manifest['header']['mark']);
+        self::assertSame('images/mark.png', $stored->manifest['header']['mark']);
         self::assertSame("\x89PNG", substr((string) $stored->markPng, 0, 4));
     }
 

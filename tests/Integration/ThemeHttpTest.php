@@ -66,7 +66,7 @@ final class ThemeHttpTest extends DatabaseTestCase
             PhpHttpFixture::waitUntilReady($process, $address, $log);
 
             // No theme: nothing is served and pages carry no link.
-            self::assertSame(404, $this->request('public', '/installation-theme-css.php?revision=' . self::STALE . '&v=1')['status']);
+            self::assertSame(404, $this->request('public', '/installation-theme-css.php?revision=' . self::STALE . '&v=' . ThemeStylesheet::VERSION)['status']);
             $page = $this->request('public', '/');
             self::assertSame(200, $page['status']);
             self::assertStringNotContainsString('installation-theme', $page['body']);
@@ -137,10 +137,11 @@ final class ThemeHttpTest extends DatabaseTestCase
             foreach (['/installation-theme-font.php?revision=' . $revision . '&file=7', '/installation-theme-font.php?revision=' . $revision . '&file=01',
                 '/installation-theme-font.php?revision=' . $revision, '/installation-theme-license.php?revision=' . $revision . '&license=4',
                 '/installation-theme-license.php?revision=' . $revision . '&font=3',
-                '/installation-theme-css.php?revision=' . strtoupper($revision) . '&v=1', '/installation-theme-css.php?revision=' . $revision . '%0A&v=1',
-                '/installation-theme-css.php?revision=' . self::STALE . '&v=1', '/installation-theme-mark.php',
+                '/installation-theme-css.php?revision=' . strtoupper($revision) . '&v=' . ThemeStylesheet::VERSION,
+                '/installation-theme-css.php?revision=' . $revision . '%0A&v=' . ThemeStylesheet::VERSION,
+                '/installation-theme-css.php?revision=' . self::STALE . '&v=' . ThemeStylesheet::VERSION, '/installation-theme-mark.php',
                 // Another generator version's stylesheet is stale too.
-                '/installation-theme-css.php?revision=' . $revision, '/installation-theme-css.php?revision=' . $revision . '&v=0',
+                '/installation-theme-css.php?revision=' . $revision, '/installation-theme-css.php?revision=' . $revision . '&v=0', '/installation-theme-css.php?revision=' . $revision . '&v=1',
                 '/installation-theme-css.php?revision=' . $revision . '&v=' . (ThemeStylesheet::VERSION + 1)] as $missing) {
                 $response = $this->request('public', $missing);
                 self::assertSame(404, $response['status'], $missing);
@@ -156,6 +157,12 @@ final class ThemeHttpTest extends DatabaseTestCase
             self::assertStringContainsString('/installation-theme-mark.php?revision=' . $revision, $page['body']);
             self::assertSame('no-store', $page['headers']['cache-control']);
             self::assertStringContainsString("/installation-theme-css.php?revision={$revision}&amp;v=", $this->request('public', '/privacy.php')['body']);
+            // Appearance: the theme in Lantern's place, and the dark-only note (#462 PR 5).
+            $account = $this->request('root', '/account.php')['body'];
+            self::assertStringContainsString('<span class="scheme-name">Harbour</span>', $account);
+            self::assertStringNotContainsString('<span class="scheme-name">Lantern</span>', $account);
+            self::assertStringContainsString('data-theme-only-mode>Harbour is dark only.</p>', $account);
+            self::assertStringContainsString('<p>Every built-in scheme has a light and a dark variant.', $account);
 
             // The download: the live package, for Super-Administrators only.
             $download = $this->request('root', $admin . 'download.php');
@@ -171,6 +178,10 @@ final class ThemeHttpTest extends DatabaseTestCase
             self::assertSame(404, $this->request('public', $cssUrl)['status']);
             self::assertStringNotContainsString('installation-theme', $this->request('public', '/')['body']);
             self::assertSame(404, $this->request('root', $admin . 'download.php')['status']);
+            $account = $this->request('root', '/account.php')['body'];
+            self::assertStringContainsString('<span class="scheme-name">Lantern</span>', $account);
+            self::assertStringNotContainsString('data-theme-only-mode', $account);
+            self::assertStringContainsString('<p>Every scheme has a light and a dark variant.', $account);
         } finally {
             proc_terminate($process);
             proc_close($process);

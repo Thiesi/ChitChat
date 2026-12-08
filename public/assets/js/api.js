@@ -35,11 +35,13 @@ const PUSH_IDENTITY_ENDPOINTS = new Set([
 ]);
 
 export class ApiError extends Error {
-  constructor(status, code, message, retryAfterSeconds = null) {
+  constructor(status, code, message, retryAfterSeconds = null, problems = []) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
+    // A refusal that lists what to fix (#462: theme packages), as {key, message} entries.
+    this.problems = Array.isArray(problems) ? problems : [];
     // How long a throttled request (429) should wait, when the server says.
     this.retryAfterSeconds = Number.isInteger(retryAfterSeconds) && retryAfterSeconds > 0 ? retryAfterSeconds : null;
   }
@@ -188,6 +190,7 @@ async function request(path, options) {
       typeof error.code === 'string' ? error.code : 'request_failed',
       typeof error.message === 'string' ? error.message : `Request failed with HTTP ${response.status}.`,
       Number.isInteger(error.retry_after_seconds) ? error.retry_after_seconds : (Number.isInteger(headerRetry) ? headerRetry : null),
+      Array.isArray(error.problems) ? error.problems : [],
     );
   }
 

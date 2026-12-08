@@ -50,12 +50,26 @@ final readonly class ThemeService
             ini_get('upload_max_filesize') ?: '0', ini_get('post_max_size') ?: '0');
     }
 
-    /** @return array{installation_theme: array<string, mixed>|null} */
+    /** @return array{installation_theme: array<string, mixed>|null, upload_policy: array{enabled: bool, reason: ?string, max_bytes: int}} */
     public function get(AuthenticatedUser $actor): array
     {
         self::requireAdministrator($actor);
 
-        return ['installation_theme' => $this->describe()];
+        return ['installation_theme' => $this->describe(),
+            'upload_policy' => self::uploadPolicy(ThemePackageValidator::available(), self::limits()->maxBytes)];
+    }
+
+    /**
+     * Whether this server can take a theme upload, and if not why: 'extensions' when zip, intl
+     * or GD with WebP is missing, 'upload_limit' when PHP's upload limits leave no room.
+     *
+     * @return array{enabled: bool, reason: ?string, max_bytes: int}
+     */
+    public static function uploadPolicy(bool $available, int $maxBytes): array
+    {
+        $reason = !$available ? 'extensions' : ($maxBytes <= 0 ? 'upload_limit' : null);
+
+        return ['enabled' => $reason === null, 'reason' => $reason, 'max_bytes' => max(0, $maxBytes)];
     }
 
     /**
@@ -138,13 +152,20 @@ final readonly class ThemeService
             throw new ApiException(503, 'theme_download_unavailable', 'Theme download is unavailable: the server needs the zip PHP extension.');
         }
         $manifest = $stored['manifest'];
+        // The mark always under the fixed name ThemeManifest stores, never a name read back from
+        // the row. A theme stored before that name was fixed downloads with it too, so it uploads
+        // again as a new revision with the same look.
+        $mark = null;
+        if (is_array($manifest['header'] ?? null) && $stored['mark'] !== null) {
+            $manifest['header']['mark'] = ThemeManifest::MARK_PATH;
+            $mark = $stored['mark'];
+        }
         $entries = ['theme.json' => StoredPackage::json($manifest, pretty: true) . "\n"];
         foreach ($stored['files'] as $file) {
             $entries[$file->path] = $file->bytes;
         }
-        $markPath = is_array($manifest['header'] ?? null) && is_string($manifest['header']['mark'] ?? null) ? $manifest['header']['mark'] : null;
-        if ($markPath !== null && $stored['mark'] !== null) {
-            $entries[$markPath] = $stored['mark'];
+        if ($mark !== null) {
+            $entries[ThemeManifest::MARK_PATH] = $mark;
         }
         $name = 'installation-theme-' . substr(hash('sha256', StoredPackage::json($manifest)), 0, 12) . '.zip';
 
@@ -181,7 +202,7 @@ final readonly class ThemeService
             'swatch_mode' => $swatchMode,
             'fonts' => $fonts,
             'font_roles' => ['display' => $this->fontRole($theme, 'display'), 'body' => $this->fontRole($theme, 'body'), 'machine' => $this->fontRole($theme, 'machine')],
-            'header' => $theme->header === null ? null : ['alt' => $theme->header->alt],
+            'header' => $theme->header === null ? null : ['alt' => $theme->header->alt, 'mark_url' => $theme->header->mark],
             'footer' => $theme->footer !== null,
         ];
     }

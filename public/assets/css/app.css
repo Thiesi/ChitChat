@@ -245,6 +245,15 @@ body:not(:has(.app-frame.has-nav)) .parent-bar[data-place="shell"] { display: no
   width: auto;
 }
 
+/* #462 PR 5: with a one-mode theme the mode select and "Harbour is dark only." share one grid
+   cell, so the row is as tall as the taller of the two in every engine and at every text size,
+   and the scheme picker below doesn't move. The one not in use is invisible, which also takes
+   it out of the accessibility tree and the tab order. */
+.theme-mode-row { display: grid; }
+.theme-mode-row > * { grid-area: 1 / 1; }
+.theme-mode-away { visibility: hidden; }
+.theme-only-mode { display: flex; align-items: center; margin: 0; }
+
 /* The button family (Lantern Next L1): pills, flat, one outline button. The outline keeps
    its --field-line boundary (3:1 on every ground); its fill is whatever it sits on. */
 .secondary-button,

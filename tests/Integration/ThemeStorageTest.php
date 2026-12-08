@@ -58,7 +58,7 @@ final class ThemeStorageTest extends DatabaseTestCase
         self::assertSame(['id' => $this->root->id, 'username' => 'Root'], $summary['uploaded_by']);
         self::assertSame(['role' => 'ground', 'value' => '#0b0d10'], $summary['swatches'][0]);
         self::assertSame(['display' => 1, 'body' => 2, 'machine' => 3], $summary['font_roles']);
-        self::assertSame(['alt' => 'Harbour Collective'], $summary['header']);
+        self::assertSame(['alt' => 'Harbour Collective', 'mark_url' => '/installation-theme-mark.php?revision=' . $summary['revision']], $summary['header']);
         $revision = $summary['revision'];
         self::assertSame(['number' => 3, 'family' => 'Harbour Mono', 'license_url' => '/installation-theme-license.php?revision=' . $revision . '&license=3'], $summary['fonts'][2]);
         self::assertSame($revision, $this->setting());
@@ -206,7 +206,7 @@ final class ThemeStorageTest extends DatabaseTestCase
         self::assertSame($download['bytes'], $again['bytes'], 'The same theme downloads as the same bytes.');
         $package = ThemePackageValidator::validate($download['bytes']);
         self::assertSame('Harbour', $package->name);
-        self::assertSame('images/harbour-mark.png', $package->header?->mark, 'The mark comes back as the re-encoded PNG.');
+        self::assertSame('images/mark.png', $package->header?->mark, 'The mark comes back as the re-encoded PNG, under the fixed name.');
         self::assertSame($revision, ThemeManifest::fromPackage($package)->revision);
     }
 
@@ -235,6 +235,43 @@ final class ThemeStorageTest extends DatabaseTestCase
         self::assertNull($repository->file($revision, 'font', 5));
         $package = ThemePackageValidator::validate($service->download($this->root)['bytes']);
         self::assertSame($revision, ThemeManifest::fromPackage($package)->revision, 'The download is the same theme.');
+    }
+
+    public function testAThemeStoredWithItsOwnMarkNameDownloadsUnderTheFixedName(): void
+    {
+        // Themes stored by v3.21.0 kept the package's mark name (images/{name}.png). They still
+        // read, and the download never takes that name from the row (#478 re-check).
+        $service = $this->service();
+        $revision = $service->upload($this->root, $this->file(HarbourTheme::zip()), '127.0.0.1')['installation_theme']['revision'] ?? null;
+        $this->pdo->exec("UPDATE installation_themes SET manifest = jsonb_set(manifest, '{header,mark}', '\"images/harbour-mark.png\"')");
+        ThemePresentation::forgetCurrent();
+        self::assertNotNull(ThemePresentation::current($this->config)?->header, 'It still reads.');
+
+        $download = $service->download($this->root)['bytes'];
+
+        $zip = new \ZipArchive();
+        $path = $this->temporaryFile($download);
+        self::assertTrue($zip->open($path));
+        $names = [];
+        for ($index = 0; $index < $zip->numFiles; ++$index) {
+            $names[] = (string) $zip->getNameIndex($index);
+        }
+        $zip->close();
+        self::assertContains('images/mark.png', $names);
+        self::assertNotContains('images/harbour-mark.png', $names);
+        $package = ThemePackageValidator::validate($download);
+        self::assertSame('images/mark.png', $package->header?->mark);
+        self::assertSame($revision, ThemeManifest::fromPackage($package)->revision, 'It uploads as the theme a fresh upload stores.');
+    }
+
+    public function testTheSettingsSayWhetherUploadIsAvailable(): void
+    {
+        $policy = $this->service()->get($this->root)['upload_policy'];
+
+        self::assertTrue($policy['enabled']);
+        self::assertNull($policy['reason']);
+        self::assertSame(ThemeService::limits()->maxBytes, $policy['max_bytes']);
+        self::assertLessThanOrEqual(ThemePackageLimits::ARCHIVE_BYTES, $policy['max_bytes']);
     }
 
     public function testTheTotalSizeIsHeldInsideTheTransaction(): void

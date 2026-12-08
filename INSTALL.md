@@ -288,6 +288,59 @@ The overdue state on `/admin-status.php` and in Prometheus metrics uses the main
 
 Message revisions reference their canonical room or direct message with `ON DELETE CASCADE`. Soft deletion retains revisions; hard deletion by configured message retention removes the canonical message and revision chain together.
 
+## Installation themes
+
+An installation theme gives the web client your site's colours, type and shapes, and optionally a site header and a footer line that link back to your site. A Super-Administrator uploads it under Operational settings › Name and appearance › **Installation theme**, which shows the active theme, its colours, fonts and licences, and offers **Replace…**, **Download package** and **Remove theme**. Without a theme, every page uses ChitChat's built-in look, Lantern. Members can still choose one of the built-in schemes in Appearance, where the theme takes Lantern's place under its own name. The theme is stored in the database, so ordinary backups include it, and it is served from ChitChat's own origin. The native apps don't use it. The admin API is described in [`docs/api/installation-theme.md`](docs/api/installation-theme.md).
+
+Uploading needs the PHP extensions `zip`, `intl` and `gd` with WebP, plus PHP upload limits of at least `upload_max_filesize = 4M` and `post_max_size = 5M`. Without them, the card says which one is missing and offers no upload. An active theme keeps working either way.
+
+### The package
+
+A theme package is a ZIP of at most 4 MB with `theme.json` at the top and its other files under `fonts/`, `images/` or `licenses/`, at most 16 entries in all (folder entries count too): WOFF2 fonts in `fonts/`, licence texts (`.txt`, UTF-8) in `fonts/` or `licenses/`, and the header mark (PNG or WebP) in `images/`. Every file must be named in `theme.json`. ChitChat checks the whole package and lists every problem it finds, each with its place in `theme.json` (for example `colors.dark.text`), so a refused package can be fixed in one pass. Nothing changes until a package passes.
+
+`theme.json` needs `format` (always `1`), `name` (up to 40 characters), `version` (up to 20), `modes` and `colors`. Everything else is optional, and what a theme leaves out stays as in Lantern:
+
+- `about`: a sentence about the theme, up to 300 characters, shown on the admin card.
+- `modes`: `["dark"]`, `["light"]` or `["light", "dark"]`. A theme with one mode is always shown in it to people who use it, and Appearance tells them so.
+- `colors`: one set per mode, each with the 24 colour roles of Lantern's `public/assets/css/tokens.css` written `#rrggbb` (`accent-stripe` is optional; without it there is no stripe). Every set must meet the contrast pairs in [`resources/design-contrast-pairs.json`](resources/design-contrast-pairs.json), the same list the built-in schemes are tested against.
+- `fonts`: up to three fonts with up to six files between them. Each has an `id`, a `family` name, a `fallback` (`sans-serif`, `serif` or `monospace`), its `files` (a weight from 100 to 900 in steps of 100, or a `[min, max]` range for a variable font) and its `license`.
+- `type`: which font and weight the roles `body`, `display` (headings), `control` (buttons) and `machine` (labels and times) use, with optional `case` (`none` or `uppercase`) and `tracking` (−0.05 to 0.2 em) for all but `body`. The font must have a file for the weight the role uses.
+- `shape`: the radii `radius-1`, `radius-2`, `radius-field`, `radius-bubble`, `radius-sheet` and `radius-pill`, in rem from 0 to 2 (`radius-pill` may also be `"pill"`).
+- `switches`: `presence_style` (`ring` or `lamp`), and `warm_glow`, `sign_in_illustration` and `panel_shadows` (`true` or `false`, all on by default).
+- `header`: a site header above every page with your `mark` (PNG or WebP, 96–400 pixels tall, at most 1200 wide and six times as wide as tall, not animated), its `alt` text, the `href` it links to, and an optional `link` with a short `label`.
+- `footer`: a line in every page's footer: a `lead` and a `parent` link ("Part of Harbour Collective"), an optional `note`, and up to eight `links`, each with an optional `lang`.
+- `sign_in`: an `eyebrow` line above the sign-in form.
+
+Every address must be an absolute `https` address with a domain name. Text is checked for control, direction and invisible characters. ChitChat re-encodes the mark, checks every font file's WOFF2 structure, and stores only the values it understood.
+
+A minimal theme sets only colours, here a dark-only one for the fictional Harbour Collective:
+
+```json
+{
+  "format": 1,
+  "name": "Harbour",
+  "version": "2026.12.1",
+  "modes": ["dark"],
+  "colors": {
+    "dark": {
+      "ground": "#0b0d10", "surface": "#14171c", "raised": "#1c2027", "line": "#2a2f38",
+      "field-line": "#6f7785", "text": "#d8dde5", "text-muted": "#99a2b0",
+      "signature": "#8fb3d9", "on-signature": "#0a0f16", "signature-text": "#8fb3d9", "signature-hover": "#adc7e4",
+      "outgoing": "#1c2836", "on-outgoing": "#d8dde5",
+      "presence": "#4cc38a", "presence-text": "#8fb3d9", "presence-wash": "#1b2532",
+      "live": "#4cc38a", "mention": "#8fb3d9", "mention-text": "#8fb3d9", "mention-wash": "#1b2532",
+      "unsure-line": "#e3b341", "warning": "#e3b341", "error": "#e3b341", "steward": "#d8dde5"
+    }
+  }
+}
+```
+
+Zip it with `theme.json` at the top, not inside a folder (for example `zip harbour.zip theme.json`), and upload it. **Download package** gives back the active theme as a package that uploads again unchanged, which is the easiest way to start a new version.
+
+### Font licences
+
+Only package fonts whose licence allows serving them on a website. A theme serves its font files publicly, to everyone who opens ChitChat, signed in or not, and so ChitChat requires each font's licence text in the package and serves it next to the font; the admin card links to it. Fonts under the SIL Open Font License (OFL) allow this when you include their licence text. A commercial font usually needs a web licence of its own. Whether a font may be used is up to whoever uploads the theme; ChitChat checks only that a licence text is there.
+
 ## Operational status and metrics
 
 The Administrator status page reports aggregate application, PostgreSQL, attachment-storage, realtime, security-ledger, and maintenance information. It does not display usernames, message bodies, attachment names, IP addresses, credentials, or bearer secrets.

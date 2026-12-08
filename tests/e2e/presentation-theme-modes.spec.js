@@ -81,6 +81,69 @@ test('a light-only theme is light even when the system is dark', async ({ page }
   expect(await stored(page)).toBeNull();
 });
 
+// What account.php prints for a dark-only theme named Harbour (#462 PR 5).
+async function darkOnlyAppearance(page) {
+  await page.route('**/*', async (route) => {
+    if (route.request().resourceType() !== 'document') return route.fallback();
+    const response = await route.fetch();
+    const body = (await response.text())
+      .replace('<html lang="en">', '<html lang="en" data-theme-modes="dark">')
+      .replace('title="Lantern"><input type="radio" name="account-scheme" value="lantern"', 'title="Harbour"><input type="radio" name="account-scheme" value="lantern"')
+      .replace('<span class="scheme-name">Lantern</span>', '<span class="scheme-name">Harbour</span>')
+      .replace('</head>', '<link rel="stylesheet" href="/theme-mock/harbour-swatch.css">\n</head>')
+      .replace(/(<label class="theme-select" data-theme-select-field>[\s\S]*?<\/label>)/,
+        '<div class="theme-mode-row">$1\n<p class="theme-only-mode theme-mode-away" data-theme-only-mode>Harbour is dark only.</p>\n</div>')
+      .replace('<p>Every scheme has a light and a dark variant.', '<p>Every built-in scheme has a light and a dark variant.');
+    await route.fulfill({ response, body });
+  });
+  // The rule ThemeStylesheet::render() writes for Harbour (ThemeStylesheetTest checks the same line).
+  await page.route('**/theme-mock/harbour-swatch.css', (route) => route.fulfill({ contentType: 'text/css',
+    body: '.scheme-swatch[data-swatch="lantern"] { background: linear-gradient(135deg, #8fb3d9 50%, #0b0d10 50%); }\n' }));
+}
+
+test('Appearance: a dark-only theme replaces the mode choice only while it is chosen', async ({ page }) => {
+  await api(page);
+  await darkOnlyAppearance(page);
+  await page.goto('/account.php#appearance');
+  const shell = page.locator('#account-shell');
+  const group = shell.getByRole('radiogroup', { name: 'Colour scheme' });
+  const select = shell.locator('[data-theme-select-field]');
+  const note = shell.getByText('Harbour is dark only.');
+  const pickerTop = () => group.evaluate((picker) => Math.round(picker.getBoundingClientRect().top));
+
+  await expect(group.getByRole('radio', { name: 'Harbour', exact: true })).toBeChecked();
+  await expect(note).toBeVisible();
+  await expect(select).toBeHidden();
+  const top = await pickerTop();
+  // A built-in scheme keeps its own light and dark; the picker stays where it was.
+  await group.getByRole('radio', { name: 'High contrast', exact: true }).check();
+  await expect(select).toBeVisible();
+  await expect(note).toBeHidden();
+  expect(Math.abs((await pickerTop()) - top)).toBeLessThanOrEqual(1);
+  await group.getByRole('radio', { name: 'Harbour', exact: true }).check();
+  await expect(note).toBeVisible();
+  await expect(select).toBeHidden();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+});
+
+test('baseline: Appearance with a dark-only theme in Lantern\'s place', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium' || process.platform !== 'linux', 'Visual baselines are pinned Chromium on Linux (CI).');
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await api(page);
+  await darkOnlyAppearance(page);
+  await page.goto('/account.php#appearance');
+  const shell = page.locator('#account-shell');
+  const group = shell.getByRole('radiogroup', { name: 'Colour scheme' });
+  await expect(group.getByRole('radio', { name: 'Harbour', exact: true })).toBeChecked();
+  await expect(shell.getByText('Harbour is dark only.')).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await page.mouse.move(0, 0);
+  const appearanceCard = shell.locator('.account-card:has([data-scheme-radio])');
+  await expect(appearanceCard).toHaveCount(1);
+  await expect(appearanceCard).toHaveScreenshot('appearance-theme-dark-only.png', { animations: 'disabled', caret: 'hide', maxDiffPixelRatio: 0.003, threshold: 0.2 });
+});
+
 test('without a theme the member choice applies as before', async ({ page }) => {
   await page.addInitScript(() => window.localStorage.setItem('chitchat-theme', 'light'));
   await api(page);

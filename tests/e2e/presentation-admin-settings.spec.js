@@ -64,6 +64,8 @@ async function fixture(page, { current = settings({ username_reservation_days: 3
       'admin/settings/sign-in-description/get.php': { sign_in_description: { text: '', lang: 'en', maximum_length: 1000 } },
       'admin/settings/registration-protection/get.php': { registration_protection: { overrides: { rate_limit_max_attempts: null, rate_limit_window_seconds: null, min_fill_seconds: null, proof_of_work_bits: null }, defaults: { rate_limit_max_attempts: 5, rate_limit_window_seconds: 3600, min_fill_seconds: 3, proof_of_work_bits: 16 }, effective: { rate_limit_max_attempts: 5, rate_limit_window_seconds: 3600, min_fill_seconds: 3, proof_of_work_bits: 16 } } },
       'admin/policies.php': { policies: { rules: { source: 'none', markdown: '', url: null, version: 0, updated_at: null }, privacy: { source: 'none', markdown: '', url: null, version: 0, updated_at: null }, legal_notice: { url: null } } },
+      // #462 PR 5: no theme, and this server can take one.
+      'admin/settings/theme/get.php': { installation_theme: null, upload_policy: { enabled: true, reason: null, max_bytes: 4194304 } },
       'admin/settings/sign-in-decoration/get.php': { sign_in_decoration: { value: 'off', options: ['off', 'winter', 'spring', 'celebration'] } },
       'admin/settings/accessibility-feedback/get.php': { accessibility_feedback: { enabled: true, url: null, default_url: 'https://github.com/Thiesi/ChitChat/issues/new?template=accessibility.yml', effective_url: 'https://github.com/Thiesi/ChitChat/issues/new?template=accessibility.yml' } },
       'account/notifications/list.php': { notifications: [], unread_count: 0 },
@@ -274,7 +276,8 @@ test('four sections with their cards under them, and links that move focus to ea
   const cards = (key) => page.locator(`#settings-${key}`).getByRole('heading', { level: 3 });
   // #460: grouped by meaning, first column then second (DOM order = Tab order = phone order).
   await expect(cards('access')).toHaveText(['Maintenance lockdown', 'Registration protection', 'Access']);
-  await expect(cards('appearance')).toHaveText(['Application name', 'Sign-in description', 'Installation icon', 'Sign-in decoration']);
+  // #462 PR 5: the installation theme last, across both columns.
+  await expect(cards('appearance')).toHaveText(['Application name', 'Sign-in description', 'Installation icon', 'Sign-in decoration', 'Installation theme']);
   await expect(cards('rules')).toHaveText(['Rules and legal documents', 'Accessibility feedback']);
   await expect(cards('data')).toHaveText(['Content retention', 'Attachment cleanup', 'Operational ledgers']);
   const links = page.getByRole('navigation', { name: 'Sections on this page' }).getByRole('link');
