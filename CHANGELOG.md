@@ -6,6 +6,19 @@ The project uses semantic versioning. Release-candidate versions are pre-release
 
 ## [Unreleased]
 
+## [3.22.1] - 2026-12-08
+
+The page footer on phones, and the installation theme card's wording. No database migrations, no configuration or API changes, and nobody is signed out. See the [`v3.22.1` release notes](docs/releases/v3.22.1.md).
+
+### Fixed
+
+- The page footer on phones (#485, #486): a line breaks only between items, a "·" stays with the item before it and never starts a line, and "Powered by ChitChat" stays in one piece with its mark. Narrower than 48rem, ChitChat's own footer takes three lines (documents, accessibility link, attribution) without a trailing "·". Wider screens are unchanged
+- The installation theme card (#462, #484, #486): removing a stored theme this server can't read says that everyone already sees Lantern, and afterwards "Stored theme removed."; its two notes share one style
+
+### Internal
+
+- The unused CSS rule for a footer inside a popover is removed (from #106). The theme card's tests use the validator's real problem wording. A whitespace-only tidy-up in `src/View/ThemeChrome.php`
+
 ## [3.22.0] - 2026-12-08
 
 The installation theme card: a Super-Administrator sees, uploads, replaces, downloads and removes the installation theme in Operational settings, and the theme takes the built-in look's place in Appearance. Without a theme nothing changes. No database migrations, no configuration changes, additive API changes, and nobody is signed out. See the [`v3.22.0` release notes](docs/releases/v3.22.0.md).
