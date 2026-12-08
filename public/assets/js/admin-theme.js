@@ -13,7 +13,7 @@ import { withPrivilegedStepUp } from './step-up.js';
 const BASE = '/api/v1/admin/settings/theme/';
 const NOTICE_KEY = 'chitchat-theme-notice';
 // Maps, not plain objects: a key such as "constructor" must find nothing.
-const NOTICES = new Map([['applied', 'Theme applied.'], ['removed', 'Back to Lantern.']]);
+const NOTICES = new Map([['applied', 'Theme applied.'], ['removed', 'Back to Lantern.'], ['cleared', 'The stored theme is removed.']]);
 const HEX = /^#[0-9a-f]{6}$/;
 const ROLE_NAMES = new Map([['ground', 'Ground'], ['surface', 'Surface'], ['text', 'Text'], ['signature', 'Signature'], ['live', 'Live'], ['mention', 'Mention']]);
 // The type roles a font can serve, in the words the card uses.
@@ -224,9 +224,13 @@ async function upload(file) {
 
 async function remove() {
   if (busy) return;
+  // An unreadable stored theme: pages already show Lantern, so removing it changes nothing they see.
+  const unreadable = !$('theme-unreadable').classList.contains('hidden');
   if (!(await confirmAction({
     title: 'Remove the theme?',
-    text: 'Everyone sees ChitChat’s built-in look again.',
+    text: unreadable
+      ? 'It’s deleted from this server. Everyone already sees Lantern, so nothing changes for them.'
+      : 'Everyone sees ChitChat’s built-in look again.',
     confirmLabel: 'Remove theme',
     announce: null,
   }))) return;
@@ -236,7 +240,7 @@ async function remove() {
   $('theme-status').textContent = 'Removing…';
   try {
     await withPrivilegedStepUp(() => apiPost(`${BASE}remove.php`, {}));
-    reloadWith('removed');
+    reloadWith(unreadable ? 'cleared' : 'removed');
   } catch (error) {
     $('theme-status').textContent = '';
     if (isPageLeft(error)) return;
