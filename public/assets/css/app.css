@@ -120,11 +120,27 @@ button:disabled {
   color: inherit;
 }
 
+/* One footer item with the separator after it (#485): the inline-block keeps the two
+   together, so a line breaks only between items and never starts with "·". A long item (a
+   theme's note, a long host) can still wrap inside itself rather than overflow. */
+.powered-by .footer-item { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
+.powered-by .footer-attribution { white-space: nowrap; }
+
+/* Narrower than 48rem, ChitChat's own line becomes three short ones: the documents, the
+   feedback link and the attribution, without a separator at the end of any. */
+@media (max-width: 47.99rem) {
+  .powered-by .footer-documents,
+  .powered-by .footer-feedback:not([hidden]),
+  .powered-by .footer-attribution { display: block; }
+  .powered-by .footer-documents > .footer-item:last-child > .footer-separator,
+  .powered-by .footer-feedback .footer-separator { display: none; }
+}
+
 /* The attribution carries the one-colour mark (the mark family, #227), as a mask in the
    link's own colour. The documents' and feedback links sit in their own spans. Forced
    colours would repaint the mask's fill as the page's background and the mark would
    vanish, so there it opts out and takes the system's link colour itself. */
-.powered-by > a::before {
+.powered-by .footer-attribution > a::before {
   display: inline-block;
   width: 1.05em;
   height: 0.95em;
@@ -136,7 +152,7 @@ button:disabled {
   mask: url("/assets/app-icons/lantern-mark-mono.svg") center / contain no-repeat;
 }
 @media (forced-colors: active) {
-  .powered-by > a::before { forced-color-adjust: none; background: LinkText; }
+  .powered-by .footer-attribution > a::before { forced-color-adjust: none; background: LinkText; }
 }
 
 /* ---- What an installation theme adds around the pages (#462, spec 5) ----
@@ -889,8 +905,6 @@ a.secondary-button { display: inline-block; text-decoration: none; text-align: c
 .scheme-option:has(input:focus-visible) .scheme-swatch { outline: 3px solid var(--text); outline-offset: 2px; }
 .scheme-option:has(input:checked) .scheme-name { font-weight: 700; }
 
-
-.popover .powered-by { margin: 0.3rem 0 0.2rem; padding: 0 0.7rem; text-align: left; }
 
 .popover-title {
   display: flex;

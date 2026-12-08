@@ -516,8 +516,10 @@ for (const theme of ['dark', 'light']) {
     await expect(translation).toHaveAttribute('lang', 'en');
     await expect(translation.getByRole('heading', { level: 2, name: 'English version' })).toBeVisible();
     await expect(translation.getByRole('heading', { level: 3, name: 'Account' })).toBeVisible();
-    // The footer: rules · terms · privacy · legal notice; only the other site gets the marker.
-    await expect(page.locator('.footer-documents')).toHaveText(/^Community rules · Terms · Privacy ↗.* · Legal notice$/);
+    // The footer: rules · terms · privacy · legal notice; only the other site gets the marker. The
+    // last document keeps its separator for the attribution after it, and each separator starts with a
+    // non-breaking space (#485).
+    await expect(page.locator('.footer-documents')).toHaveText(/^Community rules\s·\sTerms\s·\sPrivacy ↗.*\s·\sLegal notice\s·$/);
     await accessible(page);
     await page.getByRole('link', { name: 'English version' }).click();
     await expect(page).toHaveURL(/#translation$/);

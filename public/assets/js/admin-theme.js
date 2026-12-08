@@ -13,7 +13,7 @@ import { withPrivilegedStepUp } from './step-up.js';
 const BASE = '/api/v1/admin/settings/theme/';
 const NOTICE_KEY = 'chitchat-theme-notice';
 // Maps, not plain objects: a key such as "constructor" must find nothing.
-const NOTICES = new Map([['applied', 'Theme applied.'], ['removed', 'Back to Lantern.'], ['cleared', 'The stored theme is removed.']]);
+const NOTICES = new Map([['applied', 'Theme applied.'], ['removed', 'Back to Lantern.'], ['cleared', 'Stored theme removed.']]);
 const HEX = /^#[0-9a-f]{6}$/;
 const ROLE_NAMES = new Map([['ground', 'Ground'], ['surface', 'Surface'], ['text', 'Text'], ['signature', 'Signature'], ['live', 'Live'], ['mention', 'Mention']]);
 // The type roles a font can serve, in the words the card uses.

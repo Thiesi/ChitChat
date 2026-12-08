@@ -24,7 +24,6 @@ final class ThemeChrome
     /** Where a bar sits: a page of its own, the sign-in screen, or after the app's skip link. */
     public const PLACES = ['page', 'auth', 'shell'];
 
-    private const SEPARATOR = '<span class="footer-separator" aria-hidden="true"> · </span>';
 
     public static function parentBar(?ThemePresentation $theme, string $place = 'page'): string
     {
@@ -62,8 +61,9 @@ final class ThemeChrome
             }
         }
 
-        // A block span inside PoweredBy's paragraph, so it sits with ChitChat's line in every layout.
-        return '<span class="theme-footer">' . implode(self::SEPARATOR, $parts) . '</span>';
+        // A block span inside PoweredBy's paragraph, so it sits with ChitChat's line in every layout;
+        // its parts are footer items, so a separator never starts a line (#485).
+        return '<span class="theme-footer">' . PoweredBy::items($parts) . '</span>';
     }
 
     public static function signInEyebrow(?ThemePresentation $theme): string

@@ -51,8 +51,9 @@ function feedbackLink(destination) {
 
 /**
  * Fills every slot under `root` from session.php's accessibility_feedback ({url} or null).
- * A slot is empty and hidden until then; one marked data-feedback-separator also gets the
- * footer's " · " before the attribution.
+ * A slot is empty and hidden until then. One marked data-feedback-separator is in the page
+ * footer: there the link and the footer's "&nbsp;·" go in one footer item, as PoweredBy::items
+ * renders them, so the separator stays with the link (#485).
  */
 export function fillFeedbackLinks(feedback, root = document) {
   const destination = feedbackDestination(feedback?.url);
@@ -62,15 +63,19 @@ export function fillFeedbackLinks(feedback, root = document) {
       slot.hidden = true;
       continue;
     }
-    const parts = [feedbackLink(destination)];
+    const link = feedbackLink(destination);
     if (slot.hasAttribute('data-feedback-separator')) {
       const separator = document.createElement('span');
       separator.className = 'footer-separator';
       separator.setAttribute('aria-hidden', 'true');
-      separator.textContent = ' · ';
-      parts.push(separator);
+      separator.textContent = ' ·';
+      const item = document.createElement('span');
+      item.className = 'footer-item';
+      item.append(link, separator);
+      slot.replaceChildren(item);
+    } else {
+      slot.replaceChildren(link);
     }
-    slot.replaceChildren(...parts);
     slot.hidden = false;
   }
 }

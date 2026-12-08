@@ -403,7 +403,7 @@ test('forced colours: the one-colour mark beside the attribution is still drawn'
   test.skip(browserName !== 'chromium', 'Forced colours are emulated in Chromium.');
   await fixture(page);
   await open(page);
-  const link = page.locator('#auth-shell .powered-by > a').first();
+  const link = page.locator('#auth-shell .powered-by .footer-attribution > a').first();
   await expect(link).toBeVisible();
   const mark = () => link.evaluate((node) => {
     const paint = (value) => { const probe = document.createElement('canvas').getContext('2d'); probe.fillStyle = 'rgba(0,0,0,0)'; probe.fillStyle = value; probe.fillRect(0, 0, 1, 1); return [...probe.getImageData(0, 0, 1, 1).data].join(','); };

@@ -71,10 +71,11 @@ final class ThemeChromeTest extends TestCase
             ThemeChrome::parentBar($theme),
         );
         self::assertSame(
-            '<span class="theme-footer">Part of <a href="https://harbour.example/">Harbour Collective</a>'
-            . '<span class="footer-separator" aria-hidden="true"> · </span>Pier 2 · Blue quay'
-            . '<span class="footer-separator" aria-hidden="true"> · </span><a href="https://harbour.example/impressum/" lang="de">Impressum</a>'
-            . '<span class="footer-separator" aria-hidden="true"> · </span><a href="https://harbour.example/datenschutz/#chat" lang="de">Datenschutz</a></span>',
+            '<span class="theme-footer">'
+            . '<span class="footer-item">Part of <a href="https://harbour.example/">Harbour Collective</a><span class="footer-separator" aria-hidden="true">&nbsp;·</span></span> '
+            . '<span class="footer-item">Pier 2 · Blue quay<span class="footer-separator" aria-hidden="true">&nbsp;·</span></span> '
+            . '<span class="footer-item"><a href="https://harbour.example/impressum/" lang="de">Impressum</a><span class="footer-separator" aria-hidden="true">&nbsp;·</span></span> '
+            . '<span class="footer-item"><a href="https://harbour.example/datenschutz/#chat" lang="de">Datenschutz</a></span></span>',
             ThemeChrome::footerLine($theme),
         );
         self::assertSame('<p class="sign-in-eyebrow">Pier 2 · Blue quay · Chat</p>', ThemeChrome::signInEyebrow($theme));
@@ -156,7 +157,7 @@ final class ThemeChromeTest extends TestCase
         // The mark stays, unlinked; an extra link without an address is left out entirely.
         self::assertStringContainsString('<span class="parent-bar-mark"><img src="/mark.png" alt="Harbour Collective" height="48"></span>', $bar);
         self::assertStringNotContainsString('Programme', $bar);
-        self::assertSame('<span class="theme-footer">Part of Harbour Collective</span>', $footer);
+        self::assertSame('<span class="theme-footer"><span class="footer-item">Part of Harbour Collective</span></span>', $footer);
     }
 
     /** @return iterable<string, array{string}> */

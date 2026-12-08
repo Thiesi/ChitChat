@@ -293,7 +293,7 @@ test('a stored theme this server can’t read: Lantern, why, and Remove theme be
   await expect(dialog).toContainText('It’s deleted from this server. Everyone already sees Lantern, so nothing changes for them.');
   await expect(dialog).not.toContainText('built-in look again');
   await dialog.getByRole('button', { name: 'Remove theme' }).click();
-  await expect(card(page).getByRole('status')).toHaveText('The stored theme is removed.');
+  await expect(card(page).getByRole('status')).toHaveText('Stored theme removed.');
   await expect(card(page).locator('#theme-unreadable')).toBeHidden();
   await expect(card(page).getByRole('button', { name: 'Remove theme' })).toBeHidden();
   expect(state.removes).toBe(1);

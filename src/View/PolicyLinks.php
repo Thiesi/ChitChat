@@ -71,8 +71,11 @@ final class PolicyLinks
         return self::$documents[$kind];
     }
 
-    /** The footer links for every configured document, in a fixed order. */
-    public static function footerHtml(Config $config): string
+    /**
+     * The footer links for every configured document, in a fixed order, as footer items
+     * (PoweredBy::items); with $separatorAfter the last one keeps a separator for what follows.
+     */
+    public static function footerHtml(Config $config, bool $separatorAfter = false): string
     {
         $documents = self::links($config);
         $links = [];
@@ -84,7 +87,7 @@ final class PolicyLinks
             $links[] = self::link($url, $label, ($documents[$kind]['source'] ?? 'hosted') === 'external');
         }
 
-        return implode('<span class="footer-separator" aria-hidden="true"> · </span>', $links);
+        return $links === [] ? '' : PoweredBy::items($links, $separatorAfter);
     }
 
     /**
