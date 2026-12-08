@@ -6,6 +6,14 @@ The project uses semantic versioning. Release-candidate versions are pre-release
 
 ## [Unreleased]
 
+## [3.21.0] - 2026-12-08
+
+Installation themes: a Super-Administrator can give the installation its own look by uploading a validated theme package through the admin API. The admin card follows in a later release. Without a theme nothing changes. One forward-only database migration (`0066`), no configuration changes, additive API changes, and nobody is signed out. See the [`v3.21.0` release notes](docs/releases/v3.21.0.md).
+
+### Added
+
+- Installation themes (#462, #478): a theme package (colours for one or both modes, type, shape, fonts with their licences, a parent-site header mark, footer line and sign-in eyebrow) is validated, stored in the database and served from ChitChat's own origin. The stylesheet holds only typed values, never text from the package. Upload, removal and download are Super-Administrator actions with step-up, audit and their own rate limit, under `admin/settings/theme/`. Members who chose another built-in scheme keep it, and a dark- or light-only theme sets its mode only while it is the member's look. Upload needs the optional PHP extensions `zip`, `intl` and GD with WebP; serving needs none of them.
+
 ## [3.20.2] - 2026-12-07
 
 An accessibility fix: in High contrast light, the "@" mention badge and Activity's mention icon read at 13.2:1 instead of 2.41:1. More groundwork for installation themes, with no visible change. No database migrations, no configuration or API changes, and nobody is signed out. See the [`v3.20.2` release notes](docs/releases/v3.20.2.md).
