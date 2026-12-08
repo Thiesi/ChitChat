@@ -5,6 +5,7 @@ namespace ChitChat\View;
 
 use ChitChat\Admin\ApplicationNameService;
 use ChitChat\Config;
+use ChitChat\Theme\ThemeAssets;
 use ChitChat\Theme\ThemePresentation;
 use ChitChat\Theme\ThemeSwitches;
 use DateTimeImmutable;
@@ -61,6 +62,7 @@ final class PolicyPage
     {
         $theme = ThemePresentation::current($config);
         $themeAttributes = ThemeSwitches::attributes($theme);
+        $themeStylesheet = ThemeAssets::link($theme);
         $parentBar = ThemeChrome::parentBar($theme);
         $appName = self::escape(ApplicationNameService::resolve($config));
         $title = self::TITLES[$kind] ?? 'Document';
@@ -84,6 +86,7 @@ final class PolicyPage
   <script src="/assets/js/theme.js"></script>
   <title>{$title} · {$appName}</title>
   <link rel="stylesheet" href="/assets/css/tokens.css">
+  {$themeStylesheet}
   <link rel="stylesheet" href="/assets/css/app.css">
 {$headAssets}
   <link rel="stylesheet" href="/assets/css/components.css">
@@ -115,6 +118,7 @@ HTML;
     {
         $theme = ThemePresentation::current($config);
         $themeAttributes = ThemeSwitches::attributes($theme);
+        $themeStylesheet = ThemeAssets::link($theme);
         $parentBar = ThemeChrome::parentBar($theme);
         $appName = self::escape(ApplicationNameService::resolve($config));
         $title = self::TITLES[$kind] ?? 'Document';
@@ -130,6 +134,7 @@ HTML;
   <script src="/assets/js/theme.js"></script>
   <title>Not published · {$appName}</title>
   <link rel="stylesheet" href="/assets/css/tokens.css">
+  {$themeStylesheet}
   <link rel="stylesheet" href="/assets/css/app.css">
 {$headAssets}
   <link rel="stylesheet" href="/assets/css/rules.css">

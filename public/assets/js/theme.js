@@ -8,6 +8,9 @@
 // be told apart from "never chose" and move to Lantern; from now on every
 // explicit choice is stored, Lantern included. A guest's choices last
 // only for the visit: they go to sessionStorage and leave the device's own alone.
+// An installation theme that is light or dark only (#462) says so on <html> as
+// data-theme-modes; its mode then applies whatever was chosen, and the stored
+// choice stays, so it returns if the theme is removed.
 (() => {
   const storageKey = 'chitchat-theme';
   const schemeKey = 'chitchat-scheme';
@@ -63,12 +66,25 @@
     }
   }
 
+  /**
+   * The installation theme's only mode, or null when the mode is the member's choice. The theme
+   * only forces its mode while it is the member's look: with a built-in scheme applied (High
+   * contrast above all), that scheme's colours and the member's own mode apply.
+   */
+  function forcedMode() {
+    if (document.documentElement.dataset.scheme !== undefined) return null;
+    const value = document.documentElement.dataset.themeModes;
+    return value === 'light' || value === 'dark' ? value : null;
+  }
+
+  function mode(chosen) {
+    return forcedMode() ?? (chosen === 'system' ? (lightQuery.matches ? 'light' : 'dark') : chosen);
+  }
+
   function apply() {
-    const chosen = preference();
-    document.documentElement.dataset.theme = chosen === 'system'
-      ? (lightQuery.matches ? 'light' : 'dark')
-      : chosen;
+    // The scheme first: whether the theme forces a mode depends on it.
     applyScheme(scheme());
+    document.documentElement.dataset.theme = mode(preference());
   }
 
   apply();
@@ -92,6 +108,7 @@
 
   window.chitchatTheme = {
     preference,
+    forcedMode,
     scheme,
     hasStoredScheme,
     schemes: [...schemes],
@@ -105,9 +122,7 @@
         }
       } catch {
         // Storage can be unavailable (private modes); the choice then lasts for this page only.
-        document.documentElement.dataset.theme = value === 'system'
-          ? (lightQuery.matches ? 'light' : 'dark')
-          : value;
+        document.documentElement.dataset.theme = mode(value);
         return;
       }
       apply();
@@ -122,6 +137,8 @@
         // Storage can be unavailable; the scheme then lasts for this page only.
       }
       applyScheme(chosen);
+      // Leaving or returning to the installation theme can change the mode it forces.
+      document.documentElement.dataset.theme = mode(preference());
       window.dispatchEvent(new CustomEvent('chitchat:scheme-chosen', { detail: { scheme: chosen } }));
     },
     /** Starts or ends a guest visit; ending it forgets the guest's choices. */

@@ -34,6 +34,7 @@ $appName = htmlspecialchars(\ChitChat\View\SignInPageSettings::read($config)['na
   <meta name="description" content="<?= $appName ?> self-hosted browser chat">
   <title><?= $appName ?></title>
   <link rel="stylesheet" href="/assets/css/tokens.css">
+  <?= \ChitChat\Theme\ThemeAssets::link(\ChitChat\Theme\ThemePresentation::current($config)) ?>
   <link rel="stylesheet" href="/assets/css/app.css">
 <?= \ChitChat\View\HeadAssets::html(\ChitChat\InstallationIcon\IconService::resolve($config)) ?>
   <link rel="stylesheet" href="/assets/css/components.css">

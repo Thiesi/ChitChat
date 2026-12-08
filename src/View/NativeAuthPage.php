@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ChitChat\View;
 
+use ChitChat\Theme\ThemeAssets;
 use ChitChat\Theme\ThemePresentation;
 use ChitChat\Theme\ThemeSwitches;
 use DateTimeImmutable;
@@ -43,6 +44,7 @@ final class NativeAuthPage
     public static function render(array $view, ?DateTimeImmutable $now = null, ?ThemePresentation $theme = null): string
     {
         $themeAttributes = ThemeSwitches::attributes($theme);
+        $themeStylesheet = ThemeAssets::link($theme);
         $parentBar = ThemeChrome::parentBar($theme);
         $installation = self::text($view['installation_name'] ?? '');
         $installation = $installation !== '' ? $installation : 'ChitChat';
@@ -75,6 +77,7 @@ final class NativeAuthPage
   <meta name="theme-color" content="#F5F0E8" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#14111C" media="(prefers-color-scheme: dark)">
   <link rel="stylesheet" href="/assets/css/tokens.css">
+  {$themeStylesheet}
   <link rel="stylesheet" href="/assets/css/app.css">
   <link rel="stylesheet" href="/assets/css/components.css">
   <link rel="stylesheet" href="/assets/css/accessibility.css">

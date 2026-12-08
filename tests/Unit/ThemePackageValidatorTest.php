@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use ChitChat\Theme\Package\ThemeContrast;
 use ChitChat\Theme\Package\ThemePackage;
+use ChitChat\Theme\Package\ThemePackageLimits;
 use ChitChat\Theme\Package\ThemePackageRefused;
 use ChitChat\Theme\Package\ThemePackageValidator;
 use ChitChat\Tests\Support\TestScratch;
@@ -454,6 +455,12 @@ final class ThemePackageValidatorTest extends TestCase
         yield 'Hangul filler' => ["Pro\u{3164}gramme"];
         yield 'halfwidth Hangul filler' => ["Pro\u{FFA0}gramme"];
         yield 'Mongolian vowel separator' => ["Pro\u{180E}gramme"];
+        // From the re-check of #475: characters that render blank.
+        yield 'braille blank' => ["Pro\u{2800}gramme"];
+        yield 'combining grapheme joiner' => ["Pro\u{034F}gramme"];
+        yield 'musical null notehead' => ["Pro\u{1D159}gramme"];
+        yield 'musical begin beam' => ["Pro\u{1D173}gramme"];
+        yield 'musical end phrase' => ["Pro\u{1D17A}gramme"];
     }
 
     #[DataProvider('deceptiveText')]
@@ -508,6 +515,15 @@ final class ThemePackageValidatorTest extends TestCase
         yield 'direction mark' => ["https://harbour.example/\u{202E}"];
         yield 'two ports' => ['https://harbour.example:80:80/'];
         yield 'trailing newline' => ["https://harbour.example/\n"];
+        // From the re-check of #475: the host must be a DNS name.
+        yield 'percent-encoded NUL host' => ['https://%00/'];
+        yield 'dot host' => ['https://./'];
+        yield 'hyphen host' => ['https://-/'];
+        yield 'port 0' => ['https://harbour.example:0/'];
+        yield 'IPv4 literal' => ['https://192.0.2.1/'];
+        yield 'IPv6 literal' => ['https://[2001:db8::1]/'];
+        yield 'single label' => ['https://harbour/'];
+        yield 'label ending in a hyphen' => ['https://harbour-.example/'];
     }
 
     public function testAPunycodeHostIsAccepted(): void
@@ -516,6 +532,31 @@ final class ThemePackageValidatorTest extends TestCase
         $manifest['footer']['links'][0]['href'] = 'https://xn--hrbour-bua.example/impressum/';
 
         self::assertSame('https://xn--hrbour-bua.example/impressum/', ThemePackageValidator::validate(self::zip($manifest, self::files()))->footer?->links[0]->href);
+    }
+
+    public function testAnEntryNameIsHeldToTheStoredPathCap(): void
+    {
+        // The stored path's cap applies at upload, so it never fails in the database (#478 review).
+        $fits = 'fonts/' . str_repeat('a', ThemePackageLimits::ENTRY_NAME_LENGTH - 12) . '.woff2';
+        $long = 'fonts/' . str_repeat('a', ThemePackageLimits::ENTRY_NAME_LENGTH - 11) . '.woff2';
+        self::assertSame(ThemePackageLimits::ENTRY_NAME_LENGTH, strlen($fits));
+        $manifest = self::manifest();
+        $files = self::files();
+        unset($files['fonts/harbour-mono-400.woff2']);
+
+        $manifest['fonts'][2]['files'][0]['file'] = $fits;
+        self::assertSame($fits, ThemePackageValidator::validate(self::zip($manifest, $files + [$fits => self::woff2()]))->fonts[2]->files[0]->path);
+        $manifest['fonts'][2]['files'][0]['file'] = $long;
+        $messages = array_map(static fn ($problem): string => (string) $problem, self::problemsFor(self::zip($manifest, $files + [$long => self::woff2()]), true));
+        self::assertNotEmpty(preg_grep('/^archive: fonts\/a+.*: must be at most 120 characters long, folder included\z/', $messages), implode("\n", $messages));
+    }
+
+    public function testAHostWithAPortIsAccepted(): void
+    {
+        $manifest = self::manifest();
+        $manifest['footer']['links'][0]['href'] = 'https://harbour.example:8443/impressum/';
+
+        self::assertSame('https://harbour.example:8443/impressum/', ThemePackageValidator::validate(self::zip($manifest, self::files()))->footer?->links[0]->href);
     }
 
     #[DataProvider('badLinks')]

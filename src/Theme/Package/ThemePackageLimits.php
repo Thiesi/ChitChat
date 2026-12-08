@@ -31,6 +31,8 @@ final class ThemePackageLimits
     ];
     /** JSON nesting: the deepest real path is fonts[].files[].weight[] (5). */
     public const MANIFEST_DEPTH = 8;
+    /** Archive entry names, in bytes (they are lower-case ASCII), folder included: the stored path's cap. */
+    public const ENTRY_NAME_LENGTH = 120;
 
     // Text, in code points after NFC normalisation and trimming.
     public const NAME_LENGTH = 40;

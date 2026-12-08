@@ -136,6 +136,11 @@ final class ThemeChromeTest extends TestCase
         yield 'two ports' => ['https://harbour.example:80:80/'];
         yield 'international host not in punycode' => ["https://h\u{00E4}rbour.example/"];
         yield 'C1 control' => ["https://harbour.example/\u{0085}"];
+        // From the re-check of #475: the host must be a DNS name.
+        yield 'percent-encoded NUL host' => ['https://%00/'];
+        yield 'dot host' => ['https://./'];
+        yield 'port 0' => ['https://harbour.example:0/'];
+        yield 'IPv4 literal' => ['https://192.0.2.1/'];
     }
 
     #[DataProvider('unsafeAddresses')]

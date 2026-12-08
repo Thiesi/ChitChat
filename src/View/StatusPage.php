@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ChitChat\View;
 
+use ChitChat\Theme\ThemeAssets;
 use ChitChat\Theme\ThemePresentation;
 use ChitChat\Theme\ThemeSwitches;
 
@@ -58,6 +59,7 @@ final class StatusPage
     public static function render(int $status, ?string $appName = null, string $again = '/', ?ThemePresentation $theme = null): string
     {
         $themeAttributes = ThemeSwitches::attributes($theme);
+        $themeStylesheet = ThemeAssets::link($theme);
         $parentBar = ThemeChrome::parentBar($theme);
         $page = self::PAGES[$status] ?? self::PAGES[500];
         $name = self::escape($appName !== null && trim($appName) !== '' ? $appName : 'ChitChat');
@@ -83,6 +85,7 @@ final class StatusPage
   <link rel="icon" href="/favicon.ico">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="stylesheet" href="/assets/css/tokens.css">
+  {$themeStylesheet}
   <link rel="stylesheet" href="/assets/css/app.css">
   <link rel="stylesheet" href="/assets/css/status-page.css">
 </head>

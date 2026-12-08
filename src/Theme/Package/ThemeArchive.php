@@ -110,6 +110,10 @@ final class ThemeArchive
                 $problems[] = new ThemeProblem($key, 'is not allowed: use theme.json at the top, and lower-case names one level inside fonts/, images/ or licenses/');
                 continue;
             }
+            if (strlen($name) > ThemePackageLimits::ENTRY_NAME_LENGTH) {
+                $problems[] = new ThemeProblem($key, 'must be at most ' . ThemePackageLimits::ENTRY_NAME_LENGTH . ' characters long, folder included');
+                continue;
+            }
             if ($type !== 0 && $type !== self::REGULAR) {
                 $problems[] = new ThemeProblem($key, 'must be a regular file, not a link or other special file');
                 continue;

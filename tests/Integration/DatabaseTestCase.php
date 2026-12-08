@@ -23,6 +23,7 @@ abstract class DatabaseTestCase extends TestCase
         parent::setUp();
         $this->config = Config::fromEnvironment();
         $this->pdo = Database::connect($this->config);
+        \ChitChat\Theme\ThemePresentation::forgetCurrent();
         $this->pdo->exec("UPDATE policy_documents SET source = 'none', markdown = NULL, url = NULL, version = 0, change_summary = NULL, updated_at = NULL, language = 'en', translation_markdown = NULL, translation_language = NULL");
         $this->pdo->exec(<<<'SQL'
 UPDATE system_settings
@@ -52,6 +53,9 @@ SET registration_enabled = TRUE,
     application_icon_initial = NULL,
     application_icon_updated_at = NULL,
     application_icon_updated_by = NULL,
+    installation_theme_revision = NULL,
+    installation_theme_updated_at = NULL,
+    installation_theme_updated_by = NULL,
     guest_access_enabled = FALSE,
     username_reservation_days = 365,
     backup_max_age_hours = 26,
@@ -63,7 +67,7 @@ SET registration_enabled = TRUE,
     updated_at = NOW()
 WHERE id = 1
 SQL);
-        // After the kept tables are reset: system_settings may point at installation_icons.
+        // After the kept tables are reset: system_settings may point at installation_icons and installation_themes.
         $this->pdo->exec(self::cleanupSql($this->pdo));
     }
 
