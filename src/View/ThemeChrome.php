@@ -24,7 +24,6 @@ final class ThemeChrome
     /** Where a bar sits: a page of its own, the sign-in screen, or after the app's skip link. */
     public const PLACES = ['page', 'auth', 'shell'];
 
-
     public static function parentBar(?ThemePresentation $theme, string $place = 'page'): string
     {
         if (!in_array($place, self::PLACES, true)) {
