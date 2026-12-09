@@ -145,6 +145,18 @@ It also contains whether public registration is enabled, the direct-message priv
 
 The first successfully registered account is promoted to `super_admin` inside the same database transaction that creates it. Concurrent first registrations are serialized by locking the single system-settings row.
 
+### PHP sessions
+
+ChitChat keeps sign-ins in PHP's session store. A sign-in unused for `SESSION_IDLE_DAYS` days (default `30`, accepted 1-365) ends. Any request with its cookie counts as use, even one that fails, because every API request opens the session and PHP then renews it. ChitChat sets `session.gc_maxlifetime` to that period itself before it starts a session, so `php.ini`'s default of 1440 seconds, which would sign members out after 24 minutes idle, doesn't apply. PHP's garbage collection runs on a fraction of requests (`session.gc_probability` / `session.gc_divisor`) and then deletes the sessions past that age, so on a quiet installation a session can outlive the period by a while. Guests keep their own shorter limits (two hours idle, 24 hours at most).
+
+A request without a session cookie starts a new, empty session, and with the default files handler that leaves an empty file in `session.save_path`. Empty sessions aren't renewed, so each file is deleted one period after it was created. Small installations hold a few hundred such files at most.
+
+Three host settings can still end sign-ins early:
+
+- **External cleaners.** Some distributions turn PHP's own collection off and delete old session files from a cron job that reads `session.gc_maxlifetime` from `php.ini`, not ChitChat's value. Such a cleaner must use at least the same lifetime, or ChitChat needs a `session.save_path` of its own that the cleaner doesn't touch.
+- **Pinned pool values.** A PHP-FPM pool can pin `session.save_path` with `php_admin_value`; that doesn't affect the lifetime. It must not pin `session.gc_maxlifetime` that way, because ChitChat can't override a pinned value. If it does pin it, the value must be at least `SESSION_IDLE_DAYS` × 86400 seconds.
+- **Shared session directories.** Garbage collection uses the lifetime of whichever application happens to run it, and deletes every session file in that `session.save_path` older than that. Every application that writes sessions to the same path must use the same value, or ChitChat needs a path of its own.
+
 ### Password-first MFA
 
 When passkeys are configured, users may enroll one or more credentials under **Account → Passkeys and recovery codes**. The first successful enrollment enables MFA and returns ten one-time recovery codes exactly once. ChitChat stores only their hashes.

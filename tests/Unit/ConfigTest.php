@@ -30,6 +30,7 @@ final class ConfigTest extends TestCase
             'METRICS_BEARER_TOKEN',
             'MAINTENANCE_MAX_AGE_HOURS',
             'PRIVILEGED_STEP_UP_MAX_AGE_SECONDS',
+            'SESSION_IDLE_DAYS',
             'ATTACHMENT_STORAGE_PATH',
             'ATTACHMENT_MAX_BYTES',
             'DM_ADMIN_INSPECTION_ENABLED',
@@ -64,6 +65,7 @@ final class ConfigTest extends TestCase
         self::assertSame('', $config->metricsBearerToken);
         self::assertSame(26, $config->maintenanceMaxAgeHours);
         self::assertSame(600, $config->privilegedStepUpMaxAgeSeconds);
+        self::assertSame(30, $config->sessionIdleDays);
         self::assertSame(10_485_760, $config->attachmentMaxBytes);
         self::assertStringEndsWith('/var/uploads', str_replace('\\', '/', $config->attachmentStoragePath));
         self::assertTrue($config->directMessageInspectionEnabled);
@@ -174,6 +176,23 @@ final class ConfigTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('PRIVILEGED_STEP_UP_MAX_AGE_SECONDS');
         Config::fromEnvironment();
+    }
+
+    public function testSessionIdleDaysAcceptsOneDayToOneYear(): void
+    {
+        foreach (['1' => 1, '365' => 365, '7' => 7] as $value => $days) {
+            putenv('SESSION_IDLE_DAYS=' . $value);
+            self::assertSame($days, Config::fromEnvironment()->sessionIdleDays);
+        }
+        foreach (['0', '366', '-30', '30.5', 'thirty'] as $value) {
+            putenv('SESSION_IDLE_DAYS=' . $value);
+            try {
+                Config::fromEnvironment();
+                self::fail("SESSION_IDLE_DAYS={$value} was accepted.");
+            } catch (InvalidArgumentException $exception) {
+                self::assertStringContainsString('SESSION_IDLE_DAYS', $exception->getMessage());
+            }
+        }
     }
 
     public function testAttachmentSizeRangeIsValidated(): void

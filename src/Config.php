@@ -74,6 +74,8 @@ final readonly class Config
         public string $webPushDnsResolvConf = '/etc/resolv.conf',
         array $nativeAndroidApps = [],
         ?\ChitChat\Auth\Totp\TotpKeyRing $totpKeyRing = null,
+        /** A sign-in unused for this many days ends: PHP's session.gc_maxlifetime (#488). */
+        public int $sessionIdleDays = 30,
     ) {
         if ($this->databasePort < 1 || $this->databasePort > 65535) {
             throw new InvalidArgumentException('DB_PORT must be between 1 and 65535.');
@@ -116,6 +118,9 @@ final readonly class Config
         }
         if ($this->mfaPendingLoginTtlSeconds < 60 || $this->mfaPendingLoginTtlSeconds > 900) {
             throw new InvalidArgumentException('MFA_PENDING_LOGIN_TTL_SECONDS must be between 60 and 900.');
+        }
+        if ($this->sessionIdleDays < 1 || $this->sessionIdleDays > 365) {
+            throw new InvalidArgumentException('SESSION_IDLE_DAYS must be between 1 and 365.');
         }
         if (!self::isAbsolutePath($this->attachmentStoragePath)) {
             throw new InvalidArgumentException('ATTACHMENT_STORAGE_PATH must be an absolute path.');
@@ -209,6 +214,7 @@ final readonly class Config
             totpKeyRing: \ChitChat\Auth\Totp\TotpKeyRing::fromConfiguration(
                 self::env('TOTP_ENCRYPTION_KEYS', '{}'), self::env('TOTP_ACTIVE_KEY_ID', ''),
             ),
+            sessionIdleDays: self::envInt('SESSION_IDLE_DAYS', 30),
         );
     }
 

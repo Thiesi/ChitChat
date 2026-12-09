@@ -23,6 +23,9 @@ final class SessionManager
         ini_set('session.cookie_httponly', '1');
         ini_set('session.cookie_secure', $config->sessionCookieSecure ? '1' : '0');
         ini_set('session.cookie_samesite', $config->sessionCookieSameSite);
+        // php.ini's default (1440 s) would be an accidental 24-minute idle timeout (#488).
+        // The files handler touches a session on every request that sends its cookie.
+        ini_set('session.gc_maxlifetime', (string) ($config->sessionIdleDays * 86_400));
         session_set_cookie_params([
             'lifetime' => 0,
             'path' => '/',
