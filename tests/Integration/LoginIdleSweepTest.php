@@ -123,6 +123,24 @@ final class LoginIdleSweepTest extends DatabaseTestCase
                 WHERE idle_expires_at <> last_seen_at + interval '365 days 5 minutes' OR revoked_reason IS NOT NULL")->fetchColumn());
             self::assertSame(1, (int) $this->pdo->query('SELECT COUNT(*) FROM login_sessions WHERE revoked_at IS NOT NULL')->fetchColumn());
             self::assertSame(1, $this->subscriptions());
+
+            // idle_expires_at is required, and a row written without it gets 30 days + grace from now.
+            self::assertSame('NO', $this->pdo->query("SELECT is_nullable FROM information_schema.columns
+                WHERE table_schema = current_schema() AND table_name = 'login_sessions' AND column_name = 'idle_expires_at'")->fetchColumn());
+            $statement = $this->pdo->prepare("INSERT INTO login_sessions (id, user_id, session_version, binding_hash, client_hint)
+                VALUES (:id, :user, :version, :hash, 'Fixture') RETURNING EXTRACT(EPOCH FROM idle_expires_at - clock_timestamp())");
+            $statement->execute(['id' => str_repeat('d', 43), 'user' => $this->member->id,
+                'version' => $this->member->sessionVersion, 'hash' => str_repeat('d', 64)]);
+            self::assertEqualsWithDelta(30 * 86_400 + 300, (float) $statement->fetchColumn(), 5);
+
+            // The replaced trigger records 'invalidated' on a version bump, keeps a legacy NULL
+            // reason, and still deletes the account's push subscriptions.
+            $this->pdo->exec("UPDATE users SET session_version = session_version + 1 WHERE id = {$this->member->id}");
+            self::assertSame(['invalidated', 'invalidated', null], array_map(
+                static fn (mixed $reason): ?string => $reason === null ? null : (string) $reason,
+                $this->pdo->query("SELECT revoked_reason FROM login_sessions WHERE revoked_at IS NOT NULL
+                    ORDER BY revoked_reason NULLS LAST")->fetchAll(\PDO::FETCH_COLUMN)));
+            self::assertSame(0, $this->subscriptions());
         });
 
         // A fresh installation (no logins at all) starts confirmed.
