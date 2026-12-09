@@ -57,7 +57,7 @@ final class ConfigTest extends TestCase
         $config = Config::fromEnvironment();
 
         self::assertSame('ChitChat', $config->applicationName);
-        self::assertSame('3.22.2', $config->applicationVersion);
+        self::assertSame('3.23.0', $config->applicationVersion);
         self::assertSame(5432, $config->databasePort);
         self::assertSame(45, $config->presenceLeaseSeconds);
         self::assertSame(60, $config->inactivityWarningSeconds);
