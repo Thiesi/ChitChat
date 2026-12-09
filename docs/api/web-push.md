@@ -227,12 +227,15 @@ A different user causes the old subscription to be unsubscribed. Explicit
 logout, account closure, turning push off, and revoking the current local device
 unsubscribe and clear; turning push off also closes this device's visible alerts.
 
-The server gates subscription rows by account `session_version`, not by passive
-PHP cookie/garbage-collection expiry. Without the deferred session-lease registry,
-it cannot observe that expiry. Pushes may still be sent during it; once the
-client observes an anonymous bootstrap, its cleared binding rejects them without
-display. Before the client observes expiry, it may still have the old binding.
-No passive-expiry delivery cutoff is promised by this feature.
+The server gates subscription rows by account `session_version` and by the
+registered login they are bound to. A login unused for `SESSION_IDLE_DAYS` days
+ends in the registry ([signed-in sessions](signed-in-sessions.md)), whether or
+not PHP's garbage collection has deleted its session yet. From that moment no
+delivery is created or retried for its subscriptions, and maintenance deletes
+them when it retires the login (#489). An in-flight provider request can't be
+recalled. The device learns of the expiry at its next bootstrap (`user: null`),
+which clears its binding as above. Before that, it may still have the old
+binding, which no longer receives anything.
 
 Late sign-in or bootstrap responses cannot resurrect a later logout. Identity
 requests invalidate older bootstrap side effects, and durable epochs fence

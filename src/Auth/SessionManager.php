@@ -15,6 +15,15 @@ final class SessionManager
     /** At most one log line per request when the host pins another lifetime. */
     private static bool $lifetimeMismatchLogged = false;
 
+    /** The configured idle period, recorded by start() for the login registry's expiry stamps. */
+    private static ?int $idleSeconds = null;
+
+    /** SESSION_IDLE_DAYS in seconds: what start() recorded, or the default before any start(). */
+    public static function idleSeconds(): int
+    {
+        return self::$idleSeconds ?? Config::DEFAULT_SESSION_IDLE_DAYS * 86_400;
+    }
+
     /**
      * A pool's php_admin_value pin can't be overridden by ini_set(). The message names only
      * the two values, never session data.
@@ -34,6 +43,7 @@ final class SessionManager
 
     public static function start(Config $config): void
     {
+        self::$idleSeconds = $config->sessionIdleDays * 86_400;
         if (session_status() === PHP_SESSION_ACTIVE) {
             return;
         }
@@ -45,7 +55,7 @@ final class SessionManager
         ini_set('session.cookie_samesite', $config->sessionCookieSameSite);
         // php.ini's default (1440 s) would be an accidental 24-minute idle timeout (#488). A request that
         // opens the session (API requests; not page loads, health or static files) renews one with data.
-        $lifetime = (string) ($config->sessionIdleDays * 86_400);
+        $lifetime = (string) self::$idleSeconds;
         ini_set('session.gc_maxlifetime', $lifetime);
         $mismatch = self::lifetimeMismatch($lifetime, ini_get('session.gc_maxlifetime'));
         if ($mismatch !== null && !self::$lifetimeMismatchLogged) {

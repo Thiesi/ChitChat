@@ -9,6 +9,9 @@ use InvalidArgumentException;
 
 final readonly class Config
 {
+    /** A sign-in unused for this many days ends (#488, #489). */
+    public const DEFAULT_SESSION_IDLE_DAYS = 30;
+
     public RateLimitPolicySet $rateLimits;
 
     public \ChitChat\Auth\Totp\TotpKeyRing $totpKeyRing;
@@ -75,7 +78,7 @@ final readonly class Config
         array $nativeAndroidApps = [],
         ?\ChitChat\Auth\Totp\TotpKeyRing $totpKeyRing = null,
         /** A sign-in unused for this many days ends: PHP's session.gc_maxlifetime (#488). */
-        public int $sessionIdleDays = 30,
+        public int $sessionIdleDays = self::DEFAULT_SESSION_IDLE_DAYS,
     ) {
         if ($this->databasePort < 1 || $this->databasePort > 65535) {
             throw new InvalidArgumentException('DB_PORT must be between 1 and 65535.');
@@ -214,7 +217,7 @@ final readonly class Config
             totpKeyRing: \ChitChat\Auth\Totp\TotpKeyRing::fromConfiguration(
                 self::env('TOTP_ENCRYPTION_KEYS', '{}'), self::env('TOTP_ACTIVE_KEY_ID', ''),
             ),
-            sessionIdleDays: self::envInt('SESSION_IDLE_DAYS', 30),
+            sessionIdleDays: self::envInt('SESSION_IDLE_DAYS', self::DEFAULT_SESSION_IDLE_DAYS),
         );
     }
 

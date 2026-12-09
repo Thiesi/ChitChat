@@ -22,15 +22,21 @@ HTTP counts as activity. Last activity is written at most every five minutes and
 displayed to minute precision; push workers do not touch it.
 
 A sign-in unused for `SESSION_IDLE_DAYS` days (default 30, accepted 1-365) ends.
-Any API request with its cookie counts as use, even one that fails: API requests
-open the PHP session, and PHP then renews it. Page loads, health checks and static
-files don't open the session. The installation's PHP sets the precise moment: its
-session garbage collection deletes a session some time after the period
-([INSTALL.md, PHP sessions](../../INSTALL.md#php-sessions)). After that,
-session.php answers `user: null` and the client signs in again. An ended login
-stays in this list until it is revoked
-([#489](https://github.com/Thiesi/ChitChat/issues/489)). Guests keep their own
-shorter idle and maximum lifetimes ([guest access](guest-access.md)).
+Any signed-in request counts as use. Activity is recorded at most every five
+minutes, and five minutes' grace covers that. Page loads, health checks and static
+files don't count; the pages' own API calls do. Receiving push notifications
+doesn't count either, so a device that only receives them is signed out after the
+period. The registry enforces the period itself, whether or not PHP's session
+garbage collection has deleted the session yet ([INSTALL.md, PHP
+sessions](../../INSTALL.md#php-sessions)). The holder's next request gets **401
+authentication_required** (session.php answers `user: null`), never
+session_revoked, and its event stream ends with forced_logout reason
+session_invalidated. An ended login leaves this list at once and stops receiving
+push. Maintenance then retires it and deletes its push subscriptions
+([maintenance](../operations/maintenance.md#idle-sign-ins)). A changed
+`SESSION_IDLE_DAYS` takes effect for a login at its next use or at the next
+maintenance run, whichever comes first. Guests keep their own shorter idle and
+maximum lifetimes ([guest access](guest-access.md)).
 
 The hint classifies a bounded User-Agent into a conservative client/OS label.
 The registry stores no raw User-Agent, IP or location. A validated device label
@@ -79,8 +85,8 @@ rotation and native step-up/picture/link retain it; a genuine new login retires
 the replaced browser login. Authenticated native handoffs record/recheck the
 originating login under the account lock before effects.
 
-At most 50 active logins/account are retained. A new proven login retires the
-least recently used when necessary. Password/version changes, account closure,
+At most 50 unretired logins/account are retained, idle-expired ones included.
+A new proven login retires the least recently used when necessary. Password/version changes, account closure,
 guest ending and MFA disable invalidate the corresponding logins and push.
 Maintenance prunes retired metadata after seven days. Export includes safe
 public metadata only, excluding private bindings.

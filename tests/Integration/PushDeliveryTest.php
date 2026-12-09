@@ -342,6 +342,64 @@ final class PushDeliveryTest extends DatabaseTestCase
         self::assertCount(2, $transport->calls);
     }
 
+    public function testADeviceWhoseLoginIdledOutGetsNoNewDeliveryAndNoRetry(): void
+    {
+        $member = $this->member('Member');
+        $live = $this->subscribeAs($member, 'live', 'live-login');
+        $idle = $this->subscribeAs($member, 'idle', 'idle-login');
+        $this->notice($member);
+        $transport = new ScriptedPushTransport([new PushSendResult('retry', 503, 60), new PushSendResult('retry', 503, 60)]);
+        self::assertSame(2, $this->worker($transport)->dispatch()['retried']);
+        self::assertCount(2, $transport->calls);
+
+        // The login idles out before the retry is due (#489): the sweep needn't have run.
+        $this->expireLoginOf($idle);
+        $this->now = $this->now->modify('+61 seconds');
+        $this->worker($transport)->dispatch();
+        self::assertCount(3, $transport->calls);
+        self::assertSame($live, (int) $transport->calls[2]['subscription']['id']);
+
+        // A new notification is materialized for the live device only.
+        $this->notice($member);
+        $this->now = $this->now->modify('+1 second');
+        $fresh = new ScriptedPushTransport([new PushSendResult('sent', 201)]);
+        self::assertSame(1, $this->worker($fresh)->dispatch()['sent']);
+        self::assertCount(1, $fresh->calls);
+        self::assertSame($live, (int) $fresh->calls[0]['subscription']['id']);
+    }
+
+    public function testThePreSendRecheckRefusesALoginThatIdledOutAfterTheClaim(): void
+    {
+        $member = $this->member('Member');
+        $subscription = $this->subscribeAs($member, 'phone', 'phone-login');
+        $this->notice($member);
+        $queue = new PushDeliveryQueue($this->pdo);
+        $queue->materialize(10, $this->now, fn (PushNotification $notification): ?string => null);
+        $claim = $queue->claim($this->now);
+        self::assertNotNull($claim);
+        $prepared = $queue->prepare($claim, $this->now, fn (PushNotification $notification): ?string => null);
+        self::assertNotNull($prepared);
+        self::assertSame($subscription, (int) $prepared['claim']->subscription['id']);
+        self::assertTrue($queue->registrationIsCurrent($prepared['claim']));
+
+        // The login idles out between the claim and the send (#489).
+        $this->expireLoginOf($subscription);
+        self::assertFalse($queue->registrationIsCurrent($prepared['claim']));
+    }
+
+    private function subscribeAs(AuthenticatedUser $member, string $suffix, string $loginSeed): int
+    {
+        (PushFixtures::subscriptions($this->pdo))->subscribe($member, 'https://push.example/' . $suffix, PushFixtures::key(),
+            PushFixtures::auth(), null, PushFixtures::login($this->pdo, $member, $loginSeed));
+        return (int) $this->pdo->query('SELECT MAX(id) FROM push_subscriptions')->fetchColumn();
+    }
+
+    private function expireLoginOf(int $subscription): void
+    {
+        $this->pdo->exec("UPDATE login_sessions l SET idle_expires_at = clock_timestamp() - interval '1 minute'
+            FROM push_subscriptions s WHERE s.id = {$subscription} AND l.user_id = s.user_id AND l.binding_hash = s.session_binding_hash");
+    }
+
     private function member(string $name): AuthenticatedUser
     {
         return (new AuthService($this->pdo, $this->config))->register($name, 'a very secure password', '127.0.0.1');

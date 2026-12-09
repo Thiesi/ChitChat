@@ -16,6 +16,15 @@ final readonly class LoginSessionRepository
 {
     public const MAXIMUM_SESSIONS = 50;
 
+    /**
+     * last_seen_at is written at most every five minutes, so an expiry stamp allows that much grace:
+     * the registry never ends a login before SESSION_IDLE_DAYS of real disuse (#489).
+     */
+    public const IDLE_GRACE_SECONDS = 300;
+
+    /** Accounts the sweep reads per query; each account then gets a transaction of its own. */
+    private const SWEEP_BATCH = 100;
+
     public function __construct(private PDO $pdo) {}
 
     /** Call only after successful full proof; an existing outer transaction retains ownership.
@@ -36,19 +45,25 @@ final readonly class LoginSessionRepository
             $this->assertAccount($user);
             $this->query('SELECT id FROM login_sessions WHERE user_id = :user ORDER BY id FOR UPDATE', ['user' => $user->id])->fetchAll();
             if ($old !== null) {
-                $this->retireBinding($old['user_id'], $old['id'], $old['hash']);
+                $this->retireBinding($old['user_id'], $old['id'], $old['hash'], 'replaced');
             }
+            // Every unrevoked login counts, idle-expired ones too, and the least recently used go first,
+            // as before #489. That keeps the registry bounded on an installation whose idle sweep
+            // was never confirmed: expired logins are inert, and the cap still evicts them. An evicted
+            // login that had already expired is recorded as idle, so its holder is told to sign in.
             $rows = $this->query(<<<'SQL'
-SELECT id FROM login_sessions WHERE user_id = :user AND session_version = :version AND revoked_at IS NULL
+SELECT id, idle_expires_at <= clock_timestamp() AS idle FROM login_sessions
+WHERE user_id = :user AND session_version = :version AND revoked_at IS NULL
 ORDER BY last_seen_at DESC, id DESC OFFSET :keep
-SQL, ['user' => $user->id, 'version' => $user->sessionVersion, 'keep' => self::MAXIMUM_SESSIONS - 1])->fetchAll(PDO::FETCH_COLUMN);
-            foreach ($rows as $id) $this->retire($user->id, (string) $id);
+SQL, ['user' => $user->id, 'version' => $user->sessionVersion, 'keep' => self::MAXIMUM_SESSIONS - 1])->fetchAll(PDO::FETCH_ASSOC);
+            foreach ($rows as $row) $this->retire($user->id, (string) $row['id'], self::truthy($row['idle']) ? 'idle' : 'evicted');
             $issued = new IssuedLogin(Base64Url::encode(random_bytes(32)), $user->id, $user->sessionVersion, bin2hex(random_bytes(32)));
             $this->query(<<<'SQL'
-INSERT INTO login_sessions (id, user_id, session_version, binding_hash, client_hint)
-VALUES (:id, :user, :version, :hash, :hint)
+INSERT INTO login_sessions (id, user_id, session_version, binding_hash, client_hint, idle_expires_at)
+VALUES (:id, :user, :version, :hash, :hint, clock_timestamp() + :window * interval '1 second')
 SQL, ['id' => $issued->id, 'user' => $user->id, 'version' => $user->sessionVersion,
-                'hash' => hash('sha256', $issued->token), 'hint' => self::clientHint($userAgent)]);
+                'hash' => hash('sha256', $issued->token), 'hint' => self::clientHint($userAgent),
+                'window' => self::idleWindowSeconds()]);
             if ($own) $this->pdo->commit();
             return $issued;
         } catch (Throwable $exception) {
@@ -79,33 +94,46 @@ SQL, ['id' => $issued->id, 'user' => $user->id, 'version' => $user->sessionVersi
         return $client . ($platform === null ? '' : ' on ' . $platform);
     }
 
-    /** Null means active; a revoked reason is disclosed only with both holder proofs. */
+    /**
+     * Null means active; a revoked reason is disclosed only with both holder proofs.
+     * A login that went unused past its idle expiry (#489) gets authentication_required, never
+     * session_revoked: nobody signed it out from another device.
+     */
     public function invalidReason(int $userId, int $version, string $id, string $hash, bool $touch = false): ?string
     {
         $row = $this->query(<<<'SQL'
-SELECT revoked_at FROM login_sessions
+SELECT revoked_at, revoked_reason, idle_expires_at <= clock_timestamp() AS idle FROM login_sessions
 WHERE id = :id AND user_id = :user AND session_version = :version AND binding_hash = :hash
 SQL, ['id' => $id, 'user' => $userId, 'version' => $version, 'hash' => $hash])->fetch();
         if (!is_array($row)) return 'authentication_required';
-        if ($row['revoked_at'] !== null) return 'session_revoked';
+        if ($row['revoked_at'] !== null) return $row['revoked_reason'] === 'idle' ? 'authentication_required' : 'session_revoked';
+        // Checked before the touch, so a late request never revives an expired login.
+        if (self::truthy($row['idle'])) return 'authentication_required';
         // Optional-auth checks can run after native/factor row locks. Never turn
         // a read into a login-row lock ahead of the account lock in an outer transaction.
         if ($touch && !$this->pdo->inTransaction()) {
             $this->query(<<<'SQL'
-UPDATE login_sessions SET last_seen_at = clock_timestamp()
-WHERE id = :id AND revoked_at IS NULL AND last_seen_at < clock_timestamp() - interval '5 minutes'
-SQL, ['id' => $id]);
+UPDATE login_sessions
+SET last_seen_at = clock_timestamp(), idle_expires_at = clock_timestamp() + :window * interval '1 second'
+WHERE id = :id AND revoked_at IS NULL AND idle_expires_at > clock_timestamp()
+  AND last_seen_at < clock_timestamp() - interval '5 minutes'
+SQL, ['id' => $id, 'window' => self::idleWindowSeconds()]);
         }
         return null;
     }
 
     public function requireBound(AuthenticatedUser $user, string $hash): void
     {
-        $exists = $this->query(<<<'SQL'
-SELECT 1 FROM login_sessions
-WHERE user_id = :user AND session_version = :version AND binding_hash = :hash AND revoked_at IS NULL
-SQL, ['user' => $user->id, 'version' => $user->sessionVersion, 'hash' => $hash])->fetchColumn();
-        if ($exists === false) throw new ApiException(401, 'session_revoked', 'This sign-in is no longer active. Sign in again.');
+        $row = $this->query(<<<'SQL'
+SELECT revoked_at, revoked_reason, idle_expires_at <= clock_timestamp() AS idle FROM login_sessions
+WHERE user_id = :user AND session_version = :version AND binding_hash = :hash
+SQL, ['user' => $user->id, 'version' => $user->sessionVersion, 'hash' => $hash])->fetch();
+        if (is_array($row) && ($row['revoked_reason'] === 'idle' || ($row['revoked_at'] === null && self::truthy($row['idle'])))) {
+            throw new ApiException(401, 'authentication_required', 'Authentication is required.');
+        }
+        if (!is_array($row) || $row['revoked_at'] !== null) {
+            throw new ApiException(401, 'session_revoked', 'This sign-in is no longer active. Sign in again.');
+        }
     }
 
     /** @return list<array{id:string,current:bool,created_at:string,last_active_at:string,client_hint:string,device_label:?string}> */
@@ -120,6 +148,7 @@ SELECT l.id, date_trunc('minute', l.created_at) AS created_at,
         ORDER BY s.last_used_at DESC NULLS LAST, s.id DESC LIMIT 1) AS device_label
 FROM login_sessions l
 WHERE l.user_id = :user AND l.session_version = :version AND l.revoked_at IS NULL
+  AND l.idle_expires_at > clock_timestamp()
 ORDER BY (l.id = :current) DESC, l.last_seen_at DESC, l.id DESC
 SQL, ['user' => $actor->id, 'version' => $actor->sessionVersion, 'current' => $currentId])->fetchAll();
         return array_values(array_map(static fn (array $row): array => [
@@ -153,7 +182,7 @@ SQL, ['user' => $actor->id, 'version' => $actor->sessionVersion, 'current' => $c
                 if ($row['id'] === $currentId || ($target !== null && $row['id'] !== $target)) continue;
                 $found = true;
                 if ($row['revoked_at'] !== null) continue;
-                $this->retire($actor->id, (string) $row['id']);
+                $this->retire($actor->id, (string) $row['id'], 'revoked');
                 $count++;
             }
             if (!$found) throw new ApiException(404, 'session_not_found', 'This session was not found.');
@@ -173,7 +202,7 @@ SQL, ['user' => $actor->id, 'version' => $actor->sessionVersion, 'current' => $c
         $this->pdo->beginTransaction();
         try {
             $this->query('SELECT id FROM users WHERE id = :id FOR NO KEY UPDATE', ['id' => $userId]);
-            $this->retireBinding($userId, $id, $hash);
+            $this->retireBinding($userId, $id, $hash, 'signed_out');
             $this->pdo->commit();
         } catch (Throwable $exception) {
             if ($this->pdo->inTransaction()) $this->pdo->rollBack();
@@ -195,21 +224,116 @@ SQL, ['user' => $actor->id, 'version' => $actor->sessionVersion, 'current' => $c
         }
     }
 
-    private function retireBinding(int $userId, string $id, string $hash): void
+    /** @param 'replaced'|'signed_out' $reason */
+    private function retireBinding(int $userId, string $id, string $hash, string $reason): void
     {
         $row = $this->query('SELECT id FROM login_sessions WHERE id = :id AND user_id = :user AND binding_hash = :hash FOR UPDATE',
             ['id' => $id, 'user' => $userId, 'hash' => $hash])->fetchColumn();
-        if ($row !== false) $this->retire($userId, $id);
+        if ($row !== false) $this->retire($userId, $id, $reason);
     }
 
-    private function retire(int $userId, string $id): void
+    /**
+     * Retires a login and deletes its push subscriptions in the caller's transaction. A login
+     * keeps the first reason it was retired for.
+     *
+     * @param 'revoked'|'signed_out'|'replaced'|'evicted'|'idle' $reason
+     * @return int push subscriptions deleted
+     */
+    private function retire(int $userId, string $id, string $reason): int
     {
         $row = $this->query(<<<'SQL'
-UPDATE login_sessions SET revoked_at = COALESCE(revoked_at, clock_timestamp())
+UPDATE login_sessions
+SET revoked_reason = CASE WHEN revoked_at IS NULL THEN :reason ELSE revoked_reason END,
+    revoked_at = COALESCE(revoked_at, clock_timestamp())
 WHERE id = :id AND user_id = :user RETURNING binding_hash
-SQL, ['id' => $id, 'user' => $userId])->fetchColumn();
-        if (is_string($row)) $this->query('DELETE FROM push_subscriptions WHERE user_id = :user AND session_binding_hash = :hash',
-            ['user' => $userId, 'hash' => $row]);
+SQL, ['id' => $id, 'user' => $userId, 'reason' => $reason])->fetchColumn();
+        if (!is_string($row)) return 0;
+        return $this->query('DELETE FROM push_subscriptions WHERE user_id = :user AND session_binding_hash = :hash',
+            ['user' => $userId, 'hash' => $row])->rowCount();
+    }
+
+    /**
+     * Idle logins and the push subscriptions their retirement would delete, exactly as the sweep
+     * would decide: already expired (final), or expired once re-stamped with the current setting.
+     *
+     * @return array{idle_login_sessions:int,idle_login_push_subscriptions:int}
+     */
+    public function idleCounts(int $idleSeconds): array
+    {
+        $window = $idleSeconds + self::IDLE_GRACE_SECONDS;
+        $sessions = $this->query(<<<'SQL'
+SELECT COUNT(*) FROM login_sessions
+WHERE revoked_at IS NULL
+  AND (idle_expires_at <= clock_timestamp() OR last_seen_at + :window * interval '1 second' <= clock_timestamp())
+SQL, ['window' => $window])->fetchColumn();
+        $subscriptions = $this->query(<<<'SQL'
+SELECT COUNT(DISTINCT s.id) FROM push_subscriptions s
+JOIN login_sessions l ON l.user_id = s.user_id AND l.binding_hash = s.session_binding_hash
+WHERE l.revoked_at IS NULL
+  AND (l.idle_expires_at <= clock_timestamp() OR l.last_seen_at + :window * interval '1 second' <= clock_timestamp())
+SQL, ['window' => $window])->fetchColumn();
+        return ['idle_login_sessions' => (int) $sessions, 'idle_login_push_subscriptions' => (int) $subscriptions];
+    }
+
+    /**
+     * The maintenance sweep (#489): re-stamps the expiry of every login that hasn't expired yet with
+     * the current setting, then retires those past it with their push subscriptions. Expiry is final:
+     * a raised setting never revives a login that requests already refused. One transaction per
+     * account, locking the account before its logins, the order every other registry writer uses, so
+     * it never holds many account locks against bulk writers (lockdown sign-out, guest ending).
+     * Runs only once an operator has confirmed it (see MaintenanceCoordinator). It manages its own
+     * transactions: beginTransaction() refuses an outer one.
+     *
+     * @return array{idle_login_sessions:int,idle_login_push_subscriptions:int}
+     */
+    public function sweepIdle(int $idleSeconds): array
+    {
+        $window = $idleSeconds + self::IDLE_GRACE_SECONDS;
+        $retired = 0;
+        $subscriptions = 0;
+        $after = 0;
+        while (true) {
+            $accounts = array_map('intval', $this->query(<<<'SQL'
+SELECT DISTINCT user_id FROM login_sessions WHERE revoked_at IS NULL AND user_id > :after ORDER BY user_id LIMIT :limit
+SQL, ['after' => $after, 'limit' => self::SWEEP_BATCH])->fetchAll(PDO::FETCH_COLUMN));
+            if ($accounts === []) break;
+            foreach ($accounts as $account) {
+                $this->pdo->beginTransaction();
+                try {
+                    $this->query('SELECT id FROM users WHERE id = :id FOR NO KEY UPDATE', ['id' => $account]);
+                    $this->query('SELECT id FROM login_sessions WHERE user_id = :user ORDER BY id FOR UPDATE', ['user' => $account])->fetchAll();
+                    $this->query(<<<'SQL'
+UPDATE login_sessions SET idle_expires_at = last_seen_at + :window * interval '1 second'
+WHERE user_id = :user AND revoked_at IS NULL AND idle_expires_at > clock_timestamp()
+  AND idle_expires_at IS DISTINCT FROM last_seen_at + :same_window * interval '1 second'
+SQL, ['user' => $account, 'window' => $window, 'same_window' => $window]);
+                    $idle = $this->query(<<<'SQL'
+SELECT id FROM login_sessions WHERE user_id = :user AND revoked_at IS NULL AND idle_expires_at <= clock_timestamp() ORDER BY id
+SQL, ['user' => $account])->fetchAll(PDO::FETCH_COLUMN);
+                    foreach ($idle as $id) {
+                        $subscriptions += $this->retire($account, (string) $id, 'idle');
+                        $retired++;
+                    }
+                    $this->pdo->commit();
+                } catch (Throwable $exception) {
+                    if ($this->pdo->inTransaction()) $this->pdo->rollBack();
+                    throw $exception;
+                }
+            }
+            $after = $accounts[array_key_last($accounts)];
+        }
+        return ['idle_login_sessions' => $retired, 'idle_login_push_subscriptions' => $subscriptions];
+    }
+
+    /** The stamp for a login used now: SESSION_IDLE_DAYS plus the touch interval's grace. */
+    private static function idleWindowSeconds(): int
+    {
+        return SessionManager::idleSeconds() + self::IDLE_GRACE_SECONDS;
+    }
+
+    private static function truthy(mixed $value): bool
+    {
+        return $value === true || $value === 't' || $value === 1 || $value === '1';
     }
 
     /** @param array<string,mixed> $parameters */
