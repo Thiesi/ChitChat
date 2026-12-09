@@ -6,6 +6,22 @@ The project uses semantic versioning. Release-candidate versions are pre-release
 
 ## [Unreleased]
 
+## [3.23.0] - 2026-12-09
+
+Sign-ins unused for `SESSION_IDLE_DAYS` days end in ChitChat's own sign-in registry: they leave "Signed-in sessions", stop receiving push, and maintenance retires them with their push registrations. One forward-only migration (`0067`), no API changes, and nobody is signed out by the upgrade. On an existing installation the first sweep needs a one-time confirmation. See the [`v3.23.0` release notes](docs/releases/v3.23.0.md).
+
+### Fixed
+
+- "Signed-in sessions" listed sign-ins that had already ended, and their devices kept receiving push (#489, #493). Each sign-in now carries its own expiry (last use + `SESSION_IDLE_DAYS` + five minutes' grace), which requests, the list and push delivery enforce whether or not PHP has deleted its session. Its holder gets `401 authentication_required`, never `session_revoked`. Maintenance retires it and deletes its push subscriptions; a changed setting applies at the next use or maintenance run. The registry records why each sign-in ended
+
+### Added
+
+- `bin/maintenance-cleanup --confirm-idle-login-sweep`: the one-time, audited confirmation of the idle sweep on installations that existed before `v3.23.0`. Until then maintenance only reports `idle_login_sessions` and `idle_login_push_subscriptions`. A new installation starts confirmed
+
+### Documentation
+
+- `docs/operations/maintenance.md` gains "Idle sign-ins": the confirmation, dry-run first, and that cron must see the web pool's `SESSION_IDLE_DAYS`. `docs/api/signed-in-sessions.md`, `docs/api/web-push.md` and `INSTALL.md` (PHP sessions) describe the registry's rule. Known follow-up: #491
+
 ## [3.22.2] - 2026-12-09
 
 Members stay signed in: a sign-in ends after `SESSION_IDLE_DAYS` days unused (default 30), not after PHP's accidental 24 minutes. No database migrations, no API changes, one new optional setting, and nobody is signed out. See the [`v3.22.2` release notes](docs/releases/v3.22.2.md).
