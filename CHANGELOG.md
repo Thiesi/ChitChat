@@ -6,6 +6,22 @@ The project uses semantic versioning. Release-candidate versions are pre-release
 
 ## [Unreleased]
 
+## [3.22.2] - 2026-12-09
+
+Members stay signed in: a sign-in ends after `SESSION_IDLE_DAYS` days unused (default 30), not after PHP's accidental 24 minutes. No database migrations, no API changes, one new optional setting, and nobody is signed out. See the [`v3.22.2` release notes](docs/releases/v3.22.2.md).
+
+### Fixed
+
+- Members, and ChitChat for Android, were signed out after about 24 minutes without a request (#488, #490): ChitChat never set `session.gc_maxlifetime`, so php.ini's 1440-second default applied. ChitChat now sets it before every session starts. Any API request with the sign-in's cookie counts as use. Guests keep their own shorter limits
+
+### Added
+
+- `SESSION_IDLE_DAYS` (optional, default 30, accepted 1-365). If the host pins another `session.gc_maxlifetime` (for example with `php_admin_value`), ChitChat logs one line per request naming both values. `INSTALL.md` gains "PHP sessions": pinned pool values, external session cleaners, shared session directories, and monitors (use `/health.php` or `/ready.php`)
+
+### Documentation
+
+- `docs/api/signed-in-sessions.md` states the idle rule instead of "no member idle timeout". Known follow-ups: #489 (retire ended sign-ins from the list, with their push registrations) and #491 (no session for cookieless requests that don't need one)
+
 ## [3.22.1] - 2026-12-08
 
 The page footer on phones, and the installation theme card's wording. No database migrations, no configuration or API changes, and nobody is signed out. See the [`v3.22.1` release notes](docs/releases/v3.22.1.md).
