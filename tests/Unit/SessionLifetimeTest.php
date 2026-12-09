@@ -47,6 +47,16 @@ final class SessionLifetimeTest extends TestCase
         self::assertSame(365 * 86_400, $this->effectiveLifetimeAfterStart('365'));
     }
 
+    public function testAHostPinnedLifetimeIsReportedWithOnlyTheTwoValues(): void
+    {
+        self::assertNull(SessionManager::lifetimeMismatch('2592000', '2592000'));
+        $pinned = SessionManager::lifetimeMismatch('2592000', '1440');
+        self::assertIsString($pinned);
+        self::assertStringContainsString('session.gc_maxlifetime is 1440, not the 2592000 seconds SESSION_IDLE_DAYS', $pinned);
+        self::assertStringContainsString('php_admin_value', $pinned);
+        self::assertStringContainsString('is unavailable', (string) SessionManager::lifetimeMismatch('2592000', false));
+    }
+
     private function effectiveLifetimeAfterStart(?string $days): int
     {
         putenv($days === null ? 'SESSION_IDLE_DAYS' : 'SESSION_IDLE_DAYS=' . $days);

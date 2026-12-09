@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace ChitChat\Tests\Integration;
 
-use ChitChat\Config;
 use ChitChat\Tests\Support\PhpHttpFixture;
 use ChitChat\Tests\Support\TestScratch;
 use PHPUnit\Framework\TestCase;
@@ -17,6 +16,7 @@ use PHPUnit\Framework\TestCase;
 final class SessionGarbageCollectionHttpTest extends TestCase
 {
     private const DAY = 86_400;
+    private const SESSION_NAME = 'CHITCHATSESSID';
 
     public function testOnlySessionsUnusedForTheIdlePeriodAreCollectedAndAnyRequestWithTheCookieCounts(): void
     {
@@ -40,7 +40,9 @@ final class SessionGarbageCollectionHttpTest extends TestCase
             '-d', 'session.gc_divisor=1',
             '-d', 'display_errors=0',
             '-S', $address, '-t', dirname(__DIR__, 2) . '/public'],
-            [0 => ['pipe', 'r'], 1 => ['file', $log, 'a'], 2 => ['file', $log, 'a']], $pipes);
+            [0 => ['pipe', 'r'], 1 => ['file', $log, 'a'], 2 => ['file', $log, 'a']], $pipes, null,
+            // Explicit values win over any .env the child's bootstrap might load from this checkout.
+            ['SESSION_IDLE_DAYS' => '30', 'SESSION_NAME' => self::SESSION_NAME] + getenv());
         self::assertIsResource($process);
         fclose($pipes[0]);
         try {
@@ -48,7 +50,7 @@ final class SessionGarbageCollectionHttpTest extends TestCase
             // Without a cookie: a new session, and garbage collection runs at its start.
             [$status, $headers] = $this->post($address, null);
             self::assertSame(405, $status);
-            self::assertMatchesRegularExpression('/^Set-Cookie: ' . preg_quote(Config::fromEnvironment()->sessionName, '/') . '=/mi', $headers);
+            self::assertMatchesRegularExpression('/^Set-Cookie: ' . self::SESSION_NAME . '=/mi', $headers);
 
             clearstatcache();
             self::assertFileExists($hoursOld, 'php.ini\'s 1440 s applied: a two-hour-old session was collected.');
@@ -83,7 +85,7 @@ final class SessionGarbageCollectionHttpTest extends TestCase
     private function post(string $address, ?string $sessionFile): array
     {
         $cookie = $sessionFile === null ? ''
-            : 'Cookie: ' . Config::fromEnvironment()->sessionName . '=' . substr($sessionFile, strlen('sess_')) . "\r\n";
+            : 'Cookie: ' . self::SESSION_NAME . '=' . substr($sessionFile, strlen('sess_')) . "\r\n";
         $context = stream_context_create(['http' => [
             'method' => 'POST', 'header' => $cookie . "Content-Type: application/json\r\n",
             'content' => '{}', 'ignore_errors' => true, 'timeout' => 10,

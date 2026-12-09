@@ -22,12 +22,13 @@ HTTP counts as activity. Last activity is written at most every five minutes and
 displayed to minute precision; push workers do not touch it.
 
 A sign-in unused for `SESSION_IDLE_DAYS` days (default 30, accepted 1-365) ends.
-Any request with its cookie counts as use, even one that fails, because every API
-request opens the PHP session and PHP then renews it. The installation's PHP sets
-the precise moment: its session garbage collection deletes a session some time
-after the period ([INSTALL.md, PHP sessions](../../INSTALL.md#php-sessions)).
-After that, session.php answers `user: null` and the client signs in again. An
-ended login stays in this list until it is revoked
+Any API request with its cookie counts as use, even one that fails: API requests
+open the PHP session, and PHP then renews it. Page loads, health checks and static
+files don't open the session. The installation's PHP sets the precise moment: its
+session garbage collection deletes a session some time after the period
+([INSTALL.md, PHP sessions](../../INSTALL.md#php-sessions)). After that,
+session.php answers `user: null` and the client signs in again. An ended login
+stays in this list until it is revoked
 ([#489](https://github.com/Thiesi/ChitChat/issues/489)). Guests keep their own
 shorter idle and maximum lifetimes ([guest access](guest-access.md)).
 

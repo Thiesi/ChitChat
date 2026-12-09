@@ -12,6 +12,26 @@ final class SessionManager
     private const STEP_UP_METHODS = ['password', 'passkey', 'totp', 'recovery_code', 'google', 'twitch', 'networkxxiii'];
     private const MFA_FLOWS = ['login', 'restore'];
 
+    /** At most one log line per request when the host pins another lifetime. */
+    private static bool $lifetimeMismatchLogged = false;
+
+    /**
+     * A pool's php_admin_value pin can't be overridden by ini_set(). The message names only
+     * the two values, never session data.
+     */
+    public static function lifetimeMismatch(string $configured, string|false $effective): ?string
+    {
+        if ($effective === $configured) {
+            return null;
+        }
+        return sprintf(
+            'ChitChat: session.gc_maxlifetime is %s, not the %s seconds SESSION_IDLE_DAYS asks for; '
+            . 'the host pins it (php_admin_value?). See INSTALL.md, PHP sessions.',
+            $effective === false ? 'unavailable' : $effective,
+            $configured,
+        );
+    }
+
     public static function start(Config $config): void
     {
         if (session_status() === PHP_SESSION_ACTIVE) {
@@ -23,9 +43,15 @@ final class SessionManager
         ini_set('session.cookie_httponly', '1');
         ini_set('session.cookie_secure', $config->sessionCookieSecure ? '1' : '0');
         ini_set('session.cookie_samesite', $config->sessionCookieSameSite);
-        // php.ini's default (1440 s) would be an accidental 24-minute idle timeout (#488).
-        // The files handler touches a session on every request that sends its cookie.
-        ini_set('session.gc_maxlifetime', (string) ($config->sessionIdleDays * 86_400));
+        // php.ini's default (1440 s) would be an accidental 24-minute idle timeout (#488). A request that
+        // opens the session (API requests; not page loads, health or static files) renews one with data.
+        $lifetime = (string) ($config->sessionIdleDays * 86_400);
+        ini_set('session.gc_maxlifetime', $lifetime);
+        $mismatch = self::lifetimeMismatch($lifetime, ini_get('session.gc_maxlifetime'));
+        if ($mismatch !== null && !self::$lifetimeMismatchLogged) {
+            self::$lifetimeMismatchLogged = true;
+            error_log($mismatch);
+        }
         session_set_cookie_params([
             'lifetime' => 0,
             'path' => '/',
