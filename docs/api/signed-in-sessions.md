@@ -19,8 +19,18 @@ Current comes first; others sort by last activity then ID descending. Only activ
 logins for this account/version appear. These are server-issued logins, **not
 online devices or proof a client still holds a cookie**. Authenticated background
 HTTP counts as activity. Last activity is written at most every five minutes and
-displayed to minute precision; push workers do not touch it. No new member idle
-timeout is introduced. Existing guest idle and maximum lifetimes still apply.
+displayed to minute precision; push workers do not touch it.
+
+A sign-in unused for `SESSION_IDLE_DAYS` days (default 30, accepted 1-365) ends.
+Any API request with its cookie counts as use, even one that fails: API requests
+open the PHP session, and PHP then renews it. Page loads, health checks and static
+files don't open the session. The installation's PHP sets the precise moment: its
+session garbage collection deletes a session some time after the period
+([INSTALL.md, PHP sessions](../../INSTALL.md#php-sessions)). After that,
+session.php answers `user: null` and the client signs in again. An ended login
+stays in this list until it is revoked
+([#489](https://github.com/Thiesi/ChitChat/issues/489)). Guests keep their own
+shorter idle and maximum lifetimes ([guest access](guest-access.md)).
 
 The hint classifies a bounded User-Agent into a conservative client/OS label.
 The registry stores no raw User-Agent, IP or location. A validated device label
