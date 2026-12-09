@@ -42,7 +42,6 @@ final class MaintenanceCoordinator
 
         try {
             $result = $this->cleanup->run($dryRun);
-            $result += $this->idleLogins($dryRun, $confirmIdleLoginSweep);
             $result['account_closures_finalized'] = $dryRun
                 ? $this->closures->dueCount()
                 : $this->closures->finalizeDue();
@@ -52,6 +51,8 @@ final class MaintenanceCoordinator
             $result['expired_sse_connections'] = $this->expiredSseConnections($dryRun);
             $result['expired_totp_enrollments'] = (new \ChitChat\Auth\Totp\TotpRepository($this->pdo))->cleanupExpired($dryRun);
             $result += (new \ChitChat\Auth\NativeAuth\NativeAuthRepository($this->pdo))->cleanup($dryRun);
+            // Last of the cleanup steps, so a failure here can't skip closures, guests or the other cleanups.
+            $result += $this->idleLogins($dryRun, $confirmIdleLoginSweep);
             $result['maintenance_run_rows'] = $this->oldMaintenanceRuns($dryRun, $runId);
             $durationMs = self::durationMs($started);
             $fileFailures = (int) ($result['file_removal_failures'] ?? 0);

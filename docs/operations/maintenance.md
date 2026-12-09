@@ -50,14 +50,18 @@ Operational maintenance-run rows are kept for 400 days. This small operational l
 
 ## Idle sign-ins
 
-A sign-in unused for `SESSION_IDLE_DAYS` days (default 30) ends in the sign-in registry ([signed-in sessions](../api/signed-in-sessions.md)). From that moment requests, the session list and push delivery treat it as ended. The maintenance command then retires it in the registry and deletes its push subscriptions. Each run first re-stamps every active sign-in's expiry with the current `SESSION_IDLE_DAYS`, so a changed setting applies to every sign-in at the next run. It then retires those past their expiry, in short transactions of up to 100 accounts.
+A sign-in unused for `SESSION_IDLE_DAYS` days (default 30) ends in the sign-in registry ([signed-in sessions](../api/signed-in-sessions.md)). From that moment requests, the session list and push delivery treat it as ended. The maintenance command then retires it in the registry and deletes its push subscriptions. Each run first re-stamps the expiry of every sign-in that hasn't expired yet with the current `SESSION_IDLE_DAYS`, so a changed setting applies to every sign-in at the next run. Expiry is final: raising the setting never revives a sign-in that has already ended. It then retires those past their expiry, one account per transaction.
+
+The scheduled command must see the same `SESSION_IDLE_DAYS` as the web server's PHP pool, because the sweep re-stamps with the value the command itself reads. If cron runs with a different environment or `.env`, the two disagree, and each sign-in's expiry flips between them.
 
 The result fields:
 - `idle_login_sessions`: sign-ins retired, or due in a dry run;
 - `idle_login_push_subscriptions`: the push subscriptions deleted with them, or due in a dry run;
 - `idle_login_sweep_confirmed`: whether the sweep runs at all.
 
-**The sweep needs a one-time confirmation on an installation that existed before `v3.23.0`.** Its first run retires every sign-in that has had no signed-in request for longer than the period, and deletes their push subscriptions. Those sign-ins already stopped working, but their devices still received notifications. Until it's confirmed, every run, scheduled or not, only reports the two counts and changes nothing. Confirm it once:
+**The sweep needs a one-time confirmation on an installation that existed before `v3.23.0`.** The upgrade gives every existing sign-in an expiry of 365 days after its last use, the setting's maximum, so the upgrade itself ends nobody's sign-in. A sign-in gets the real period at its next use or at the first confirmed sweep. The first confirmed run therefore retires every sign-in that has had no signed-in request for longer than `SESSION_IDLE_DAYS`, and deletes their push subscriptions. Many of those already stopped working when PHP deleted their sessions, but their devices still received notifications. Those whose PHP session survived could still be used until then.
+
+Until it's confirmed, every run, scheduled or not, only reports the two counts and changes nothing, not even the expiries. Existing sign-ins keep the 365-day expiry until their next use. Sign-ins that do expire meanwhile are inert: they can't be used, aren't listed, and get no push. They stay bounded, because the 50-sign-in limit per account still counts them and retires the least recently used first. Maintenance prunes retired ones after seven days, as before. Confirm it once:
 
 ```sh
 composer maintenance:dry-run          # read idle_login_sessions and idle_login_push_subscriptions

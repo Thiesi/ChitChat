@@ -14,7 +14,6 @@ UPDATE login_sessions SET idle_expires_at = last_seen_at + interval '365 days 5 
 ALTER TABLE login_sessions
     ALTER COLUMN idle_expires_at SET DEFAULT clock_timestamp() + interval '30 days 5 minutes',
     ALTER COLUMN idle_expires_at SET NOT NULL;
-CREATE INDEX login_sessions_active_idle ON login_sessions(idle_expires_at) WHERE revoked_at IS NULL;
 
 -- Why a login ended. NULL on rows retired before this migration means the old behaviour
 -- (session_revoked). Only 'idle' changes what a holder is told: authentication_required, never

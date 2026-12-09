@@ -76,18 +76,25 @@ final class LoginIdleExpiryTest extends DatabaseTestCase
         self::assertEqualsWithDelta(7 * 86_400 + LoginSessionRepository::IDLE_GRACE_SECONDS, $this->stampSeconds($week), 5);
     }
 
-    public function testExpiredLoginsLeaveTheListAndNeitherCountTowardsNorAreEvictedByTheCap(): void
+    public function testExpiredLoginsLeaveTheListButStillCountTowardsTheCapAndAreEvictedFirst(): void
     {
         $expired = $this->signIn();
         $this->expire($expired);
-        for ($i = 0; $i < LoginSessionRepository::MAXIMUM_SESSIONS; $i++) $last = $this->signIn();
+        for ($i = 1; $i < LoginSessionRepository::MAXIMUM_SESSIONS; $i++) $last = $this->signIn();
 
+        // 49 live logins are listed; the expired one isn't, but it is still one of the 50.
         $listed = $this->logins->list($this->member, $last->id);
-        self::assertCount(LoginSessionRepository::MAXIMUM_SESSIONS, $listed);
+        self::assertCount(LoginSessionRepository::MAXIMUM_SESSIONS - 1, $listed);
         self::assertNotContains($expired->id, array_column($listed, 'id'));
-        // 50 live logins fit; the expired one was neither counted nor evicted (the sweep retires it).
         self::assertNull($this->column('revoked_at', $expired));
-        self::assertSame(0, (int) $this->pdo->query('SELECT COUNT(*) FROM login_sessions WHERE revoked_at IS NOT NULL')->fetchColumn());
+
+        // The 51st sign-in evicts it first (least recently used), even unconfirmed: the registry stays
+        // bounded. It is recorded as idle, so its holder is still told to sign in.
+        $newest = $this->signIn();
+        self::assertSame('idle', $this->column('revoked_reason', $expired));
+        self::assertSame('authentication_required', $this->reason($expired));
+        self::assertSame(1, (int) $this->pdo->query('SELECT COUNT(*) FROM login_sessions WHERE revoked_at IS NOT NULL')->fetchColumn());
+        self::assertCount(LoginSessionRepository::MAXIMUM_SESSIONS, $this->logins->list($this->member, $newest->id));
     }
 
     public function testEveryRetirementRecordsItsFirstReasonAndOnlyIdleSaysAuthenticationRequired(): void

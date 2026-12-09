@@ -22,7 +22,7 @@ final readonly class LoginSessionRepository
      */
     public const IDLE_GRACE_SECONDS = 300;
 
-    /** Accounts per maintenance-sweep transaction; each account is locked before its logins. */
+    /** Accounts the sweep reads per query; each account then gets a transaction of its own. */
     private const SWEEP_BATCH = 100;
 
     public function __construct(private PDO $pdo) {}
@@ -47,13 +47,16 @@ final readonly class LoginSessionRepository
             if ($old !== null) {
                 $this->retireBinding($old['user_id'], $old['id'], $old['hash'], 'replaced');
             }
-            // Idle-expired logins neither count towards the cap nor are evicted: the sweep retires them.
+            // Every unrevoked login counts, idle-expired ones too, and the least recently used go first,
+            // as before #489. That keeps the registry bounded on an installation whose idle sweep
+            // was never confirmed: expired logins are inert, and the cap still evicts them. An evicted
+            // login that had already expired is recorded as idle, so its holder is told to sign in.
             $rows = $this->query(<<<'SQL'
-SELECT id FROM login_sessions WHERE user_id = :user AND session_version = :version AND revoked_at IS NULL
-  AND idle_expires_at > clock_timestamp()
+SELECT id, idle_expires_at <= clock_timestamp() AS idle FROM login_sessions
+WHERE user_id = :user AND session_version = :version AND revoked_at IS NULL
 ORDER BY last_seen_at DESC, id DESC OFFSET :keep
-SQL, ['user' => $user->id, 'version' => $user->sessionVersion, 'keep' => self::MAXIMUM_SESSIONS - 1])->fetchAll(PDO::FETCH_COLUMN);
-            foreach ($rows as $id) $this->retire($user->id, (string) $id, 'evicted');
+SQL, ['user' => $user->id, 'version' => $user->sessionVersion, 'keep' => self::MAXIMUM_SESSIONS - 1])->fetchAll(PDO::FETCH_ASSOC);
+            foreach ($rows as $row) $this->retire($user->id, (string) $row['id'], self::truthy($row['idle']) ? 'idle' : 'evicted');
             $issued = new IssuedLogin(Base64Url::encode(random_bytes(32)), $user->id, $user->sessionVersion, bin2hex(random_bytes(32)));
             $this->query(<<<'SQL'
 INSERT INTO login_sessions (id, user_id, session_version, binding_hash, client_hint, idle_expires_at)
@@ -250,8 +253,8 @@ SQL, ['id' => $id, 'user' => $userId, 'reason' => $reason])->fetchColumn();
     }
 
     /**
-     * Idle logins and the push subscriptions their retirement would delete, measured with the
-     * current setting, exactly as the sweep would re-stamp and retire them.
+     * Idle logins and the push subscriptions their retirement would delete, exactly as the sweep
+     * would decide: already expired (final), or expired once re-stamped with the current setting.
      *
      * @return array{idle_login_sessions:int,idle_login_push_subscriptions:int}
      */
@@ -260,22 +263,26 @@ SQL, ['id' => $id, 'user' => $userId, 'reason' => $reason])->fetchColumn();
         $window = $idleSeconds + self::IDLE_GRACE_SECONDS;
         $sessions = $this->query(<<<'SQL'
 SELECT COUNT(*) FROM login_sessions
-WHERE revoked_at IS NULL AND last_seen_at + :window * interval '1 second' <= clock_timestamp()
+WHERE revoked_at IS NULL
+  AND (idle_expires_at <= clock_timestamp() OR last_seen_at + :window * interval '1 second' <= clock_timestamp())
 SQL, ['window' => $window])->fetchColumn();
         $subscriptions = $this->query(<<<'SQL'
 SELECT COUNT(DISTINCT s.id) FROM push_subscriptions s
 JOIN login_sessions l ON l.user_id = s.user_id AND l.binding_hash = s.session_binding_hash
-WHERE l.revoked_at IS NULL AND l.last_seen_at + :window * interval '1 second' <= clock_timestamp()
+WHERE l.revoked_at IS NULL
+  AND (l.idle_expires_at <= clock_timestamp() OR l.last_seen_at + :window * interval '1 second' <= clock_timestamp())
 SQL, ['window' => $window])->fetchColumn();
         return ['idle_login_sessions' => (int) $sessions, 'idle_login_push_subscriptions' => (int) $subscriptions];
     }
 
     /**
-     * The maintenance sweep (#489): re-stamps every active login's expiry with the current setting,
-     * then retires those past it with their push subscriptions. Short transactions of up to
-     * SWEEP_BATCH accounts, each locking accounts in id order before their logins, the order every
-     * other registry writer uses. Runs only once an operator has confirmed it (see MaintenanceCoordinator).
-     * It manages its own transactions: beginTransaction() refuses an outer one.
+     * The maintenance sweep (#489): re-stamps the expiry of every login that hasn't expired yet with
+     * the current setting, then retires those past it with their push subscriptions. Expiry is final:
+     * a raised setting never revives a login that requests already refused. One transaction per
+     * account, locking the account before its logins, the order every other registry writer uses, so
+     * it never holds many account locks against bulk writers (lockdown sign-out, guest ending).
+     * Runs only once an operator has confirmed it (see MaintenanceCoordinator). It manages its own
+     * transactions: beginTransaction() refuses an outer one.
      *
      * @return array{idle_login_sessions:int,idle_login_push_subscriptions:int}
      */
@@ -290,14 +297,14 @@ SQL, ['window' => $window])->fetchColumn();
 SELECT DISTINCT user_id FROM login_sessions WHERE revoked_at IS NULL AND user_id > :after ORDER BY user_id LIMIT :limit
 SQL, ['after' => $after, 'limit' => self::SWEEP_BATCH])->fetchAll(PDO::FETCH_COLUMN));
             if ($accounts === []) break;
-            $this->pdo->beginTransaction();
-            try {
-                foreach ($accounts as $account) {
+            foreach ($accounts as $account) {
+                $this->pdo->beginTransaction();
+                try {
                     $this->query('SELECT id FROM users WHERE id = :id FOR NO KEY UPDATE', ['id' => $account]);
                     $this->query('SELECT id FROM login_sessions WHERE user_id = :user ORDER BY id FOR UPDATE', ['user' => $account])->fetchAll();
                     $this->query(<<<'SQL'
 UPDATE login_sessions SET idle_expires_at = last_seen_at + :window * interval '1 second'
-WHERE user_id = :user AND revoked_at IS NULL
+WHERE user_id = :user AND revoked_at IS NULL AND idle_expires_at > clock_timestamp()
   AND idle_expires_at IS DISTINCT FROM last_seen_at + :same_window * interval '1 second'
 SQL, ['user' => $account, 'window' => $window, 'same_window' => $window]);
                     $idle = $this->query(<<<'SQL'
@@ -307,11 +314,11 @@ SQL, ['user' => $account])->fetchAll(PDO::FETCH_COLUMN);
                         $subscriptions += $this->retire($account, (string) $id, 'idle');
                         $retired++;
                     }
+                    $this->pdo->commit();
+                } catch (Throwable $exception) {
+                    if ($this->pdo->inTransaction()) $this->pdo->rollBack();
+                    throw $exception;
                 }
-                $this->pdo->commit();
-            } catch (Throwable $exception) {
-                if ($this->pdo->inTransaction()) $this->pdo->rollBack();
-                throw $exception;
             }
             $after = $accounts[array_key_last($accounts)];
         }

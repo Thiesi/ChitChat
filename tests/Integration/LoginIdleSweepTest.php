@@ -92,6 +92,61 @@ final class LoginIdleSweepTest extends DatabaseTestCase
         self::assertSame(3, (new LoginSessionRepository($this->pdo))->prune());
     }
 
+    public function testRaisingTheSettingNeverRevivesALoginThatHadAlreadyExpired(): void
+    {
+        // Refused at request time under the old setting (or the deploy-window default) ...
+        $expired = $this->login('expired');
+        $this->age($expired, '40 days', '-1 minute');
+        $live = $this->login('live');
+        $this->age($live, '40 days', '1 day');
+        $year = $this->configWith(['sessionIdleDays' => 365]);
+        // ... stays expired when the setting is raised: counted, retired, never re-stamped.
+        self::assertSame(1, $this->idlePart((new MaintenanceCoordinator($this->pdo, $year))->run(true))['idle_login_sessions']);
+        self::assertSame(1, $this->idlePart((new MaintenanceCoordinator($this->pdo, $year))->run(false))['idle_login_sessions']);
+        self::assertSame('idle', $this->column('revoked_reason', $expired));
+        self::assertNull($this->column('revoked_at', $live));
+        self::assertEqualsWithDelta(365 * 86_400 + LoginSessionRepository::IDLE_GRACE_SECONDS, $this->stampSeconds($live), 1);
+    }
+
+    public function testTheMigrationBackfillsExistingLoginsAndConfirmsOnlyAFreshInstallation(): void
+    {
+        $revoked = $this->login('revoked');
+        $old = $this->login('old', subscribe: true);
+        $this->pdo->exec("UPDATE login_sessions SET last_seen_at = clock_timestamp() - interval '200 days' WHERE binding_hash = '{$old}'");
+        $this->pdo->exec("UPDATE login_sessions SET revoked_at = clock_timestamp() WHERE binding_hash = '{$revoked}'");
+
+        // Before 0067 on an installation with logins: nothing is confirmed, every login gets
+        // last use + 365 days + grace, no reason is invented, and nothing is retired or deleted.
+        $this->replayMigration(function (): void {
+            self::assertNull($this->pdo->query('SELECT idle_login_sweep_confirmed_at FROM system_settings WHERE id = 1')->fetchColumn());
+            self::assertSame(0, (int) $this->pdo->query("SELECT COUNT(*) FROM login_sessions
+                WHERE idle_expires_at <> last_seen_at + interval '365 days 5 minutes' OR revoked_reason IS NOT NULL")->fetchColumn());
+            self::assertSame(1, (int) $this->pdo->query('SELECT COUNT(*) FROM login_sessions WHERE revoked_at IS NOT NULL')->fetchColumn());
+            self::assertSame(1, $this->subscriptions());
+        });
+
+        // A fresh installation (no logins at all) starts confirmed.
+        $this->pdo->exec('DELETE FROM login_sessions');
+        $this->replayMigration(function (): void {
+            self::assertNotFalse($this->pdo->query('SELECT 1 FROM system_settings WHERE id = 1 AND idle_login_sweep_confirmed_at IS NOT NULL')->fetchColumn());
+        });
+    }
+
+    public function testTheCommandRefusesToConfirmTheSweepInADryRun(): void
+    {
+        $process = proc_open([PHP_BINARY, dirname(__DIR__, 2) . '/bin/maintenance-cleanup', '--dry-run', '--confirm-idle-login-sweep'],
+            [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, dirname(__DIR__, 2), getenv());
+        self::assertIsResource($process);
+        fclose($pipes[0]);
+        $out = (string) stream_get_contents($pipes[1]);
+        $error = (string) stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        self::assertSame(2, proc_close($process), $error);
+        self::assertSame('', $out);
+        self::assertStringContainsString('cannot be combined with --dry-run', $error);
+    }
+
     public function testAnotherAccountsSweepNeverTouchesALiveLoginOrAnEarlierReason(): void
     {
         $other = (new AuthService($this->pdo, $this->config))->register('Other', 'different secure passphrase', '127.0.0.2');
@@ -102,6 +157,23 @@ final class LoginIdleSweepTest extends DatabaseTestCase
         self::assertSame(0, $this->idlePart($this->maintenance()->run(false))['idle_login_sessions']);
         self::assertSame('revoked', $this->column('revoked_reason', $revoked));
         self::assertNull($this->column('revoked_at', $otherLive));
+    }
+
+    /**
+     * Undoes 0067 inside a transaction, runs it again on the current rows, checks, and rolls back.
+     * (The suite runs on a migrated database; DDL is transactional in PostgreSQL.)
+     */
+    private function replayMigration(callable $check): void
+    {
+        $this->pdo->beginTransaction();
+        try {
+            $this->pdo->exec('ALTER TABLE login_sessions DROP COLUMN idle_expires_at, DROP COLUMN revoked_reason');
+            $this->pdo->exec('ALTER TABLE system_settings DROP COLUMN idle_login_sweep_confirmed_at');
+            $this->pdo->exec((string) file_get_contents(dirname(__DIR__, 2) . '/migrations/0067_login_idle_expiry.sql'));
+            $check();
+        } finally {
+            $this->pdo->rollBack();
+        }
     }
 
     private function maintenance(): MaintenanceCoordinator

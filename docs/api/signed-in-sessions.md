@@ -85,8 +85,8 @@ rotation and native step-up/picture/link retain it; a genuine new login retires
 the replaced browser login. Authenticated native handoffs record/recheck the
 originating login under the account lock before effects.
 
-At most 50 active logins/account are retained. A new proven login retires the
-least recently used when necessary. Password/version changes, account closure,
+At most 50 unretired logins/account are retained, idle-expired ones included.
+A new proven login retires the least recently used when necessary. Password/version changes, account closure,
 guest ending and MFA disable invalidate the corresponding logins and push.
 Maintenance prunes retired metadata after seven days. Export includes safe
 public metadata only, excluding private bindings.

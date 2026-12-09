@@ -368,6 +368,25 @@ final class PushDeliveryTest extends DatabaseTestCase
         self::assertSame($live, (int) $fresh->calls[0]['subscription']['id']);
     }
 
+    public function testThePreSendRecheckRefusesALoginThatIdledOutAfterTheClaim(): void
+    {
+        $member = $this->member('Member');
+        $subscription = $this->subscribeAs($member, 'phone', 'phone-login');
+        $this->notice($member);
+        $queue = new PushDeliveryQueue($this->pdo);
+        $queue->materialize(10, $this->now, fn (PushNotification $notification): ?string => null);
+        $claim = $queue->claim($this->now);
+        self::assertNotNull($claim);
+        $prepared = $queue->prepare($claim, $this->now, fn (PushNotification $notification): ?string => null);
+        self::assertNotNull($prepared);
+        self::assertSame($subscription, (int) $prepared['claim']->subscription['id']);
+        self::assertTrue($queue->registrationIsCurrent($prepared['claim']));
+
+        // The login idles out between the claim and the send (#489).
+        $this->expireLoginOf($subscription);
+        self::assertFalse($queue->registrationIsCurrent($prepared['claim']));
+    }
+
     private function subscribeAs(AuthenticatedUser $member, string $suffix, string $loginSeed): int
     {
         (PushFixtures::subscriptions($this->pdo))->subscribe($member, 'https://push.example/' . $suffix, PushFixtures::key(),
