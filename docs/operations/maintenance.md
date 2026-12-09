@@ -33,9 +33,10 @@ The command:
 7. commits database content cleanup;
 8. removes attachment files whose database records were deleted;
 9. removes opaque attachment files that are not referenced in PostgreSQL and are older than the configured orphan grace period;
-10. finalizes due account closures by tombstoning profile credentials and releasing original usernames;
-11. writes the relevant maintenance and account-lifecycle audits;
-12. records success or failure, duration, and the JSON result in `maintenance_runs`.
+10. once confirmed, retires sign-ins unused for `SESSION_IDLE_DAYS` days and deletes their push subscriptions (see [Idle sign-ins](#idle-sign-ins));
+11. finalizes due account closures by tombstoning profile credentials and releasing original usernames;
+12. writes the relevant maintenance and account-lifecycle audits;
+13. records success or failure, duration, and the JSON result in `maintenance_runs`.
 
 The result field `account_closures_finalized` is a count. In dry-run mode it reports closures currently due; in destructive mode it reports closures finalized during that invocation.
 
@@ -46,6 +47,24 @@ Database deletion occurs before physical file removal. A file-removal failure th
 The command exits with status `3` when one or more files could not be removed. Database cleanup and account finalization may still have succeeded; inspect the JSON report, `/admin-status.php`, and filesystem permissions before rerunning.
 
 Operational maintenance-run rows are kept for 400 days. This small operational ledger is separate from the configurable audit retention policy.
+
+## Idle sign-ins
+
+A sign-in unused for `SESSION_IDLE_DAYS` days (default 30) ends in the sign-in registry ([signed-in sessions](../api/signed-in-sessions.md)). From that moment requests, the session list and push delivery treat it as ended. The maintenance command then retires it in the registry and deletes its push subscriptions. Each run first re-stamps every active sign-in's expiry with the current `SESSION_IDLE_DAYS`, so a changed setting applies to every sign-in at the next run. It then retires those past their expiry, in short transactions of up to 100 accounts.
+
+The result fields:
+- `idle_login_sessions`: sign-ins retired, or due in a dry run;
+- `idle_login_push_subscriptions`: the push subscriptions deleted with them, or due in a dry run;
+- `idle_login_sweep_confirmed`: whether the sweep runs at all.
+
+**The sweep needs a one-time confirmation on an installation that existed before `v3.23.0`.** Its first run retires every sign-in that has had no signed-in request for longer than the period, and deletes their push subscriptions. Those sign-ins already stopped working, but their devices still received notifications. Until it's confirmed, every run, scheduled or not, only reports the two counts and changes nothing. Confirm it once:
+
+```sh
+composer maintenance:dry-run          # read idle_login_sessions and idle_login_push_subscriptions
+php bin/maintenance-cleanup --confirm-idle-login-sweep
+```
+
+The confirming run records the confirmation, with the counts it was given for, as the audit entry `maintenance.idle_login_sweep_confirmed`, and then sweeps. Every later run, including the scheduled one, sweeps by itself. Confirming again changes nothing. `--confirm-idle-login-sweep` cannot be combined with `--dry-run`. A new installation starts confirmed, because it has nothing to delete.
 
 ## Moderation-report evidence
 

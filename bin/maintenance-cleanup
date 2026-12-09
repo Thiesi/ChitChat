@@ -14,17 +14,24 @@ if (PHP_SAPI !== 'cli') {
 /** @var ChitChat\Config $config */
 $config = require dirname(__DIR__) . '/bootstrap/app.php';
 $arguments = array_slice($argv, 1);
-$unknown = array_values(array_diff($arguments, ['--dry-run']));
+$usage = "Usage: php bin/maintenance-cleanup [--dry-run | --confirm-idle-login-sweep]\n";
+$unknown = array_values(array_diff($arguments, ['--dry-run', '--confirm-idle-login-sweep']));
 if ($unknown !== []) {
     fwrite(STDERR, 'Unknown option: ' . $unknown[0] . "\n");
-    fwrite(STDERR, "Usage: php bin/maintenance-cleanup [--dry-run]\n");
+    fwrite(STDERR, $usage);
+    exit(2);
+}
+$dryRun = in_array('--dry-run', $arguments, true);
+// The one-time confirmation of the idle-login sweep (#489); see docs/operations/maintenance.md.
+$confirmIdleLoginSweep = in_array('--confirm-idle-login-sweep', $arguments, true);
+if ($dryRun && $confirmIdleLoginSweep) {
+    fwrite(STDERR, "--confirm-idle-login-sweep runs the real sweep and cannot be combined with --dry-run.\n");
+    fwrite(STDERR, $usage);
     exit(2);
 }
 
 try {
-    $result = (new MaintenanceCoordinator(Database::connect($config), $config))->run(
-        in_array('--dry-run', $arguments, true),
-    );
+    $result = (new MaintenanceCoordinator(Database::connect($config), $config))->run($dryRun, $confirmIdleLoginSweep);
     fwrite(STDOUT, json_encode($result, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT) . "\n");
     exit((int) ($result['file_removal_failures'] ?? 0) === 0 ? 0 : 3);
 } catch (Throwable $exception) {

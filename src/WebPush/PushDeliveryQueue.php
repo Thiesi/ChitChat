@@ -110,7 +110,8 @@ WHERE user_id = :user AND generation_started_at <= :created
  AND session_version = (SELECT session_version FROM users WHERE id = push_subscriptions.user_id)
  AND EXISTS (SELECT 1 FROM login_sessions l WHERE l.user_id = push_subscriptions.user_id
     AND l.session_version = push_subscriptions.session_version
-    AND l.binding_hash = push_subscriptions.session_binding_hash AND l.revoked_at IS NULL) ORDER BY id
+    AND l.binding_hash = push_subscriptions.session_binding_hash AND l.revoked_at IS NULL
+    AND l.idle_expires_at > clock_timestamp()) ORDER BY id
 SQL, ['user' => $notification->userId, 'created' => self::time($sources[0]->createdAt)])->fetchAll();
                     if ($subscriptions === []) {
                         $reason = 'no_subscriptions';
@@ -262,7 +263,7 @@ SELECT d.id, d.subscription_fingerprint, d.attempts,
 FROM push_deliveries d LEFT JOIN push_subscriptions s ON s.id = d.subscription_id
  AND s.session_version = (SELECT session_version FROM users WHERE id = s.user_id)
  AND EXISTS (SELECT 1 FROM login_sessions l WHERE l.user_id = s.user_id AND l.session_version = s.session_version
-    AND l.binding_hash = s.session_binding_hash AND l.revoked_at IS NULL)
+    AND l.binding_hash = s.session_binding_hash AND l.revoked_at IS NULL AND l.idle_expires_at > clock_timestamp())
 WHERE d.job_id = :job AND d.state = 'pending'
   AND (d.next_attempt_at <= :due OR :expired::timestamptz >= :deadline::timestamptz)
 ORDER BY d.id LIMIT 1
@@ -442,7 +443,7 @@ SQL, ['age_now' => self::time($now), 'due_now' => self::time($now)])->fetch();
 SELECT s.* FROM push_subscriptions s JOIN users u ON u.id = s.user_id
 WHERE s.id = :id AND s.session_version = u.session_version
  AND EXISTS (SELECT 1 FROM login_sessions l WHERE l.user_id = s.user_id AND l.session_version = s.session_version
-    AND l.binding_hash = s.session_binding_hash AND l.revoked_at IS NULL)
+    AND l.binding_hash = s.session_binding_hash AND l.revoked_at IS NULL AND l.idle_expires_at > clock_timestamp())
 SQL, ['id' => $claim->subscription['id']])->fetch();
         return is_array($row) && hash_equals($claim->fingerprint, self::fingerprint(self::subscription($row)));
     }
