@@ -469,18 +469,24 @@ final class OidcServiceTest extends DatabaseTestCase
         $oidc->complete(['state' => $this->authorize('step_up', $member, $oidc, 'networkxxiii')['state'], 'code' => 'c'], '127.0.0.2');
         self::assertTrue($trust->state($member->id)['provider']);
 
-        // Without access, nothing is synced: the round trip is refused first.
+        // Without access the round trip is refused, but its fresh answer still clears the upload
+        // trust, even when the token lists the upload grant: no access, no uploads. Only ever clears.
         $this->provider->extraClaims = ['nx_services' => ['chitchat-uploads']];
         try {
             $oidc->complete(['state' => $this->authorize('step_up', $member, $oidc, 'networkxxiii')['state'], 'code' => 'c'], '127.0.0.2');
             self::fail('The round trip needs the access grant.');
         } catch (OidcRedirectException) {
-            self::assertTrue($trust->state($member->id)['provider']);
+            self::assertFalse($trust->state($member->id)['provider']);
         }
+        $this->provider->extraClaims = ['nx_services' => ['chitchat', 'chitchat-uploads']];
+        $oidc->complete(['state' => $this->authorize('step_up', $member, $oidc, 'networkxxiii')['state'], 'code' => 'c'], '127.0.0.2');
+        self::assertTrue($trust->state($member->id)['provider']);
 
-        // Disconnecting the central login takes its trust along: nothing could revoke it afterwards.
+        // Disconnecting the central login takes its trust along, in the same transaction.
         $oidc->unlink($member, 'networkxxiii', '127.0.0.2');
         self::assertSame(['steward' => null, 'provider' => false], $trust->state($member->id));
+        self::assertNull($this->pdo->query("SELECT upload_trust_provider_at FROM users WHERE id = {$member->id}")?->fetchColumn());
+        self::assertFalse($this->pdo->inTransaction());
     }
 
     public function testTheCentralLoginsNativeProofIsRefusedWithoutTheGrantToo(): void

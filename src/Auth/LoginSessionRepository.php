@@ -95,6 +95,13 @@ SQL, ['id' => $issued->id, 'user' => $user->id, 'version' => $user->sessionVersi
     }
 
     /**
+     * Endings that nobody did from another device: an idle login (#489), and one ended by the
+     * sign-in provider's account system (bin/chitchat-revoke, #496). Holders get
+     * authentication_required, never session_revoked's "signed out from another device".
+     */
+    private const NEUTRAL_REASONS = ['idle', 'provider_revoked'];
+
+    /**
      * Null means active; a revoked reason is disclosed only with both holder proofs.
      * A login that went unused past its idle expiry (#489) gets authentication_required, never
      * session_revoked: nobody signed it out from another device.
@@ -106,7 +113,7 @@ SELECT revoked_at, revoked_reason, idle_expires_at <= clock_timestamp() AS idle 
 WHERE id = :id AND user_id = :user AND session_version = :version AND binding_hash = :hash
 SQL, ['id' => $id, 'user' => $userId, 'version' => $version, 'hash' => $hash])->fetch();
         if (!is_array($row)) return 'authentication_required';
-        if ($row['revoked_at'] !== null) return $row['revoked_reason'] === 'idle' ? 'authentication_required' : 'session_revoked';
+        if ($row['revoked_at'] !== null) return in_array($row['revoked_reason'], self::NEUTRAL_REASONS, true) ? 'authentication_required' : 'session_revoked';
         // Checked before the touch, so a late request never revives an expired login.
         if (self::truthy($row['idle'])) return 'authentication_required';
         // Optional-auth checks can run after native/factor row locks. Never turn
@@ -128,7 +135,7 @@ SQL, ['id' => $id, 'window' => self::idleWindowSeconds()]);
 SELECT revoked_at, revoked_reason, idle_expires_at <= clock_timestamp() AS idle FROM login_sessions
 WHERE user_id = :user AND session_version = :version AND binding_hash = :hash
 SQL, ['user' => $user->id, 'version' => $user->sessionVersion, 'hash' => $hash])->fetch();
-        if (is_array($row) && ($row['revoked_reason'] === 'idle' || ($row['revoked_at'] === null && self::truthy($row['idle'])))) {
+        if (is_array($row) && (in_array($row['revoked_reason'], self::NEUTRAL_REASONS, true) || ($row['revoked_at'] === null && self::truthy($row['idle'])))) {
             throw new ApiException(401, 'authentication_required', 'Authentication is required.');
         }
         if (!is_array($row) || $row['revoked_at'] !== null) {
@@ -200,7 +207,8 @@ SQL, ['user' => $actor->id, 'version' => $actor->sessionVersion, 'current' => $c
      * Ends every current sign-in of an account, with its push subscriptions, for a sign-in
      * provider that withdrew access (bin/chitchat-revoke, #496). Retiring is all it does: no
      * flag and no session-version bump, so the next sign-in works as usual once the provider
-     * allows it again. Runs in the caller's transaction.
+     * allows it again. The logins end as provider_revoked, so their holders aren't told about
+     * another device. Runs in the caller's transaction.
      *
      * @return array{logins:int, push_subscriptions:int}
      */
@@ -213,7 +221,7 @@ SQL, ['user' => $actor->id, 'version' => $actor->sessionVersion, 'current' => $c
         $logins = 0;
         $subscriptions = 0;
         foreach ($rows as $row) {
-            $subscriptions += $this->retire($userId, (string) $row['id'], 'revoked');
+            $subscriptions += $this->retire($userId, (string) $row['id'], 'provider_revoked');
             $logins++;
         }
 
@@ -260,7 +268,7 @@ SQL, ['user' => $actor->id, 'version' => $actor->sessionVersion, 'current' => $c
      * Retires a login and deletes its push subscriptions in the caller's transaction. A login
      * keeps the first reason it was retired for.
      *
-     * @param 'revoked'|'signed_out'|'replaced'|'evicted'|'idle' $reason
+     * @param 'revoked'|'signed_out'|'replaced'|'evicted'|'idle'|'provider_revoked' $reason
      * @return int push subscriptions deleted
      */
     private function retire(int $userId, string $id, string $reason): int

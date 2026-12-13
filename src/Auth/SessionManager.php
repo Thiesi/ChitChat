@@ -222,6 +222,8 @@ final class SessionManager
             'ip_address' => $ipAddress,
             'flow' => $flow,
             'expires_at' => time() + $ttlSeconds,
+            // A revoke by the sign-in provider after this moment stops the attempt (#496).
+            'started_at' => (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d\TH:i:s.uP'),
             ...($nativeTransaction === null ? [] : ['native_transaction' => $nativeTransaction]),
             ...($replaced === null ? [] : ['replaced_login' => $replaced]),
         ];
@@ -237,11 +239,13 @@ final class SessionManager
         $userId = $state['user_id'] ?? null;
         $sessionVersion = $state['session_version'] ?? null;
         $expiresAt = $state['expires_at'] ?? null;
+        $startedAt = $state['started_at'] ?? null;
         $flow = $state['flow'] ?? null;
         if (
             !is_int($userId)
             || !is_int($sessionVersion)
             || !is_int($expiresAt)
+            || !is_string($startedAt)
             || !is_string($flow)
             || !in_array($flow, self::MFA_FLOWS, true)
             || $expiresAt <= time()
@@ -252,7 +256,8 @@ final class SessionManager
         $user = $flow === 'restore'
             ? $users->findClosurePendingById($userId)
             : $users->findAuthenticatedById($userId);
-        if ($user === null || $user->sessionVersion !== $sessionVersion || $users->activeBan($userId) !== null) {
+        if ($user === null || $user->sessionVersion !== $sessionVersion || $users->activeBan($userId) !== null
+            || $users->signInsRevokedSince($userId, $startedAt)) {
             self::clearPendingMfa();
             throw new ApiException(401, 'authentication_required', 'Authentication is required.');
         }

@@ -185,6 +185,10 @@ final class OidcService
         }
         // Every purpose, the native flow's included, passes here (#441).
         if (!$provider->grantsAccess($claims)) {
+            // Fresh and verified, so it still counts for upload trust: without access, no upload
+            // grant either. This only ever clears (#496).
+            (new \ChitChat\Upload\UploadTrustService($this->pdo))->syncProvider(
+                $provider->name, (string) $claims['sub'], false, $ipAddress);
             // The provider and purpose only: no subject and no claims in the audit.
             $this->audit->log($flow['user_id'], 'auth.oidc_service_denied', 'user',
                 $flow['user_id'] === null ? null : (string) $flow['user_id'],
@@ -315,17 +319,26 @@ final class OidcService
                 'This is your only way to sign in. Set a password or connect another provider first.',
             );
         }
-        $statement = $this->pdo->prepare('DELETE FROM user_identities WHERE user_id = :user_id AND provider = :provider');
-        if ($statement === false) {
-            throw new RuntimeException('Unable to prepare identity removal.');
+        // The identity and the trust that came from it go together (#496).
+        $this->pdo->beginTransaction();
+        try {
+            $statement = $this->pdo->prepare('DELETE FROM user_identities WHERE user_id = :user_id AND provider = :provider');
+            if ($statement === false) {
+                throw new RuntimeException('Unable to prepare identity removal.');
+            }
+            $statement->execute(['user_id' => $actor->id, 'provider' => $providerName]);
+            if ($statement->rowCount() !== 1) {
+                throw new ApiException(404, 'identity_not_found', 'That sign-in provider is not connected to your account.');
+            }
+            $this->audit->log($actor->id, 'account.identity_unlinked', 'user', (string) $actor->id, ['provider' => $providerName], $ipAddress);
+            (new \ChitChat\Upload\UploadTrustService($this->pdo))->providerDisconnected($actor->id, $providerName, 'unlink', $ipAddress);
+            $this->pdo->commit();
+        } catch (\Throwable $exception) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $exception;
         }
-        $statement->execute(['user_id' => $actor->id, 'provider' => $providerName]);
-        if ($statement->rowCount() !== 1) {
-            throw new ApiException(404, 'identity_not_found', 'That sign-in provider is not connected to your account.');
-        }
-        $this->audit->log($actor->id, 'account.identity_unlinked', 'user', (string) $actor->id, ['provider' => $providerName], $ipAddress);
-        // Trust that came from this provider goes with it (#496).
-        (new \ChitChat\Upload\UploadTrustService($this->pdo))->providerDisconnected($actor->id, $providerName, 'unlink', $ipAddress);
     }
 
     private function signIn(OidcProvider $provider, string $subject, string $ipAddress, bool $uploadsGrant = false): string

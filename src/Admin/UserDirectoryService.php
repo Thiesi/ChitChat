@@ -51,7 +51,8 @@ final readonly class UserDirectoryService
             throw new ApiException(400, 'validation_error', 'after_id cannot be combined with cursor or last_sign_in sort.');
         }
         $position = $cursor === null ? null : $this->decodeCursor($cursor, $search, $filter, $sort);
-        $parameters = ['search_empty' => $search === '' ? 1 : 0, 'search_pattern' => LikePattern::prefix($search)];
+        $parameters = ['search_empty' => $search === '' ? 1 : 0, 'search_pattern' => LikePattern::prefix($search),
+            'granting_providers' => '{' . implode(',', \ChitChat\Auth\Oidc\OidcProvider::grantingProviders()) . '}'];
         $predicate = match ($filter) {
             'staff' => 'is_staff', 'banned' => 'is_banned', 'muted' => 'is_muted',
             'closing' => "account_state = 'closure_pending'", default => 'TRUE',
@@ -77,7 +78,10 @@ final readonly class UserDirectoryService
         $sql = <<<'SQL'
 WITH base AS MATERIALIZED (
     SELECT u.id, u.username, u.created_at, u.last_login_at, u.account_state, u.closure_finalizes_at,
-        u.upload_trust_steward::int AS upload_trust_steward, u.upload_trust_provider_at,
+        u.upload_trust_steward::int AS upload_trust_steward,
+        -- Provider trust counts only while that provider is still connected (#496).
+        (u.upload_trust_provider_at IS NOT NULL AND EXISTS (SELECT 1 FROM user_identities i
+            WHERE i.user_id = u.id AND i.provider = ANY (CAST(:granting_providers AS text[]))))::int AS upload_trust_provider,
         EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id) AS is_staff,
         EXISTS (SELECT 1 FROM user_bans b WHERE b.user_id = u.id AND b.revoked_at IS NULL
             AND b.starts_at <= NOW() AND (b.expires_at IS NULL OR b.expires_at > NOW())) AS is_banned,
@@ -174,7 +178,7 @@ SQL;
             // Who may upload while uploads need trust (#496): steward null = undecided.
             'upload_trust' => [
                 'steward' => $row['upload_trust_steward'] === null ? null : (int) $row['upload_trust_steward'] === 1,
-                'provider' => $row['upload_trust_provider_at'] !== null,
+                'provider' => (int) $row['upload_trust_provider'] === 1,
             ],
         ];
     }

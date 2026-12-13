@@ -86,6 +86,8 @@ final class DirectMessageAttachmentService
             $this->pdo->beginTransaction();
             // The name as of this transaction: a rename serializes with the gate's lock (#164).
             $senderUsername = (new PolicyService($this->pdo))->assertMayWrite($actor);
+            // Trust may have changed while the file was stored (#496).
+            (new UploadTrustService($this->pdo))->assertMayUploadInTransaction($actor);
             $this->blocks->lockPair($actor->id, $recipientUserId);
             $this->blocks->requireMessagingAvailable($actor, $recipientUserId);
             (new MuteService($this->pdo))->assertMaySendDirect($actor->id);

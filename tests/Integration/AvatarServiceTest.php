@@ -108,6 +108,46 @@ final class AvatarServiceTest extends DatabaseTestCase
         }
     }
 
+    public function testAPictureReplacedBetweenLookingAndSavingIsRefusedAndNothingIsSaved(): void
+    {
+        [$member] = $this->users();
+        (new AvatarService($this->pdo, $this->config))->stashImport($member->id, TestImages::png(400, 300));
+        $config = $this->config;
+        // A connection that fetches the picture again (a new stash) just before the save consumes it.
+        $racing = new class (sprintf('pgsql:host=%s;port=%d;dbname=%s;sslmode=%s', $config->databaseHost, $config->databasePort,
+            $config->databaseName, $config->databaseSslMode), $config->databaseUser, $config->databasePassword) extends \PDO {
+            public bool $replaced = false;
+
+            public function __construct(string $dsn, string $user, string $password)
+            {
+                parent::__construct($dsn, $user, $password, [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION,
+                    \PDO::ATTR_DEFAULT_FETCH_MODE => \PDO::FETCH_ASSOC, \PDO::ATTR_EMULATE_PREPARES => false]);
+            }
+
+            public function prepare(string $query, array $options = []): \PDOStatement|false
+            {
+                if (!$this->replaced && str_starts_with($query, 'DELETE FROM avatar_imports')) {
+                    $this->replaced = true;
+                    parent::exec("UPDATE avatar_imports SET created_at = created_at + interval '1 second'");
+                }
+
+                return parent::prepare($query, $options);
+            }
+        };
+        $before = $this->scalar('SELECT COUNT(*) FROM audit_log');
+        try {
+            (new AvatarService($racing, $this->config))->saveImport($member, 0, 0, 200, '127.0.0.1');
+            self::fail('A picture that changed since it was looked at must not be saved.');
+        } catch (ApiException $exception) {
+            self::assertSame([409, 'picture_changed'], [$exception->status, $exception->errorCode]);
+        }
+        self::assertTrue($racing->replaced, 'The race happened.');
+        self::assertFalse($racing->inTransaction());
+        self::assertSame(0, $this->scalar("SELECT COUNT(*) FROM users WHERE avatar_key IS NOT NULL"));
+        self::assertSame($before, $this->scalar('SELECT COUNT(*) FROM audit_log'));
+        self::assertNotNull((new AvatarService($this->pdo, $this->config))->peekImport($member->id), 'The picture still waits for another try.');
+    }
+
     public function testOnlyTheOwnerOrAGlobalModeratorMayRemoveAPicture(): void
     {
         [$member, $other, $moderator] = $this->users();

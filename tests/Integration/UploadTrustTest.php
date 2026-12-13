@@ -9,8 +9,11 @@ use ChitChat\Admin\SystemSettingsService;
 use ChitChat\Auth\AuthenticatedUser;
 use ChitChat\Auth\AuthService;
 use ChitChat\Auth\LoginSessionRepository;
+use ChitChat\Auth\NativeAuth\NativeAuthEffects;
+use ChitChat\Auth\NativeAuth\NativeAuthGuard;
 use ChitChat\Auth\Oidc\ProviderGrantRevoker;
 use ChitChat\Auth\Oidc\RevokeArgumentException;
+use ChitChat\Auth\SessionManager;
 use ChitChat\Auth\UserRepository;
 use ChitChat\DirectMessage\DirectMessageAttachmentService;
 use ChitChat\Http\ApiException;
@@ -18,6 +21,7 @@ use ChitChat\Upload\AttachmentService;
 use ChitChat\Upload\IncomingFile;
 use ChitChat\Upload\UploadTrustService;
 use ChitChat\Tests\Support\TestScratch;
+use ChitChat\Tests\Support\TestSession;
 
 /** Uploads can require a trusted account (#496). */
 final class UploadTrustTest extends DatabaseTestCase
@@ -68,7 +72,7 @@ final class UploadTrustTest extends DatabaseTestCase
         foreach ([$plain, $central, $both, $google, $this->root] as $user) {
             self::assertTrue($this->trust->allowedFor($user), $user->username . ' keeps uploading.');
         }
-        $decided = $this->pdo->query("SELECT metadata_json->>'provider_trusted', metadata_json->>'steward_trusted' FROM audit_log WHERE action = 'system.upload_trust_decided'")?->fetchAll(\PDO::FETCH_NUM);
+        $decided = $this->pdo->query("SELECT metadata_json->>'provider_linked', metadata_json->>'steward_trusted' FROM audit_log WHERE action = 'system.upload_trust_decided'")?->fetchAll(\PDO::FETCH_NUM);
         self::assertSame([['2', '3']], $decided);
         // One broadcast, without a value; nobody's own value changed.
         self::assertSame([[null, null]], $this->eventRows());
@@ -212,7 +216,7 @@ final class UploadTrustTest extends DatabaseTestCase
         self::assertSame(2, $this->audits('auth.provider_upload_grant_synced'));
     }
 
-    public function testRevokingAccessEndsEverySignInAndStoresNothingSoTheNextSignInWorks(): void
+    public function testRevokingAccessEndsEverySignInAndBlocksNothingSoTheNextSignInWorks(): void
     {
         $member = $this->member('Member');
         $this->identity($member->id, 'networkxxiii', 'nx-member');
@@ -231,12 +235,14 @@ final class UploadTrustTest extends DatabaseTestCase
         self::assertSame(['user_id' => $member->id, 'provider' => 'networkxxiii', 'logins' => 2, 'push_subscriptions' => 1,
             'upload_trust_removed' => false], $result);
         foreach ([$first, $second] as $login) {
-            self::assertSame('session_revoked', $logins->invalidReason($member->id, $version, $login->id, hash('sha256', $login->token)));
+            // Ended by the provider: asked to sign in again, not told about another device.
+            self::assertSame('authentication_required', $logins->invalidReason($member->id, $version, $login->id, hash('sha256', $login->token)));
+            self::assertSame('provider_revoked', $this->pdo->query("SELECT revoked_reason FROM login_sessions WHERE id = '{$login->id}'")?->fetchColumn());
         }
         self::assertNull($logins->invalidReason($other->id, $other->sessionVersion, $kept->id, hash('sha256', $kept->token)));
         self::assertSame(0, (int) $this->pdo->query('SELECT COUNT(*) FROM push_subscriptions')?->fetchColumn());
 
-        // Nothing is stored: same session version, and a new sign-in is valid at once.
+        // Nothing blocks the account: same session version, and a new sign-in is valid at once.
         $fresh = $this->reload($member);
         self::assertSame($version, $fresh->sessionVersion);
         $next = $logins->issue($fresh);
@@ -273,11 +279,197 @@ final class UploadTrustTest extends DatabaseTestCase
         }
     }
 
-    public function testTheRevokeCommandExitsZeroForAnUnknownSubjectAndTwoForBadArguments(): void
+    public function testSwitchingOnKeepsAnAnswerTheProviderAlreadyGave(): void
+    {
+        // Linked, and the central login said "not held" at a sign-in while off.
+        $synced = $this->member('Synced');
+        $this->identity($synced->id, 'networkxxiii', 'nx-synced');
+        $this->trust->syncProvider('networkxxiii', 'nx-synced', false, '127.0.0.2');
+        // Linked, never synced, and the grant was revoked while off: a no-op for trust, but an answer.
+        $revoked = $this->member('Revoked');
+        $this->identity($revoked->id, 'networkxxiii', 'nx-revoked');
+        self::assertFalse((new ProviderGrantRevoker($this->pdo))->revoke('nx-revoked', 'chitchat-uploads')['upload_trust_removed']);
+        // Linked and never answered for: the backfill applies.
+        $silent = $this->member('Silent');
+        $this->identity($silent->id, 'networkxxiii', 'nx-silent');
+
+        $this->switch(true);
+
+        self::assertSame(['steward' => false, 'provider' => false], $this->trust->state($synced->id));
+        self::assertSame(['steward' => false, 'provider' => false], $this->trust->state($revoked->id));
+        self::assertSame(['steward' => false, 'provider' => true], $this->trust->state($silent->id));
+        self::assertFalse($this->trust->allowedFor($synced));
+        self::assertFalse($this->trust->allowedFor($revoked));
+        self::assertTrue($this->trust->allowedFor($silent));
+        $decided = $this->pdo->query("SELECT metadata_json->>'provider_linked', metadata_json->>'steward_trusted' FROM audit_log WHERE action = 'system.upload_trust_decided'")?->fetchAll(\PDO::FETCH_NUM);
+        self::assertSame([['3', '1']], $decided);
+
+        // On, off, a "not held" sync while off, on again: the answer stands for a new account too.
+        $this->switch(false);
+        $late = $this->member('Late');
+        $this->identity($late->id, 'networkxxiii', 'nx-late');
+        $this->trust->syncProvider('networkxxiii', 'nx-late', false, '127.0.0.2');
+        $this->switch(true);
+        self::assertSame(['steward' => false, 'provider' => false], $this->trust->state($late->id));
+        self::assertFalse($this->trust->allowedFor($late));
+    }
+
+    public function testProviderTrustCountsOnlyWhileTheProviderIsConnectedAndSuperAdministratorsAlwaysUpload(): void
+    {
+        $member = $this->member('Member');
+        $this->identity($member->id, 'networkxxiii', 'nx-member');
+        $this->switch(true);
+        self::assertTrue($this->trust->allowedFor($member));
+
+        // The identity goes without the trust being cleared (a forget racing the switch, say).
+        $this->pdo->exec("DELETE FROM user_identities WHERE user_id = {$member->id}");
+        self::assertNotNull($this->pdo->query("SELECT upload_trust_provider_at FROM users WHERE id = {$member->id}")?->fetchColumn());
+        self::assertSame(['steward' => false, 'provider' => false], $this->trust->state($member->id));
+        self::assertFalse($this->trust->allowedFor($member), 'Orphaned provider trust counts for nothing.');
+        $row = (new \ChitChat\Admin\UserDirectoryService($this->pdo))->page($this->root)['users'];
+        $listed = array_values(array_filter($row, static fn (array $user): bool => $user['id'] === $member->id));
+        self::assertSame(['steward' => false, 'provider' => false], $listed[0]['upload_trust'] ?? null);
+        // Google passes no grants, so it doesn't revive it.
+        $this->identity($member->id, 'google', 'g-member');
+        self::assertFalse($this->trust->allowedFor($member));
+
+        // A Super-Administrator always may, whatever the trust says.
+        $this->pdo->exec("UPDATE users SET upload_trust_steward = FALSE WHERE id = {$this->root->id}");
+        self::assertTrue($this->trust->allowedFor($this->root));
+        $this->trust->assertMayUpload($this->root);
+    }
+
+    public function testStewardsFollowTheModerationRankRuleAndGuestsNeverUpload(): void
+    {
+        $member = $this->member('Member');
+        $admin = $this->member('Admin');
+        $moderator = $this->member('Moderator');
+        $this->pdo->exec("INSERT INTO user_roles (user_id, role) VALUES ({$admin->id}, 'admin'), ({$moderator->id}, 'global_moderator')");
+        $admin = $this->reload($admin);
+        $moderator = $this->reload($moderator);
+
+        foreach ([
+            'a moderator on an administrator' => [$moderator, $admin],
+            'a moderator on the Super-Administrator' => [$moderator, $this->root],
+            'an administrator on the Super-Administrator' => [$admin, $this->root],
+        ] as $case => [$actor, $target]) {
+            try {
+                $this->trust->setSteward($actor, $target->id, false, '127.0.0.1');
+                self::fail("Expected a refusal: {$case}");
+            } catch (ApiException $exception) {
+                self::assertSame([403, 'forbidden'], [$exception->status, $exception->errorCode], $case);
+            }
+        }
+        self::assertSame(['steward' => null, 'provider' => false], $this->trust->state($admin->id), 'Nothing changed.');
+        self::assertFalse($this->trust->setSteward($this->root, $admin->id, false, '127.0.0.1')['steward']);
+        self::assertTrue($this->trust->setSteward($moderator, $member->id, true, '127.0.0.1')['steward']);
+
+        $this->pdo->exec('UPDATE system_settings SET guest_access_enabled = TRUE WHERE id = 1');
+        $guest = (new \ChitChat\Auth\GuestService($this->pdo))->start('10.0.0.1');
+        try {
+            $this->trust->setSteward($this->root, $guest->id, true, '127.0.0.1');
+            self::fail('A guest has no upload trust.');
+        } catch (ApiException $exception) {
+            self::assertSame([409, 'guest_upload_trust'], [$exception->status, $exception->errorCode]);
+        }
+        // Whether or not the setting is on.
+        foreach ([false, true] as $on) {
+            $this->switch($on);
+            self::assertFalse($this->trust->allowedFor($guest));
+            try {
+                $this->trust->assertMayUpload($guest);
+                self::fail('A guest never uploads.');
+            } catch (ApiException $exception) {
+                self::assertSame([403, 'guest_not_allowed'], [$exception->status, $exception->errorCode]);
+            }
+        }
+    }
+
+    public function testRevokingAccessStopsSignInsAlreadyInFlight(): void
+    {
+        $member = $this->member('Member');
+        $this->identity($member->id, 'networkxxiii', 'nx-member');
+        $users = new UserRepository($this->pdo);
+        $session = new TestSession();
+        $session->start();
+        try {
+            // A second-factor step that started before the revoke can't finish.
+            SessionManager::beginMfaLogin($member, '127.0.0.5', 300);
+            self::assertSame($member->id, SessionManager::pendingMfaUser($users)->id);
+            // An app sign-in staged before the revoke, waiting for its exchange.
+            $staged = $this->nativeTransaction($member);
+
+            (new ProviderGrantRevoker($this->pdo))->revoke('nx-member', 'chitchat');
+
+            try {
+                SessionManager::pendingMfaUser($users);
+                self::fail('A second factor begun before the revoke must not finish.');
+            } catch (ApiException $exception) {
+                self::assertSame([401, 'authentication_required'], [$exception->status, $exception->errorCode]);
+            }
+            $row = $this->pdo->query("SELECT phase, error_code, active::int AS active, code_hash FROM native_auth_transactions WHERE id = '{$staged['id']}'")?->fetch();
+            self::assertSame(['phase' => 'cancelled', 'error_code' => 'account_changed', 'active' => 0, 'code_hash' => null], $row);
+            // Even a row the revoke didn't catch can't complete for this account.
+            $guard = new NativeAuthGuard($this->pdo, $this->config);
+            try {
+                $guard->account($staged);
+                self::fail('An app sign-in begun before the revoke must not finish.');
+            } catch (ApiException $exception) {
+                self::assertSame('account_changed', $exception->errorCode);
+            }
+
+            // Nothing blocks the account: a sign-in that starts afterwards works.
+            SessionManager::beginMfaLogin($member, '127.0.0.5', 300);
+            self::assertSame($member->id, SessionManager::pendingMfaUser($users)->id);
+            $later = $staged;
+            $later['created_at'] = (string) $this->pdo->query('SELECT clock_timestamp()')?->fetchColumn();
+            self::assertSame($member->id, $guard->account($later)?->id);
+        } finally {
+            $session->stop();
+        }
+    }
+
+    public function testTheAppLinkAppliesTheGrantInsideItsOwnTransaction(): void
+    {
+        $member = $this->member('Member');
+        $this->switch(true);
+        $this->trust->setSteward($this->root, $member->id, false, '127.0.0.1');
+        self::assertFalse($this->trust->allowedFor($member));
+        $session = new TestSession();
+        $session->start();
+        try {
+            SessionManager::establishPrivilegedStepUp($member, 'password');
+            $row = ['id' => str_repeat('L', 43), 'purpose' => 'link', 'provider' => 'networkxxiii', 'user_id' => $member->id,
+                'user_version' => $member->sessionVersion, 'picture' => null,
+                'created_at' => (string) $this->pdo->query('SELECT clock_timestamp()')?->fetchColumn(),
+                'expires_at' => (string) $this->pdo->query("SELECT clock_timestamp() + interval '5 minutes'")?->fetchColumn()];
+            $this->pdo->beginTransaction();
+            (new NativeAuthEffects($this->pdo, $this->config))->apply($row,
+                ['subject' => 'nx-linked', 'auth_time' => null, 'started_at' => time(), 'uploads_grant' => true], '127.0.0.6');
+            self::assertTrue($this->pdo->inTransaction(), 'The sync joined the link transaction.');
+            $this->pdo->rollBack();
+            self::assertFalse($this->trust->allowedFor($member), 'Rolled back with the link.');
+
+            $this->pdo->beginTransaction();
+            (new NativeAuthEffects($this->pdo, $this->config))->apply($row,
+                ['subject' => 'nx-linked', 'auth_time' => null, 'started_at' => time(), 'uploads_grant' => true], '127.0.0.6');
+            $this->pdo->commit();
+        } finally {
+            $session->stop();
+        }
+        self::assertSame(['steward' => false, 'provider' => true], $this->trust->state($member->id));
+        self::assertTrue($this->trust->allowedFor($member));
+        self::assertSame([$member->id, true], $this->eventRows()[count($this->eventRows()) - 1]);
+    }
+
+    public function testTheRevokeCommandExitsZeroForAnUnknownSubjectTwoForBadArgumentsAndOneOtherwise(): void
     {
         $script = dirname(__DIR__, 2) . '/bin/chitchat-revoke';
-        foreach ([[['nx-nobody', 'chitchat'], 0, 'Nothing to revoke'], [['nx-nobody', 'nope'], 2, 'Unknown grant'], [['only-one'], 2, 'Usage']] as [$arguments, $exit, $text]) {
-            $process = proc_open([PHP_BINARY, $script, ...$arguments], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, getenv());
+        // The last: a database it can't reach, so nothing was changed (retry).
+        foreach ([[['nx-nobody', 'chitchat'], 0, 'Nothing to revoke', []], [['nx-nobody', 'nope'], 2, 'Unknown grant', []],
+            [['only-one'], 2, 'Usage', []], [['nx-nobody', 'chitchat'], 1, 'Revoking the grant failed', ['DB_HOST' => '127.0.0.1', 'DB_PORT' => '1']]]
+            as [$arguments, $exit, $text, $environment]) {
+            $process = proc_open([PHP_BINARY, $script, ...$arguments], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, [...getenv(), ...$environment]);
             self::assertIsResource($process);
             $output = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
             fclose($pipes[1]);
@@ -286,6 +478,25 @@ final class UploadTrustTest extends DatabaseTestCase
             self::assertStringContainsString($text, (string) $output);
             self::assertStringNotContainsString('nx-nobody', (string) $output, 'The subject is never printed.');
         }
+    }
+
+
+    /** @return array<string, mixed> an app sign-in staged for the account, as the repository reads it */
+    private function nativeTransaction(AuthenticatedUser $user): array
+    {
+        $hex = static fn (string $seed): string => hash('sha256', $seed);
+        $id = str_repeat('N', 43);
+        $this->pdo->prepare(<<<'SQL'
+INSERT INTO native_auth_transactions (id, native_binding_hash, state_hash, code_challenge, client_id, redirect_uri, config_hash,
+    provider, purpose, user_id, user_version, phase, code_hash, code_expires_at, expires_at)
+VALUES (:id, :binding, :state, :challenge, 'de.networkxxiii.chitchat', 'chitchat://auth', :config, 'networkxxiii', 'login',
+    :user_id, :version, 'staged', :code, clock_timestamp() + interval '2 minutes', clock_timestamp() + interval '5 minutes')
+SQL)->execute(['id' => $id, 'binding' => $hex('binding'), 'state' => $hex('state'), 'challenge' => str_repeat('C', 43),
+            'config' => $hex('config'), 'user_id' => $user->id, 'version' => $user->sessionVersion, 'code' => $hex('code')]);
+        $row = (new \ChitChat\Auth\NativeAuth\NativeAuthRepository($this->pdo))->find($id);
+        self::assertIsArray($row);
+
+        return $row;
     }
 
     private function member(string $username): AuthenticatedUser
@@ -339,12 +550,13 @@ final class UploadTrustTest extends DatabaseTestCase
     /** @return list<array{0:?int, 1:?bool}> target and uploads_allowed, oldest first */
     private function eventRows(): array
     {
-        $rows = $this->pdo->query("SELECT target_user_id, payload::text FROM realtime_events WHERE event_type = 'uploads_allowed_changed' ORDER BY id")?->fetchAll(\PDO::FETCH_NUM) ?: [];
+        $rows = $this->pdo->query("SELECT target_user_id, payload::text, actor_user_id FROM realtime_events WHERE event_type = 'uploads_allowed_changed' ORDER BY id")?->fetchAll(\PDO::FETCH_NUM) ?: [];
 
         return array_map(static function (array $row): array {
             $payload = json_decode((string) $row[1], true, 4, JSON_THROW_ON_ERROR);
             self::assertIsArray($payload);
             self::assertSame(['uploads_allowed'], array_keys($payload), 'Nothing about who or why.');
+            self::assertNull($row[2], 'The event names no actor: actor_user_id would reach the client.');
 
             return [$row[0] === null ? null : (int) $row[0], $payload['uploads_allowed']];
         }, $rows);

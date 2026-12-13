@@ -127,6 +127,8 @@ final readonly class NativeAuthGuard
             : $users->findAuthenticatedById((int) $row['user_id']);
         if ($user === null || $user->guest || $user->sessionVersion !== (int) $row['user_version']
             || $users->activeBan($user->id) !== null) throw self::failure('account_changed');
+        // Started before the provider withdrew access (bin/chitchat-revoke, #496): can't finish.
+        if ($users->signInsRevokedSince($user->id, (string) $row['created_at'])) throw self::failure('account_changed');
         return $user;
     }
 

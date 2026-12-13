@@ -19,18 +19,20 @@ use Throwable;
  *
  * While system_settings.uploads_need_trust is on, a member may upload attachments or a profile
  * picture only if trusted: by a steward (users.upload_trust_steward TRUE), or by a sign-in
- * provider's upload grant (users.upload_trust_provider_at set). Guests never upload. While the
- * setting is off, every member may upload, as before.
+ * provider's upload grant (users.upload_trust_provider_at set, and that provider still connected).
+ * Super-Administrators always may. Guests never upload. While the setting is off, every member
+ * may upload, as before.
  *
  * Steward trust has three states. NULL is undecided: the account was created while uploads
  * needed no trust. Switching the setting on decides every undecided member: provider-linked
- * accounts get provider trust (so losing the provider's grant later takes effect) and steward
- * FALSE; every other account gets steward TRUE. An account created while the setting is on
+ * accounts get steward FALSE, and provider trust unless the provider has already said otherwise
+ * (users.upload_trust_provider_synced_at), so losing the provider's grant later takes effect;
+ * every other account gets steward TRUE. An account created while the setting is on
  * starts at FALSE. Switching off changes no trust. So switching on again decides only the
  * accounts created while it was off, and a steward's "not trusted" is never undone by a switch.
  *
  * Whenever an account's effective permission changes, it gets an uploads_allowed_changed event;
- * switching the setting sends one to every connection, without a value.
+ * switching the setting sends one to every connection, without a value. The events name no actor.
  */
 final class UploadTrustService
 {
@@ -59,10 +61,13 @@ final class UploadTrustService
         return $this->effective($user->id);
     }
 
-    /** Refuses an upload by an untrusted account while uploads need trust. */
+    /** Refuses an upload by a guest, or by an untrusted account while uploads need trust. */
     public function assertMayUpload(AuthenticatedUser $actor): void
     {
-        if (!$actor->guest && !$this->effective($actor->id)) {
+        if ($actor->guest) {
+            throw new ApiException(403, 'guest_not_allowed', 'Create an account to use this.');
+        }
+        if (!$this->effective($actor->id)) {
             throw new ApiException(403, 'upload_trust_required', 'Uploading files needs a trusted account on this server.');
         }
     }
@@ -81,7 +86,8 @@ final class UploadTrustService
     /** @return array{steward:?bool, provider:bool} */
     public function state(int $userId): array
     {
-        $row = $this->run('SELECT upload_trust_steward::int AS steward, (upload_trust_provider_at IS NOT NULL)::int AS provider_set FROM users WHERE id = :id', ['id' => $userId])->fetch();
+        $row = $this->run('SELECT u.upload_trust_steward::int AS steward, (' . self::PROVIDER_TRUSTED . ')::int AS provider_set FROM users u WHERE u.id = :id',
+            ['id' => $userId] + self::grantingParameter())->fetch();
         if (!is_array($row)) {
             throw new ApiException(404, 'user_not_found', 'User not found.');
         }
@@ -116,6 +122,12 @@ final class UploadTrustService
             if ($target !== 'member') {
                 throw new ApiException(409, 'guest_upload_trust', 'Guests never upload.');
             }
+            // The same rank rule as kicks, bans and mutes.
+            $outranked = $this->run("SELECT EXISTS (SELECT 1 FROM user_roles WHERE user_id = :id AND role IN ('super_admin', 'admin'))::int",
+                ['id' => $userId])->fetchColumn();
+            if ((int) $outranked === 1 && !$actor->hasRole('super_admin')) {
+                throw new ApiException(403, 'forbidden', 'Only a Super-Administrator may act on an Administrator or another Super-Administrator.');
+            }
             $before = $this->effective($userId);
             $old = $this->state($userId)['steward'];
             $this->run(<<<'SQL'
@@ -127,7 +139,7 @@ SQL, ['trusted' => $trusted ? 'true' : 'false', 'actor' => $actor->id, 'id' => $
                 $this->audit->log($actor->id, 'moderation.upload_trust_changed', 'user', (string) $userId,
                     ['trusted' => $trusted], $ipAddress);
             }
-            $this->announceIfChanged($userId, $before, $actor->id);
+            $this->announceIfChanged($userId, $before);
 
             return $this->state($userId) + ['uploads_allowed' => $this->effective($userId)];
         });
@@ -198,7 +210,7 @@ SQL, ['id' => $userId]);
         if (!OidcProvider::passesGrants($provider)) {
             return;
         }
-        $this->run("UPDATE users SET upload_trust_provider_at = NOW() WHERE id = :id AND account_kind = 'member'", ['id' => $userId]);
+        $this->run("UPDATE users SET upload_trust_provider_at = NOW(), upload_trust_provider_synced_at = NOW() WHERE id = :id AND account_kind = 'member'", ['id' => $userId]);
         $this->audit->log(null, 'auth.provider_upload_grant_synced', 'user', (string) $userId,
             ['provider' => $provider, 'held' => true, 'source' => 'sign_up'], '127.0.0.1');
     }
@@ -208,23 +220,29 @@ SQL, ['id' => $userId]);
      * when uploads_need_trust changes. Switching on decides every undecided member account.
      * Either way every connection is told to re-read session.php.
      *
-     * @return array{provider_trusted:int, steward_trusted:int}
+     * @return array{provider_linked:int, steward_trusted:int}
      */
     public function settingSwitched(bool $on, AuthenticatedUser $actor, string $ipAddress): array
     {
         if (!$this->pdo->inTransaction()) {
             throw new RuntimeException('Switching upload trust requires the settings transaction.');
         }
-        $decided = ['provider_trusted' => 0, 'steward_trusted' => 0];
+        $decided = ['provider_linked' => 0, 'steward_trusted' => 0];
         if ($on) {
-            $providers = '{' . implode(',', OidcProvider::grantingProviders()) . '}';
-            $decided['provider_trusted'] = $this->run(<<<'SQL'
+            // The rows to decide, locked in one order, so concurrent account updates queue.
+            $this->run(<<<'SQL'
+SELECT id FROM users WHERE account_kind = 'member' AND upload_trust_steward IS NULL ORDER BY id FOR NO KEY UPDATE
+SQL);
+            // Provider trust only for accounts the provider has never answered for: a sync, a
+            // sign-up, a link or a revoke that said "not held" (synced_at set) stands.
+            $decided['provider_linked'] = $this->run(<<<'SQL'
 UPDATE users u
 SET upload_trust_steward = FALSE, upload_trust_steward_at = NOW(), upload_trust_steward_by = :actor,
-    upload_trust_provider_at = COALESCE(u.upload_trust_provider_at, NOW())
+    upload_trust_provider_at = CASE WHEN u.upload_trust_provider_synced_at IS NULL
+        THEN COALESCE(u.upload_trust_provider_at, NOW()) ELSE u.upload_trust_provider_at END
 WHERE u.account_kind = 'member' AND u.upload_trust_steward IS NULL
   AND EXISTS (SELECT 1 FROM user_identities i WHERE i.user_id = u.id AND i.provider = ANY (CAST(:providers AS text[])))
-SQL, ['actor' => $actor->id, 'providers' => $providers])->rowCount();
+SQL, ['actor' => $actor->id] + self::grantingParameter())->rowCount();
             $decided['steward_trusted'] = $this->run(<<<'SQL'
 UPDATE users
 SET upload_trust_steward = TRUE, upload_trust_steward_at = NOW(), upload_trust_steward_by = :actor
@@ -233,7 +251,7 @@ SQL, ['actor' => $actor->id])->rowCount();
             $this->audit->log($actor->id, 'system.upload_trust_decided', 'system_settings', '1', $decided, $ipAddress);
         }
         // To everyone, without a value (null: re-read session.php). An empty payload would encode as [].
-        $this->events->publish('uploads_allowed_changed', ['uploads_allowed' => null], actorUserId: $actor->id);
+        $this->events->publish('uploads_allowed_changed', ['uploads_allowed' => null]);
 
         return $decided;
     }
@@ -254,7 +272,12 @@ SQL, ['actor' => $actor->id])->rowCount();
             }
             $row = $this->run("SELECT account_kind, (upload_trust_provider_at IS NOT NULL)::int AS had FROM users WHERE id = :id FOR NO KEY UPDATE",
                 ['id' => $userId])->fetch();
-            if (!is_array($row) || $row['account_kind'] !== 'member' || ((int) $row['had'] === 1) === $held) {
+            if (!is_array($row) || $row['account_kind'] !== 'member') {
+                return false;
+            }
+            // The provider has answered for this account: a later switch-on keeps its answer.
+            $this->run('UPDATE users SET upload_trust_provider_synced_at = NOW() WHERE id = :id', ['id' => $userId]);
+            if (((int) $row['had'] === 1) === $held) {
                 return false;
             }
             $before = $this->effective($userId);
@@ -262,32 +285,63 @@ SQL, ['actor' => $actor->id])->rowCount();
 UPDATE users SET upload_trust_provider_at = CASE WHEN CAST(:held AS boolean) THEN NOW() END WHERE id = :id
 SQL, ['held' => $held ? 'true' : 'false', 'id' => $userId]);
             $this->audit->log(null, $action, 'user', (string) $userId, $metadata, $ipAddress);
-            $this->announceIfChanged($userId, $before, null);
+            $this->announceIfChanged($userId, $before);
 
             return true;
         });
     }
 
-    /** Whether a member may upload right now. */
+    /**
+     * Provider trust counts only while a provider that passes grants is still connected, so trust
+     * left behind by an unlink or a forget racing anything else never lets an account upload.
+     */
+    private const PROVIDER_TRUSTED = <<<'SQL'
+u.upload_trust_provider_at IS NOT NULL
+AND EXISTS (SELECT 1 FROM user_identities i WHERE i.user_id = u.id AND i.provider = ANY (CAST(:providers AS text[])))
+SQL;
+
+    /** @return array{providers:string} */
+    private static function grantingParameter(): array
+    {
+        return ['providers' => '{' . implode(',', OidcProvider::grantingProviders()) . '}'];
+    }
+
+    /** Whether a member may upload right now. Super-Administrators always may, so none is locked out. */
     private function effective(int $userId): bool
     {
         $allowed = $this->run(<<<'SQL'
-SELECT (NOT s.uploads_need_trust
-        OR (u.account_kind = 'member' AND (u.upload_trust_steward IS TRUE OR u.upload_trust_provider_at IS NOT NULL)))::int
+SELECT (u.account_kind = 'member' AND (NOT s.uploads_need_trust
+        OR u.upload_trust_steward IS TRUE
+        OR EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role = 'super_admin')
+        OR (
+SQL . self::PROVIDER_TRUSTED . <<<'SQL'
+)))::int
 FROM system_settings s, users u
 WHERE s.id = 1 AND u.id = :id
-SQL, ['id' => $userId])->fetchColumn();
+SQL, ['id' => $userId] + self::grantingParameter())->fetchColumn();
 
         return $allowed !== false && (int) $allowed === 1;
     }
 
-    private function announceIfChanged(int $userId, bool $before, ?int $actorUserId): void
+    /** Tells the account, and only the account; the event names no actor. */
+    private function announceIfChanged(int $userId, bool $before): void
     {
         $after = $this->effective($userId);
         if ($after !== $before) {
-            $this->events->publish('uploads_allowed_changed', ['uploads_allowed' => $after],
-                targetUserId: $userId, actorUserId: $actorUserId);
+            $this->events->publish('uploads_allowed_changed', ['uploads_allowed' => $after], targetUserId: $userId);
         }
+    }
+
+    /**
+     * Re-checks the gate inside an upload's own transaction, just before its rows are written, so
+     * a trust change during a long upload still counts.
+     */
+    public function assertMayUploadInTransaction(AuthenticatedUser $actor): void
+    {
+        if (!$this->pdo->inTransaction()) {
+            throw new RuntimeException('The upload re-check belongs in the upload transaction.');
+        }
+        $this->assertMayUpload($actor);
     }
 
     /** Serializes with a switch of the setting, which holds this row FOR UPDATE. */

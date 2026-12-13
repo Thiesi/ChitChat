@@ -147,7 +147,9 @@ SQL);
 
         $content = file_get_contents($file->temporaryPath);
 
-        return $this->save($actor, $this->reencode($content === false ? '' : $content, null), $ipAddress, [], null);
+        // Trust may have changed while the picture was re-encoded (#496).
+        return $this->save($actor, $this->reencode($content === false ? '' : $content, null), $ipAddress, [],
+            fn () => (new \ChitChat\Upload\UploadTrustService($this->pdo))->assertMayUploadInTransaction($actor));
     }
 
     /**
@@ -160,6 +162,9 @@ SQL);
      */
     public function saveImport(AuthenticatedUser $actor, int $x, int $y, int $size, string $ipAddress): array
     {
+        if ($actor->guest) {
+            throw new ApiException(403, 'guest_not_allowed', 'Create an account to use this.');
+        }
         (new PolicyService($this->pdo))->assertMayWrite($actor);
         if (!self::available()) {
             throw new ApiException(503, 'avatars_unavailable', 'Profile pictures need the PHP GD extension with WebP support on this server.');

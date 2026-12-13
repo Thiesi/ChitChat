@@ -99,6 +99,23 @@ SQL);
         return new LoginSessionRepository($this->pdo);
     }
 
+    /**
+     * Whether the sign-in provider withdrew the account's access (bin/chitchat-revoke, #496) at
+     * or after $startedAt, a timestamp: a sign-in that began before then must not finish.
+     */
+    public function signInsRevokedSince(int $userId, string $startedAt): bool
+    {
+        $statement = $this->pdo->prepare(
+            'SELECT (sign_ins_revoked_at IS NOT NULL AND sign_ins_revoked_at >= CAST(:started_at AS timestamptz))::int FROM users WHERE id = :id',
+        );
+        if ($statement === false) {
+            throw new RuntimeException('Unable to prepare the revocation check.');
+        }
+        $statement->execute(['id' => $userId, 'started_at' => $startedAt]);
+
+        return (int) $statement->fetchColumn() === 1;
+    }
+
     public function findAuthenticatedById(int $userId): ?AuthenticatedUser
     {
         $statement = $this->pdo->prepare(<<<'SQL'
