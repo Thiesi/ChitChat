@@ -61,21 +61,23 @@ final class NativeAuthSession
         return $actor === null ? 'anonymous' : $actor->id . ':' . $actor->sessionVersion;
     }
 
-    /** @return array{transaction_id:string,subject:string}|null */
+    /** @return array{transaction_id:string,subject:string,uploads_grant:bool}|null */
     public static function continuation(): ?array
     {
         $context = $_SESSION['native_auth_continuation'] ?? null;
         if (!is_array($context) || !is_string($context['transaction_id'] ?? null)
             || !is_string($context['subject'] ?? null)) return null;
-        return ['transaction_id' => $context['transaction_id'], 'subject' => $context['subject']];
+        return ['transaction_id' => $context['transaction_id'], 'subject' => $context['subject'],
+            'uploads_grant' => ($context['uploads_grant'] ?? false) === true];
     }
 
-    public static function setContinuation(string $transactionId, string $subject): void
+    public static function setContinuation(string $transactionId, string $subject, bool $uploadsGrant = false): void
     {
         if (self::nativeHash() === null) {
             throw new ApiException(401, 'native_session_changed', 'Start again from the app.');
         }
-        $_SESSION['native_auth_continuation'] = ['transaction_id' => $transactionId, 'subject' => $subject];
+        $_SESSION['native_auth_continuation'] = ['transaction_id' => $transactionId, 'subject' => $subject,
+            'uploads_grant' => $uploadsGrant];
     }
 
     public static function clearContinuation(): void

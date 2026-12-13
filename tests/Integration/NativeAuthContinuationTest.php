@@ -63,16 +63,17 @@ final class NativeAuthContinuationTest extends DatabaseTestCase
     /** Browser verification is exercised separately; this fixture seeds only the verified consent result.
      * @return array{id:string,result:array<string,mixed>}
      */
-    private function pending(string $purpose = 'login', bool $unknown = false): array
+    private function pending(string $purpose = 'login', bool $unknown = false, string $provider = 'google', bool $uploadsGrant = false): array
     {
         $state = NativeConfig::token();
         $start = (new NativeAuthTransactions($this->pdo, $this->nativeConfig))->start([
-            'client_id' => 'de.networkxxiii.chitchat', 'provider' => 'google', 'purpose' => $purpose,
+            'client_id' => 'de.networkxxiii.chitchat', 'provider' => $provider, 'purpose' => $purpose,
             'state' => $state, 'code_challenge' => 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM', 'code_challenge_method' => 'S256'], null, '192.0.2.1');
         $id = $start['transaction_id'];
         $user = $purpose === 'restore' ? (new UserRepository($this->pdo))->findClosurePendingById($this->member->id) : $this->member;
         $this->rows->stageProof($id, 'consent', $unknown ? null : $user->id, $unknown ? null : $user->sessionVersion,
-            ['subject' => $unknown ? 'new-private-subject' : 'private-subject', 'auth_time' => null, 'started_at' => time()], null);
+            ['subject' => $unknown ? 'new-private-subject' : 'private-subject', 'auth_time' => null, 'started_at' => time(),
+                'uploads_grant' => $uploadsGrant], null);
         $code = NativeConfig::token();
         $this->rows->statement("UPDATE native_auth_transactions SET phase = 'staged', code_hash = :hash, code_expires_at = LEAST(clock_timestamp() + interval '90 seconds', expires_at) WHERE id = :id",
             ['id' => $id, 'hash' => hash('sha256', $code)]);
@@ -147,6 +148,40 @@ final class NativeAuthContinuationTest extends DatabaseTestCase
         self::assertSame(1, (int) $this->pdo->query('SELECT COUNT(*) FROM rules_acceptances')->fetchColumn());
         self::assertSame('completed', $this->rows->require($pending['id'])['outcome']);
         $this->rejects('native_session_changed', fn () => $this->continuation->finishSignUp('AnotherName', null, 1, '192.0.2.3'));
+    }
+
+    /**
+     * #496: the app's sign-up carries the provider token's upload grant from the staged proof
+     * through the continuation into the account's creation transaction. Only a provider that
+     * passes grants sets provider trust: a Google proof claiming one changes nothing.
+     */
+    public function testANativeSignUpCarriesTheUploadGrantIntoAccountCreation(): void
+    {
+        self::assertSame(['steward' => false, 'provider' => true], $this->nativeSignUpTrust('networkxxiii'));
+    }
+
+    public function testANativeGoogleSignUpNeverGetsProviderTrustWhateverItsProofSays(): void
+    {
+        self::assertSame(['steward' => false, 'provider' => false], $this->nativeSignUpTrust('google'));
+    }
+
+    /** @return array{steward:?bool, provider:bool} the new account's upload trust */
+    private function nativeSignUpTrust(string $provider): array
+    {
+        $this->pdo->exec('UPDATE system_settings SET uploads_need_trust = TRUE');
+        $this->nativeConfig = $this->configWith(['applicationOrigin' => 'https://chat.test', 'oidcRedirectOrigin' => 'https://chat.test',
+            'webauthnRpId' => 'chat.test', 'webauthnOrigin' => 'https://chat.test',
+            'oidcProviders' => ['google' => ['client_id' => 'client', 'client_secret' => 'secret', 'endpoint_override' => ''],
+                'networkxxiii' => ['client_id' => 'client', 'client_secret' => 'secret', 'endpoint_override' => '']],
+            'nativeAndroidApps' => [['package' => 'de.networkxxiii.chitchat', 'sha256_cert_fingerprint' => implode(':', array_fill(0, 32, 'AB'))]]]);
+        $this->continuation = new NativeAuthContinuation($this->pdo, $this->nativeConfig);
+
+        $pending = $this->pending(unknown: true, provider: $provider, uploadsGrant: true);
+        self::assertSame('pending_sign_up', $pending['result']['outcome']);
+        $result = $this->continuation->finishSignUp('Newcomer', null, null, '198.51.100.3');
+        self::assertSame('completed', $result['outcome']);
+
+        return (new \ChitChat\Upload\UploadTrustService($this->pdo))->state((int) $result['user']['id']);
     }
 
     public function testNewPrimaryIntentClearsTheOldNativeContinuationAndOrdinaryWebMfaKeepsItsIpPin(): void

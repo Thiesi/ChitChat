@@ -66,21 +66,23 @@ final class AuthService
         string $ipAddress,
         ?string $birthDate = null,
         mixed $acceptedRulesVersion = null,
+        bool $uploadsGrant = false,
     ): AuthenticatedUser {
         return $this->createAccount($usernameInput, null, $ipAddress, $birthDate, [
             'provider' => $provider,
             'subject' => $subject,
-        ], $acceptedRulesVersion);
+        ], $acceptedRulesVersion, providerUploadsGrant: $uploadsGrant);
     }
 
     /** Account creation can share the native continuation's consume transaction. */
     public function registerWithProviderInTransaction(
         string $usernameInput, string $provider, string $subject, string $ipAddress,
-        ?string $birthDate = null, mixed $acceptedRulesVersion = null,
+        ?string $birthDate = null, mixed $acceptedRulesVersion = null, bool $uploadsGrant = false,
     ): AuthenticatedUser {
         if (!$this->pdo->inTransaction()) throw new RuntimeException('Provider registration requires an outer transaction.');
         return $this->createAccount($usernameInput, null, $ipAddress, $birthDate,
-            ['provider' => $provider, 'subject' => $subject], $acceptedRulesVersion, ownTransaction: false);
+            ['provider' => $provider, 'subject' => $subject], $acceptedRulesVersion, ownTransaction: false,
+            providerUploadsGrant: $uploadsGrant);
     }
 
     /** @param ?array{provider:string, subject:string} $identity */
@@ -93,6 +95,8 @@ final class AuthService
         mixed $acceptedRulesVersion,
         #[\SensitiveParameter] ?string &$issuedRecoveryKey = null,
         bool $ownTransaction = true,
+        // The sign-up token's upload grant (#496); only a provider that passes grants sets it.
+        bool $providerUploadsGrant = false,
     ): AuthenticatedUser {
         (new LockdownService($this->pdo))->assertOpen();
         $username = Username::display($usernameInput);
@@ -181,6 +185,9 @@ SQL);
                     throw new RuntimeException('Unable to prepare sign-in provider connection.');
                 }
                 $identityStatement->execute(['user_id' => $userId] + $identity);
+                if ($providerUploadsGrant) {
+                    (new \ChitChat\Upload\UploadTrustService($this->pdo))->grantProviderAtSignUp($userId, $identity['provider']);
+                }
             }
 
             if ($password !== null) {

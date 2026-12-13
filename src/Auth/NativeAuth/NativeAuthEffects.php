@@ -34,7 +34,7 @@ final readonly class NativeAuthEffects
 
     /** The caller holds rules, policy, account and native-row locks; no provider HTTP is allowed here.
      * @param array<string,mixed> $row
-     * @param array{subject:string,auth_time:?int,started_at:int} $proof
+     * @param array{subject:string,auth_time:?int,started_at:int,uploads_grant:bool} $proof
      */
     public function apply(array $row, array $proof, string $ip): NativeAuthOutcome
     {
@@ -108,6 +108,7 @@ final readonly class NativeAuthEffects
         }
         $remaining = max(1, (new DateTimeImmutable((string) $row['expires_at']))->getTimestamp() - $this->guard->now()->getTimestamp());
         return new NativeAuthOutcome((string) $row['id'], $purpose, $provider, $outcome, $user,
-            in_array($outcome, ['pending_mfa', 'pending_sign_up'], true) ? $subject : null, $remaining);
+            in_array($outcome, ['pending_mfa', 'pending_sign_up'], true) ? $subject : null, $remaining,
+            uploadsGrant: $outcome === 'pending_sign_up' && $proof['uploads_grant']);
     }
 }

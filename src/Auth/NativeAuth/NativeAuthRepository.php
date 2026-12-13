@@ -106,7 +106,7 @@ WHERE id = :id
 SQL, ['id' => $id, 'outcome' => $outcome, 'active' => (int) $active, 'pending' => (int) $active]);
     }
 
-    /** @param array{subject:string,auth_time:?int,started_at:int} $proof */
+    /** @param array{subject:string,auth_time:?int,started_at:int,uploads_grant:bool} $proof */
     public function stageProof(string $id, string $phase, ?int $userId, ?int $version, array $proof, ?string $picture): void
     {
         if ($picture !== null && $userId !== null) {

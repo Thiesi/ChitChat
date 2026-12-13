@@ -407,6 +407,44 @@ final class OidcServiceTest extends DatabaseTestCase
         }
     }
 
+    /**
+     * #496: a sign-up through the central login takes the upload grant from its own token, set
+     * in the account's creation transaction, so a granted newcomer can upload in the first session.
+     */
+    public function testACentralLoginSignUpGetsProviderTrustFromItsOwnTokenAtCreation(): void
+    {
+        $oidc = $this->networkXxiii();
+        $this->users();
+        $this->pdo->exec('UPDATE system_settings SET uploads_need_trust = TRUE');
+        $trust = new \ChitChat\Upload\UploadTrustService($this->pdo);
+        $users = new UserRepository($this->pdo);
+
+        foreach ([
+            'Granted' => [['chitchat', 'chitchat-uploads'], true],
+            'Ungranted' => [['chitchat', 'ChitChat-uploads'], false],
+        ] as $username => [$services, $granted]) {
+            $this->provider->subject = 'nx-' . strtolower($username);
+            $this->provider->extraClaims = ['nx_services' => $services];
+            $state = $this->authorize('login', null, $oidc, 'networkxxiii')['state'];
+            self::assertSame('/?sign_up=continue', $oidc->complete(['state' => $state, 'code' => 'c'], '127.0.0.3'));
+            $user = $users->findAuthenticatedById($oidc->completeSignUp($username, null, '127.0.0.3')->id) ?? self::fail('No account.');
+            // Created while uploads need trust: no steward trust; the provider decides.
+            self::assertSame(['steward' => false, 'provider' => $granted], $trust->state($user->id), $username);
+            self::assertSame($granted, $trust->allowedFor($user), $username);
+        }
+        self::assertSame(1, (int) $this->pdo->query("SELECT COUNT(*) FROM audit_log WHERE action = 'auth.provider_upload_grant_synced' AND metadata_json->>'source' = 'sign_up'")?->fetchColumn());
+        self::assertSame(0, (int) $this->pdo->query("SELECT COUNT(*) FROM realtime_events WHERE event_type = 'uploads_allowed_changed'")?->fetchColumn(),
+            'A new account has no session to tell.');
+
+        // Google passes no grants: its sign-ups never get provider trust.
+        $this->provider->subject = 'google-signup';
+        $this->provider->extraClaims = ['nx_services' => ['chitchat', 'chitchat-uploads']];
+        $state = $this->authorize('login', null)['state'];
+        self::assertSame('/?sign_up=continue', $this->oidc->complete(['state' => $state, 'code' => 'c'], '127.0.0.3'));
+        $googler = $this->oidc->completeSignUp('Googler', null, '127.0.0.3');
+        self::assertSame(['steward' => false, 'provider' => false], $trust->state($googler->id));
+    }
+
     /** #496: every round trip with the central login syncs its upload grant, from that token's claims. */
     public function testTheCentralLoginsUploadGrantIsSyncedAtEveryRoundTrip(): void
     {

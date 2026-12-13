@@ -172,6 +172,24 @@ SQL, ['id' => $userId]);
     }
 
     /**
+     * Called inside the transaction that creates an account through a provider sign-up, after
+     * its identity row: the sign-up token's upload grant gives provider trust at once (#496).
+     * Only providers that pass grants count. No event: the account has no session yet.
+     */
+    public function grantProviderAtSignUp(int $userId, string $provider): void
+    {
+        if (!$this->pdo->inTransaction()) {
+            throw new RuntimeException('A sign-up grant needs the account-creation transaction.');
+        }
+        if (!OidcProvider::passesGrants($provider)) {
+            return;
+        }
+        $this->run("UPDATE users SET upload_trust_provider_at = NOW() WHERE id = :id AND account_kind = 'member'", ['id' => $userId]);
+        $this->audit->log(null, 'auth.provider_upload_grant_synced', 'user', (string) $userId,
+            ['provider' => $provider, 'held' => true, 'source' => 'sign_up'], '127.0.0.1');
+    }
+
+    /**
      * Called by the system-settings update, inside its transaction with system_settings locked,
      * when uploads_need_trust changes. Switching on decides every undecided member account.
      * Either way every connection is told to re-read session.php.

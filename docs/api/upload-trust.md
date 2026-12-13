@@ -48,7 +48,7 @@ The resulting states, while the setting is on:
 
 While the setting is on, no member account is undecided: switching on decided them all, and new ones start "not trusted".
 
-An account that is connected to both NETWORK XXIII and Google follows the provider rule. A new account created through a provider sign-up gets its provider trust at its next sign-in or step-up with that provider, not at sign-up.
+An account that is connected to both NETWORK XXIII and Google follows the provider rule. A sign-up through the central login takes the upload grant from its own token: the new account has provider trust from its creation (the same transaction), so it can upload in its first session. That holds for the app's sign-up too.
 
 ## Clients
 

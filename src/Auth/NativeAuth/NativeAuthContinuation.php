@@ -118,7 +118,8 @@ final readonly class NativeAuthContinuation
             $context = NativeAuthSession::continuation() ?? throw NativeAuthGuard::failure('native_session_changed');
             if ($this->guard->identityUser((string) $row['provider'], $context['subject'], true) !== null) throw NativeAuthGuard::failure('identity_changed');
             $user = (new AuthService($this->pdo, $this->config))->registerWithProviderInTransaction(
-                $username, (string) $row['provider'], $context['subject'], $ip, $birthDate, $acceptedRulesVersion);
+                $username, (string) $row['provider'], $context['subject'], $ip, $birthDate, $acceptedRulesVersion,
+                uploadsGrant: $context['uploads_grant']);
             $this->usable($row);
             $this->rows->statement('UPDATE native_auth_transactions SET user_id = :user_id, user_version = :version WHERE id = :id',
                 ['id' => $row['id'], 'user_id' => $user->id, 'version' => $user->sessionVersion]);
