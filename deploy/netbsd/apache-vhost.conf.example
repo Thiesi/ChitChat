@@ -17,6 +17,9 @@ DocumentRoot /home/APPUSER/app/public
 	Require all granted
 	DirectoryIndex index.php
 	FallbackResource /index.php
+	# Pass the Authorization header to PHP-FPM (off by default), for the bearer
+	# tokens of /metrics.php and the operator API (#497).
+	CGIPassAuth On
 	<FilesMatch "\.php$">
 		SetHandler "proxy:unix:/var/run/php-fpm-APPUSER.sock|fcgi://APPUSER/"
 	</FilesMatch>

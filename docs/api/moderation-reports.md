@@ -34,6 +34,8 @@ account closure or attachment cleanup. A reporter's personal export includes
 their own report metadata/details, never these moderator-only image bytes or
 another reporter's details.
 
+A sign-in provider's account system can read how many different people reported an account recently, as counts only: see [operator report counts](operator-report-counts.md).
+
 ## `POST /api/v1/reports/user.php`
 
 Authentication (member or guest) and CSRF are required:
