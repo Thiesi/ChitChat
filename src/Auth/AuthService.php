@@ -185,9 +185,8 @@ SQL);
                     throw new RuntimeException('Unable to prepare sign-in provider connection.');
                 }
                 $identityStatement->execute(['user_id' => $userId] + $identity);
-                if ($providerUploadsGrant) {
-                    (new \ChitChat\Upload\UploadTrustService($this->pdo))->grantProviderAtSignUp($userId, $identity['provider']);
-                }
+                // The sign-up token's answer, held or not, is recorded (#496).
+                (new \ChitChat\Upload\UploadTrustService($this->pdo))->recordProviderAtSignUp($userId, $identity['provider'], $providerUploadsGrant);
             }
 
             if ($password !== null) {

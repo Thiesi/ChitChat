@@ -314,6 +314,65 @@ final class UploadTrustTest extends DatabaseTestCase
         self::assertFalse($this->trust->allowedFor($late));
     }
 
+    public function testACentralLoginSignUpWithoutTheGrantWhileOffGetsNoTrustAtSwitchOn(): void
+    {
+        // The open-sign-up sequence: accounts made through the central login while the setting is off.
+        $without = $this->auth->registerWithProvider('Without', 'networkxxiii', 'nx-without', '127.0.0.7', uploadsGrant: false);
+        $with = $this->auth->registerWithProvider('WithGrant', 'networkxxiii', 'nx-with', '127.0.0.8', uploadsGrant: true);
+        self::assertNotNull($this->pdo->query("SELECT upload_trust_provider_synced_at FROM users WHERE id = {$without->id}")?->fetchColumn());
+
+        $this->switch(true);
+
+        self::assertSame(['steward' => false, 'provider' => false], $this->trust->state($without->id));
+        self::assertFalse($this->trust->allowedFor($this->reload($without)));
+        self::assertSame(['steward' => false, 'provider' => true], $this->trust->state($with->id));
+        self::assertTrue($this->trust->allowedFor($this->reload($with)));
+    }
+
+    public function testTheGateIsCheckedAgainInsideTheUploadTransaction(): void
+    {
+        $this->switch(true);
+        $member = $this->member('Member');
+        $peer = $this->member('Peer');
+        $this->trust->setSteward($this->root, $member->id, true, '127.0.0.1');
+        $config = $this->config;
+        // A connection on which a steward stops trusting the member after the first check, just
+        // as the upload's own transaction begins.
+        $racing = new class (sprintf('pgsql:host=%s;port=%d;dbname=%s;sslmode=%s', $config->databaseHost, $config->databasePort,
+            $config->databaseName, $config->databaseSslMode), $config->databaseUser, $config->databasePassword, $member->id) extends \PDO {
+            public bool $revoked = false;
+
+            public function __construct(string $dsn, string $user, string $password, private int $memberId)
+            {
+                parent::__construct($dsn, $user, $password, [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION,
+                    \PDO::ATTR_DEFAULT_FETCH_MODE => \PDO::FETCH_ASSOC, \PDO::ATTR_EMULATE_PREPARES => false]);
+            }
+
+            public function beginTransaction(): bool
+            {
+                if (!$this->revoked) {
+                    $this->revoked = true;
+                    parent::exec("UPDATE users SET upload_trust_steward = FALSE WHERE id = {$this->memberId}");
+                }
+
+                return parent::beginTransaction();
+            }
+        };
+        $path = TestScratch::file('upload-trust-race', 'hello from a racing upload');
+        try {
+            (new DirectMessageAttachmentService($racing, $this->config))
+                ->upload($member, $peer->id, IncomingFile::forTesting('notes.txt', $path), '', '127.0.0.9');
+            self::fail('Trust withdrawn during the upload must still refuse it.');
+        } catch (ApiException $exception) {
+            self::assertSame([403, 'upload_trust_required'], [$exception->status, $exception->errorCode]);
+        } finally {
+            TestScratch::remove($path);
+        }
+        self::assertTrue($racing->revoked, 'The first check passed and the transaction began.');
+        self::assertSame(0, (int) $this->pdo->query('SELECT COUNT(*) FROM direct_messages')?->fetchColumn());
+        self::assertSame(0, (int) $this->pdo->query('SELECT COUNT(*) FROM direct_message_attachments')?->fetchColumn());
+    }
+
     public function testProviderTrustCountsOnlyWhileTheProviderIsConnectedAndSuperAdministratorsAlwaysUpload(): void
     {
         $member = $this->member('Member');
@@ -418,9 +477,22 @@ final class UploadTrustTest extends DatabaseTestCase
                 self::assertSame('account_changed', $exception->errorCode);
             }
 
+            // Checked again under the account lock where the login is issued: a second factor
+            // begun with the account as it was before the revoke gets no login, and lets go.
+            SessionManager::beginMfaLogin($member, '127.0.0.5', 300);
+            try {
+                (new LoginSessionRepository($this->pdo))->issue($this->reload($member));
+                self::fail('A login must not be issued for a second factor begun before the revoke.');
+            } catch (ApiException $exception) {
+                self::assertSame([401, 'authentication_required'], [$exception->status, $exception->errorCode]);
+            }
+            self::assertArrayNotHasKey('pending_mfa', $_SESSION);
+
             // Nothing blocks the account: a sign-in that starts afterwards works.
+            $member = $this->reload($member);
             SessionManager::beginMfaLogin($member, '127.0.0.5', 300);
             self::assertSame($member->id, SessionManager::pendingMfaUser($users)->id);
+            self::assertSame($member->id, (new LoginSessionRepository($this->pdo))->issue($member)->userId);
             $later = $staged;
             $later['created_at'] = (string) $this->pdo->query('SELECT clock_timestamp()')?->fetchColumn();
             self::assertSame($member->id, $guard->account($later)?->id);

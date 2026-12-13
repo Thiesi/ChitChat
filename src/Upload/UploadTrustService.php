@@ -202,7 +202,7 @@ SQL, ['id' => $userId]);
      * its identity row: the sign-up token's upload grant gives provider trust at once (#496).
      * Only providers that pass grants count. No event: the account has no session yet.
      */
-    public function grantProviderAtSignUp(int $userId, string $provider): void
+    public function recordProviderAtSignUp(int $userId, string $provider, bool $held): void
     {
         if (!$this->pdo->inTransaction()) {
             throw new RuntimeException('A sign-up grant needs the account-creation transaction.');
@@ -210,9 +210,16 @@ SQL, ['id' => $userId]);
         if (!OidcProvider::passesGrants($provider)) {
             return;
         }
-        $this->run("UPDATE users SET upload_trust_provider_at = NOW(), upload_trust_provider_synced_at = NOW() WHERE id = :id AND account_kind = 'member'", ['id' => $userId]);
-        $this->audit->log(null, 'auth.provider_upload_grant_synced', 'user', (string) $userId,
-            ['provider' => $provider, 'held' => true, 'source' => 'sign_up'], '127.0.0.1');
+        // Held or not, the provider has answered: a later switch-on keeps that answer.
+        $this->run(<<<'SQL'
+UPDATE users SET upload_trust_provider_synced_at = NOW(),
+    upload_trust_provider_at = CASE WHEN CAST(:held AS boolean) THEN NOW() END
+WHERE id = :id AND account_kind = 'member'
+SQL, ['id' => $userId, 'held' => $held ? 'true' : 'false']);
+        if ($held) {
+            $this->audit->log(null, 'auth.provider_upload_grant_synced', 'user', (string) $userId,
+                ['provider' => $provider, 'held' => true, 'source' => 'sign_up'], '127.0.0.1');
+        }
     }
 
     /**

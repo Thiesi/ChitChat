@@ -26,6 +26,9 @@ final readonly class AuthenticatedUser
         public bool $mfaEnabled = false,
         // Set while a moderator requires a new username; writes are refused until then (#164).
         public ?array $usernameChange = null,
+        // When bin/chitchat-revoke last withdrew access (#496), as loaded: a sign-in begun with
+        // one value can't finish once it has changed.
+        public ?string $signInsRevokedAt = null,
     ) {
     }
 

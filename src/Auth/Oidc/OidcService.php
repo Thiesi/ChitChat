@@ -322,6 +322,12 @@ final class OidcService
         // The identity and the trust that came from it go together (#496).
         $this->pdo->beginTransaction();
         try {
+            // The account first, as the forget hook does, so the two never deadlock.
+            $lock = $this->pdo->prepare('SELECT id FROM users WHERE id = :id FOR NO KEY UPDATE');
+            if ($lock === false) {
+                throw new RuntimeException('Unable to prepare the account lock.');
+            }
+            $lock->execute(['id' => $actor->id]);
             $statement = $this->pdo->prepare('DELETE FROM user_identities WHERE user_id = :user_id AND provider = :provider');
             if ($statement === false) {
                 throw new RuntimeException('Unable to prepare identity removal.');

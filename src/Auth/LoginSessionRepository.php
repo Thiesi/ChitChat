@@ -43,6 +43,7 @@ final readonly class LoginSessionRepository
             sort($accounts, SORT_NUMERIC);
             foreach ($accounts as $id) $this->query('SELECT id FROM users WHERE id = :id FOR NO KEY UPDATE', ['id' => $id]);
             $this->assertAccount($user);
+            $this->assertPendingNotRevoked($user);
             $this->query('SELECT id FROM login_sessions WHERE user_id = :user ORDER BY id FOR UPDATE', ['user' => $user->id])->fetchAll();
             if ($old !== null) {
                 $this->retireBinding($old['user_id'], $old['id'], $old['hash'], 'replaced');
@@ -245,6 +246,25 @@ SQL, ['user' => $actor->id, 'version' => $actor->sessionVersion, 'current' => $c
     public function prune(): int
     {
         return $this->query("DELETE FROM login_sessions WHERE revoked_at < clock_timestamp() - interval '7 days'")->rowCount();
+    }
+
+    /**
+     * A second factor that began before the sign-in provider withdrew access can't finish (#496).
+     * Checked again here, under the account lock bin/chitchat-revoke takes first, so a revoke
+     * either is seen or waits and then ends this new login too.
+     */
+    private function assertPendingNotRevoked(AuthenticatedUser $user): void
+    {
+        $pending = $_SESSION['pending_mfa'] ?? null;
+        if (!is_array($pending) || ($pending['user_id'] ?? null) !== $user->id || !array_key_exists('sign_ins_revoked_at', $pending)) {
+            return;
+        }
+        $current = $this->query('SELECT sign_ins_revoked_at FROM users WHERE id = :id', ['id' => $user->id])->fetchColumn();
+        if (($current === null || $current === false ? null : (string) $current) !== $pending['sign_ins_revoked_at']) {
+            // Let it go, so the next sign-in starts afresh.
+            unset($_SESSION['pending_mfa'], $_SESSION['webauthn_ceremony']);
+            throw new ApiException(401, 'authentication_required', 'Authentication is required.');
+        }
     }
 
     private function assertAccount(AuthenticatedUser $user): void

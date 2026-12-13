@@ -158,7 +158,7 @@ SQL, 'account-closure state update');
 
         $lookup = $this->prepare(<<<'SQL'
 SELECT id, username, password_hash, session_version, account_state, closure_finalizes_at,
-       mfa_policy_generation, mfa_enabled_at
+       mfa_policy_generation, mfa_enabled_at, sign_ins_revoked_at
 FROM users
 WHERE
 SQL . ' ' . UserRepository::SIGN_IN_MATCH . UserRepository::SIGN_IN_ORDER, 'account-restoration authentication');
@@ -185,7 +185,7 @@ SQL . ' ' . UserRepository::SIGN_IN_MATCH . UserRepository::SIGN_IN_ORDER, 'acco
         $this->rateLimiter->consume('account_restore_ip', 'ip:' . $ipAddress);
         $lookup = $this->prepare(<<<'SQL'
 SELECT id, username, session_version, account_state, closure_finalizes_at,
-       mfa_policy_generation, mfa_enabled_at
+       mfa_policy_generation, mfa_enabled_at, sign_ins_revoked_at
 FROM users
 WHERE id = :id
 SQL, 'account-restoration lookup');
@@ -221,6 +221,7 @@ SQL, 'account-restoration lookup');
             sessionVersion: (int) $user['session_version'],
             mfaPolicyGeneration: (int) $user['mfa_policy_generation'],
             mfaEnabled: $user['mfa_enabled_at'] !== null,
+            signInsRevokedAt: ($user['sign_ins_revoked_at'] ?? null) === null ? null : (string) $user['sign_ins_revoked_at'],
         );
     }
 
