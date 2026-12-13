@@ -28,6 +28,7 @@ final class ConfigTest extends TestCase
             'INACTIVITY_WARNING_SECONDS',
             'SSE_CONNECTION_LEASE_SECONDS',
             'METRICS_BEARER_TOKEN',
+            'OPERATOR_API_TOKEN',
             'MAINTENANCE_MAX_AGE_HOURS',
             'PRIVILEGED_STEP_UP_MAX_AGE_SECONDS',
             'SESSION_IDLE_DAYS',
@@ -157,6 +158,18 @@ final class ConfigTest extends TestCase
 
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('METRICS_BEARER_TOKEN');
+        Config::fromEnvironment();
+    }
+
+    public function testOperatorTokenIsOffByDefaultAndMustBeLongWhenSet(): void
+    {
+        self::assertSame('', Config::fromEnvironment()->operatorApiToken);
+        putenv('OPERATOR_API_TOKEN=' . str_repeat('k', 32));
+        self::assertSame(str_repeat('k', 32), Config::fromEnvironment()->operatorApiToken);
+        putenv('OPERATOR_API_TOKEN=' . str_repeat('k', 31));
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('OPERATOR_API_TOKEN');
         Config::fromEnvironment();
     }
 

@@ -6,6 +6,10 @@ The project uses semantic versioning. Release-candidate versions are pre-release
 
 ## [Unreleased]
 
+### Added
+
+- `GET /api/v1/operator/report-counts.php` (#497): a sign-in provider's account system can read how many different people reported one of its accounts in the last 24 hours and 7 days, as counts only. Dismissed reports still count. It's off unless `OPERATOR_API_TOKEN` (at least 32 characters) is set, and it accepts the token only as `Authorization: Bearer`. Rate-limited by IP (`operator_report_counts`, 600 per 600 s, failed attempts included). It starts no session. See `docs/api/operator-report-counts.md`
+
 ## [3.23.0] - 2026-12-09
 
 Sign-ins unused for `SESSION_IDLE_DAYS` days end in ChitChat's own sign-in registry: they leave "Signed-in sessions", stop receiving push, and maintenance retires them with their push registrations. One forward-only migration (`0067`), no API changes, and nobody is signed out by the upgrade. On an existing installation the first sweep needs a one-time confirmation. See the [`v3.23.0` release notes](docs/releases/v3.23.0.md).

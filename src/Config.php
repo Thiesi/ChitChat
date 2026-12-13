@@ -79,6 +79,8 @@ final readonly class Config
         ?\ChitChat\Auth\Totp\TotpKeyRing $totpKeyRing = null,
         /** A sign-in unused for this many days ends: PHP's session.gc_maxlifetime (#488). */
         public int $sessionIdleDays = self::DEFAULT_SESSION_IDLE_DAYS,
+        /** Bearer secret for operator/report-counts.php (#497); empty = the endpoint doesn't exist. */
+        public string $operatorApiToken = '',
     ) {
         if ($this->databasePort < 1 || $this->databasePort > 65535) {
             throw new InvalidArgumentException('DB_PORT must be between 1 and 65535.');
@@ -109,6 +111,9 @@ final readonly class Config
         }
         if ($this->metricsBearerToken !== '' && strlen($this->metricsBearerToken) < 24) {
             throw new InvalidArgumentException('METRICS_BEARER_TOKEN must contain at least 24 characters when enabled.');
+        }
+        if ($this->operatorApiToken !== '' && strlen($this->operatorApiToken) < 32) {
+            throw new InvalidArgumentException('OPERATOR_API_TOKEN must contain at least 32 characters when enabled.');
         }
         if ($this->maintenanceMaxAgeHours < 1 || $this->maintenanceMaxAgeHours > 720) {
             throw new InvalidArgumentException('MAINTENANCE_MAX_AGE_HOURS must be between 1 and 720.');
@@ -218,6 +223,7 @@ final readonly class Config
                 self::env('TOTP_ENCRYPTION_KEYS', '{}'), self::env('TOTP_ACTIVE_KEY_ID', ''),
             ),
             sessionIdleDays: self::envInt('SESSION_IDLE_DAYS', self::DEFAULT_SESSION_IDLE_DAYS),
+            operatorApiToken: self::env('OPERATOR_API_TOKEN', ''),
         );
     }
 

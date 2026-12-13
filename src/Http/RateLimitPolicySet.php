@@ -209,6 +209,7 @@ final readonly class RateLimitPolicySet
             'password_reset_ip' => self::definition(30, 900, 1, 1_000, 60, 86_400),
             'password_reset_challenge' => self::definition(60, 60, 1, 1_000, 1, 3_600),
             'recovery_key_management' => self::definition(10, 3_600, 1, 100, 60, 86_400),
+            'operator_report_counts' => self::definition(600, 600, 1, 10_000, 60, 86_400),
         ];
     }
 

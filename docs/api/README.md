@@ -19,6 +19,7 @@
 - [Message editing and author deletion](message-mutations.md)
 - [Message search](message-search.md)
 - [Moderation reports](moderation-reports.md)
+- [Operator report counts](operator-report-counts.md)
 - [Required username changes](username-change.md)
 - [Message-revision review](message-revision-review.md)
 - [Privacy notifications](privacy-notifications.md)
