@@ -485,7 +485,7 @@ final class UploadTrustTest extends DatabaseTestCase
     private function nativeTransaction(AuthenticatedUser $user): array
     {
         $hex = static fn (string $seed): string => hash('sha256', $seed);
-        $id = str_repeat('N', 43);
+        $id = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '='); // A valid transaction token.
         $this->pdo->prepare(<<<'SQL'
 INSERT INTO native_auth_transactions (id, native_binding_hash, state_hash, code_challenge, client_id, redirect_uri, config_hash,
     provider, purpose, user_id, user_version, phase, code_hash, code_expires_at, expires_at)

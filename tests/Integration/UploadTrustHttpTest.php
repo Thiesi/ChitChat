@@ -52,7 +52,7 @@ final class UploadTrustHttpTest extends DatabaseTestCase
             self::assertSame([403, 'forbidden'], $this->error('member', self::TRUST, $trust));
             self::assertSame([404, 'picture_not_found'], $this->error('member', self::IMPORT_SAVE, $crop));
 
-            // A guest: refused by both, CSRF first.
+            // A guest: refused by both endpoints, CSRF first; neither opts in to guests.
             $this->request('guest', '/api/v1/session.php');
             [$status] = $this->request('guest', '/api/v1/guest/start.php', $this->challenge('guest'));
             self::assertSame(201, $status);
@@ -60,7 +60,7 @@ final class UploadTrustHttpTest extends DatabaseTestCase
             foreach ([self::TRUST => $trust, self::IMPORT_SAVE => $crop] as $path => $payload) {
                 self::assertSame([403, 'csrf_failed'], $this->error('guest', $path, $payload, false), $path);
             }
-            self::assertSame([403, 'forbidden'], $this->error('guest', self::TRUST, $trust));
+            self::assertSame([403, 'guest_not_allowed'], $this->error('guest', self::TRUST, $trust));
             self::assertSame([403, 'guest_not_allowed'], $this->error('guest', self::IMPORT_SAVE, $crop));
 
             // The Super-Administrator, a steward: a member yes, a guest never.
