@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ChitChat\Tests\Integration;
 
+use ChitChat\Audit\AuditLogger;
 use ChitChat\Auth\AuthService;
 use ChitChat\Moderation\ReportCountService;
 
@@ -81,10 +82,19 @@ VALUES ('direct', ?, ?, ?, ?, CASE WHEN CAST(? AS boolean) THEN NOW() END, ?)
 RETURNING id
 SQL);
         $dismissed = $dismissedBy !== null;
+        // A closed case must reference its closure audit entry (checked at commit), which the
+        // audit insert links: both in one transaction, as the moderation service does.
+        $this->pdo->beginTransaction();
         $statement->execute([$messageId, $subjectUserId, $dismissed ? 'dismissed' : 'open', $dismissedBy,
             $dismissed ? 'true' : 'false', $dismissed ? 'no_violation' : null]);
+        $caseId = (int) $statement->fetchColumn();
+        if ($dismissed) {
+            (new AuditLogger($this->pdo))->log($dismissedBy, 'moderation.case_closed', 'moderation_case', (string) $caseId,
+                ['status' => 'dismissed'], '127.0.0.1');
+        }
+        $this->pdo->commit();
 
-        return (int) $statement->fetchColumn();
+        return $caseId;
     }
 
     private function report(int $caseId, int $reporterId, string $ago): void
