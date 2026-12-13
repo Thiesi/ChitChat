@@ -67,11 +67,12 @@ final class OperatorReportCountsHttpTest extends DatabaseTestCase
             [$status, $body] = $this->request($baseUrl, self::PATH . '?provider=networkxxiii&subject=nobody', 'Bearer ' . self::TOKEN);
             self::assertSame([200, false], [$status, $body['subject_known'] ?? null]);
 
-            // 8: only GET.
+            // Only GET; answered before the rate limit, so it uses up no attempt.
             [$status, $body] = $this->request($baseUrl, $query, 'Bearer ' . self::TOKEN, 'POST');
             self::assertSame([405, 'method_not_allowed'], [$status, $body['error']['code'] ?? null]);
 
-            // 9 is the last allowed attempt; the 10th is limited, even with the right token.
+            // 8 and 9 are the last allowed attempts; the 10th is limited, even with the right token.
+            self::assertSame(200, $this->request($baseUrl, $query, 'Bearer ' . self::TOKEN)[0]);
             self::assertSame(200, $this->request($baseUrl, $query, 'Bearer ' . self::TOKEN)[0]);
             [$status, $body] = $this->request($baseUrl, $query, 'Bearer ' . self::TOKEN);
             self::assertSame([429, 'rate_limited'], [$status, $body['error']['code'] ?? null]);

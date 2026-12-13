@@ -14,8 +14,8 @@ final class ReportCountServiceTest extends DatabaseTestCase
     {
         $auth = new AuthService($this->pdo, $this->config);
         $subject = $auth->register('Subject', 'a very secure password', '127.0.0.1');
-        $other = $auth->register('Other', 'another secure password', '127.0.0.2');
-        $quiet = $auth->register('Quiet', 'a quiet secure password', '127.0.0.3');
+        $other = $auth->register('Other', 'a second secure password', '127.0.0.2');
+        $quiet = $auth->register('Quiet', 'a third secure password', '127.0.0.3');
         $a = $auth->register('ReporterA', 'reporter a secure password', '127.0.0.4');
         $b = $auth->register('ReporterB', 'reporter b secure password', '127.0.0.5');
         $c = $auth->register('ReporterC', 'reporter c secure password', '127.0.0.6');
