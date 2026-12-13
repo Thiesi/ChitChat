@@ -363,7 +363,7 @@ export function saveConsequences(current, payload, part) {
     lines.push('Switching guest access off ends every guest visit at once.');
   }
   if (part === 'access' && current?.uploads_need_trust === false && payload.uploads_need_trust === true) {
-    lines.push('Everyone with an account now stays trusted to upload. Accounts created from now on can upload only once a steward trusts them, or their sign-in provider grants it.');
+    lines.push('Accounts that exist now keep uploading, unless a steward has already decided otherwise or their sign-in provider has withheld its upload grant. Accounts created from now on can upload only once a steward trusts them, or their sign-in provider grants it.');
   }
   const destructive = part === 'data' && [
     payload.room_message_retention_days,

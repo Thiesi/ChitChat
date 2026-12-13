@@ -147,7 +147,7 @@ $appName = htmlspecialchars(\ChitChat\Admin\ApplicationNameService::resolve($con
                 </select>
               </label>
               <p id="uploads-need-trust-note" class="admin-muted">
-                Only trusted accounts may then send attachments or upload a profile picture; everyone else still chats, and may still use their Google or Twitch picture. Everyone with an account when you switch it on stays trusted. Accounts created later need a steward's trust under People, or a sign-in provider's upload grant.
+                Only trusted accounts may then send attachments or upload a profile picture; everyone else still chats, and may still use their sign-in provider's picture. Accounts that exist when you switch it on keep uploading, unless a steward has already decided otherwise or their sign-in provider has withheld its upload grant. Accounts created later need a steward's trust under People, or a sign-in provider's upload grant.
               </p>
               <!-- #417: disabled, with its note, until the Play listing is public (android_app_available). -->
               <label>

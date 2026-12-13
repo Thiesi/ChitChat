@@ -183,7 +183,7 @@ test('Access: each consequence of its own that applies is a line in one styled q
 });
 
 // #496: switching "Uploads need trust" on says who keeps uploading; switching it off needs no question.
-const UPLOADS_LINE = 'Everyone with an account now stays trusted to upload. Accounts created from now on can upload only once a steward trusts them, or their sign-in provider grants it.';
+const UPLOADS_LINE = 'Accounts that exist now keep uploading, unless a steward has already decided otherwise or their sign-in provider has withheld its upload grant. Accounts created from now on can upload only once a steward trusts them, or their sign-in provider grants it.';
 
 test('Access: switching uploads need trust on is its one line and is saved; off is saved without a question', async ({ page }) => {
   const requests = await fixture(page);

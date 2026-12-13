@@ -315,8 +315,9 @@ function renderUploadTrust(user) {
   else {
     lines.push(steward ? 'A steward trusts this account to upload.' : trust.steward === false
       ? 'No steward trusts this account to upload.'
-      : 'Not decided yet: this account stays trusted when “Uploads need trust” is switched on.');
-    if (trust.provider) lines.push('Its sign-in provider also grants uploads.');
+      : 'Not decided yet: switching “Uploads need trust” on keeps this account uploading, unless its sign-in provider has withheld its upload grant.');
+    // "also" only next to a steward's trust.
+    if (trust.provider) lines.push(steward ? 'Its sign-in provider also grants uploads.' : 'Its sign-in provider grants uploads.');
   }
   elements['upload-trust-status'].textContent = lines.join(' ');
   elements['upload-trust-toggle'].textContent = steward ? 'Stop trusting to upload' : 'Trust to upload';
