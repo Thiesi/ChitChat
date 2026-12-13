@@ -10,7 +10,7 @@ Uploads are never stored as sent. The server checks the type (JPEG, PNG, or WebP
 
 ### `POST /api/v1/account/avatar/upload.php`
 
-Multipart form with the image in the `avatar` field, at most 5 MB; authentication and the CSRF token are required. The browser lets the user crop first, but the server crops again regardless. Returns `{"avatar": {"has_avatar": true, "avatar_version": …}}`; audited as `account.avatar_updated`. The previous picture's file is deleted.
+Multipart form with the image in the `avatar` field, at most 5 MB; authentication and the CSRF token are required. The browser lets the user crop first, but the server crops again regardless. Returns `{"avatar": {"has_avatar": true, "avatar_version": …}}`; audited as `account.avatar_updated`. The previous picture's file is deleted. While the installation's uploads need trust, an untrusted account gets `403 upload_trust_required` ([upload trust](upload-trust.md)).
 
 ### Using the Google or Twitch picture
 
@@ -18,7 +18,18 @@ Multipart form with the image in the `avatar` field, at most 5 MB; authenticatio
 
 ### `GET /api/v1/account/avatar/imported.php`
 
-Hands the fetched picture to the crop step once and forgets it; `404 picture_not_found` afterwards. The cropped result is uploaded through `upload.php` like any other picture, so it is re-encoded the same way. A picture is never fetched automatically, at sign-in or sign-up.
+Shows the fetched picture to the crop step, as long as it is waiting; `404 picture_not_found` when none is. Reading it doesn't use it up (#496). A picture is never fetched automatically, at sign-in or sign-up.
+
+### `POST /api/v1/account/avatar/import-save.php`
+
+Saves the waiting fetched picture (#496). Body: `{"x": 0, "y": 0, "size": 96}`, the square to keep, in the fetched picture's own pixels. CSRF required, the `attachment_upload` rate limit applies, and it needs **no upload trust**: no file is sent, only the server's own copy is cropped, and it is re-encoded like an upload.
+
+- Only the signed-in account's own waiting picture, and only once: it is consumed in the same transaction as the save, and only if it is still the same picture (`409 picture_changed` otherwise).
+- `400 validation_error` if the square is not inside the picture; the picture keeps waiting, so the crop can be tried again.
+- `404 picture_not_found` if nothing is waiting (or it waited more than 15 minutes).
+- Answers like `upload.php`, and is audited as `account.avatar_updated` with `{"source": "import"}`.
+
+Before #496, the browser uploaded the cropped result through `upload.php`. That would now need upload trust.
 
 ### `POST /api/v1/account/avatar/remove.php`
 
@@ -133,7 +144,7 @@ The bundled account page serializes `export` as formatted UTF-8 JSON and downloa
 
 The export includes:
 
-- account profile timestamps, optional birth date, date and time display preferences, role grants, and ban history;
+- account profile timestamps, optional birth date, date and time display preferences, role grants, upload trust (`{"steward": true|false|null, "provider": bool}`, #496), and ban history;
 - rooms created by the account, current room memberships (with how far the account has read in each), and pending invitations;
 - retained room messages authored by the account, including their retained revision history;
 - retained direct messages the account can already read, including attachment metadata;

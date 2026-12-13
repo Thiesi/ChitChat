@@ -16,6 +16,7 @@
 - [Image dimensions and preview renditions](image-previews.md)
 - [Direct messages](direct-messages.md)
 - [Direct-message attachments](direct-message-attachments.md)
+- [Upload trust](upload-trust.md)
 - [Message editing and author deletion](message-mutations.md)
 - [Message search](message-search.md)
 - [Moderation reports](moderation-reports.md)

@@ -18,6 +18,7 @@ use ChitChat\Upload\AttachmentImageMetadata;
 use ChitChat\Upload\AttachmentVariant;
 use ChitChat\Upload\AttachmentPolicy;
 use ChitChat\Upload\IncomingFile;
+use ChitChat\Upload\UploadTrustService;
 use ChitChat\Policy\PolicyService;
 use PDO;
 use RuntimeException;
@@ -67,6 +68,8 @@ final class DirectMessageAttachmentService
         ?int $replyToMessageId = null,
     ): array {
         (new PolicyService($this->pdo))->assertMayWrite($actor);
+        // Before anything is stored (#496).
+        (new UploadTrustService($this->pdo))->assertMayUpload($actor);
         $recipient = $this->requireOtherUser($actor, $recipientUserId);
         $caption = trim($captionInput);
         if (mb_strlen($caption, 'UTF-8') > 4000) {

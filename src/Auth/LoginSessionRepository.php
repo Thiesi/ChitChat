@@ -196,6 +196,30 @@ SQL, ['user' => $actor->id, 'version' => $actor->sessionVersion, 'current' => $c
         }
     }
 
+    /**
+     * Ends every current sign-in of an account, with its push subscriptions, for a sign-in
+     * provider that withdrew access (bin/chitchat-revoke, #496). Retiring is all it does: no
+     * flag and no session-version bump, so the next sign-in works as usual once the provider
+     * allows it again. Runs in the caller's transaction.
+     *
+     * @return array{logins:int, push_subscriptions:int}
+     */
+    public function revokeAllInTransaction(int $userId): array
+    {
+        if (!$this->pdo->inTransaction()) throw new \RuntimeException('Revoking every sign-in requires a transaction.');
+        $this->query('SELECT id FROM users WHERE id = :id FOR NO KEY UPDATE', ['id' => $userId]);
+        $rows = $this->query('SELECT id FROM login_sessions WHERE user_id = :user AND revoked_at IS NULL ORDER BY id FOR UPDATE',
+            ['user' => $userId])->fetchAll();
+        $logins = 0;
+        $subscriptions = 0;
+        foreach ($rows as $row) {
+            $subscriptions += $this->retire($userId, (string) $row['id'], 'revoked');
+            $logins++;
+        }
+
+        return ['logins' => $logins, 'push_subscriptions' => $subscriptions];
+    }
+
     /** Explicit logout: keep a tombstone, remove its subscriptions atomically. */
     public function logout(int $userId, string $id, string $hash): void
     {

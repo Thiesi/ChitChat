@@ -48,6 +48,10 @@ final readonly class OidcProvider
      */
     private const SERVICE_GRANT_CLAIM = 'nx_services';
     private const SERVICE_GRANT = 'chitchat';
+    /** The extra grant that makes an account trusted to upload (#496). */
+    private const UPLOAD_GRANT = 'chitchat-uploads';
+    /** Providers that pass per-service grants, and so can grant upload trust (#496). */
+    private const GRANTING_PROVIDERS = ['networkxxiii'];
 
     /** @param list<string> $issuers */
     public function __construct(
@@ -173,20 +177,66 @@ final readonly class OidcProvider
      */
     public function grantsAccess(array $claims): bool
     {
-        if ($this->name !== 'networkxxiii') {
+        if (!self::passesGrants($this->name)) {
             return true;
         }
+
+        return in_array(self::SERVICE_GRANT, self::grants($claims) ?? [], true);
+    }
+
+    /**
+     * Whether verified ID-token claims grant upload trust (#496): the same claim, with the
+     * same exact-type rules, must list UPLOAD_GRANT. Always false for a provider that passes
+     * no grants, so Google and Twitch never touch it.
+     *
+     * @param array<string, mixed> $claims
+     */
+    public function grantsUploads(array $claims): bool
+    {
+        return self::passesGrants($this->name) && in_array(self::UPLOAD_GRANT, self::grants($claims) ?? [], true);
+    }
+
+    /** Whether this provider passes per-service grants, and so syncs upload trust (#496). */
+    public static function passesGrants(string $name): bool
+    {
+        return in_array($name, self::GRANTING_PROVIDERS, true);
+    }
+
+    /** @return list<string> providers whose accounts get upload trust from the provider (#496) */
+    public static function grantingProviders(): array
+    {
+        return self::GRANTING_PROVIDERS;
+    }
+
+    /**
+     * The grant names bin/chitchat-revoke understands: losing access, or losing uploads (#496).
+     *
+     * @return array{access:string, uploads:string}
+     */
+    public static function grantNames(): array
+    {
+        return ['access' => self::SERVICE_GRANT, 'uploads' => self::UPLOAD_GRANT];
+    }
+
+    /**
+     * The claim's grants: a list of strings, or null for anything else (missing included).
+     *
+     * @param array<string, mixed> $claims
+     * @return ?list<string>
+     */
+    private static function grants(array $claims): ?array
+    {
         $services = $claims[self::SERVICE_GRANT_CLAIM] ?? null;
         if (!is_array($services) || !array_is_list($services)) {
-            return false;
+            return null;
         }
         foreach ($services as $service) {
             if (!is_string($service)) {
-                return false;
+                return null;
             }
         }
 
-        return in_array(self::SERVICE_GRANT, $services, true);
+        return $services;
     }
 
     public static function redirectUri(Config $config): string

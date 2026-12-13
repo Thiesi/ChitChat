@@ -160,6 +160,8 @@ SQL);
             }
             $userId = (int) $insertedId;
             $policies->recordAcceptance($userId, $rulesVersion, $ipAddress);
+            // While uploads need trust, a new account starts not trusted (#496).
+            (new \ChitChat\Upload\UploadTrustService($this->pdo))->decideNewMember($userId);
 
             if ($isFirstUser) {
                 $roleStatement = $this->pdo->prepare(

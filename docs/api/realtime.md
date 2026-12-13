@@ -219,6 +219,14 @@ The event is an invalidation signal, not a complete online/offline transition. B
 
 Sent to every connection when a moderator replaces an account's username and again when the account chooses its new one ([required username changes](username-change.md)). Clients update every rendered occurrence of that user ID; for the viewer's own ID they refresh `session.php`. Stored events are not rewritten: a client replaying older events after a reconnect receives this event after them, in order.
 
+### `uploads_allowed_changed`
+
+```json
+{ "uploads_allowed": false }
+```
+
+A hint to re-read `session.php`'s `uploads_allowed` ([upload trust](upload-trust.md), #496). It is targeted at the account, with its new value, when its upload permission actually changes. It goes to every connection with `{"uploads_allowed": null}` (re-read it) when an administrator switches "Uploads need trust". It never says who changed it or why.
+
 ### `forced_logout`
 
 Kicks, bans, and administrator password resets publish a targeted forced-logout event in the same transaction that increments the user's session version. The stream also revalidates session version and active bans during every poll, so invalidation remains enforced even if the event is missed or expires.

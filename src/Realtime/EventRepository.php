@@ -26,6 +26,8 @@ final class EventRepository
         'rooms_changed',
         'typing',
         'user_renamed',
+        // Re-read session.php's uploads_allowed (#496).
+        'uploads_allowed_changed',
     ];
 
     public function __construct(private readonly PDO $pdo)

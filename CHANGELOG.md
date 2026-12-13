@@ -6,6 +6,19 @@ The project uses semantic versioning. Release-candidate versions are pre-release
 
 ## [Unreleased]
 
+### Added
+
+- Uploads can require a trusted account (#496). The operational setting **Uploads need trust** (`uploads_need_trust`) is **off by default**: nothing changes until an administrator switches it on. While it's on, room and direct-message attachments and uploading a profile picture answer `403 upload_trust_required` for an untrusted account; taking over the Google or Twitch picture stays open to everyone. Trust comes from a steward (`POST /api/v1/moderation/upload-trust.php`, Manage under People) or from the NETWORK XXIII central login's `chitchat-uploads` grant, synced at every sign-in and step-up. Switching the setting on keeps everyone with an account at that moment able to upload (provider-linked accounts through provider trust); accounts created while it's on start untrusted; switching it off changes no trust. `session.php` gains `uploads_allowed`, and the realtime event `uploads_allowed_changed` says when to re-read it. Migration `0068`
+- `bin/chitchat-revoke <sub> chitchat|chitchat-uploads` for the central login's account tool (#496): `chitchat` ends every current sign-in of the account, with its push subscriptions, and stores nothing else, so the next sign-in works once the central login allows it; `chitchat-uploads` removes the upload trust it gave. Exit 0/2/1 as for the forget hook
+
+### Changed
+
+- The Google or Twitch profile picture is now saved by `POST /api/v1/account/avatar/import-save.php`, which crops the server's own copy to `{x, y, size}`, once (#496). `account/avatar/imported.php` only shows it now. Before, the browser uploaded the cropped result through `account/avatar/upload.php`
+
+### Documentation
+
+- `docs/api/upload-trust.md` (new): the setting, the trust states when switching on, off and on again, the steward and provider rules, `uploads_allowed`, the event and `bin/chitchat-revoke`. Session, realtime, attachments, account, operational settings, admin and `INSTALL.md` point to it
+
 ## [3.23.0] - 2026-12-09
 
 Sign-ins unused for `SESSION_IDLE_DAYS` days end in ChitChat's own sign-in registry: they leave "Signed-in sessions", stop receiving push, and maintenance retires them with their push registrations. One forward-only migration (`0067`), no API changes, and nobody is signed out by the upgrade. On an existing installation the first sweep needs a one-time confirmation. See the [`v3.23.0` release notes](docs/releases/v3.23.0.md).

@@ -35,6 +35,7 @@ import { renamedUser, renameInMessages, renameInPings } from './renames.js';
 import { startUsernameGate, stopUsernameGate } from './username-gate.js';
 import { autosize } from './autosize.js';
 import { refocusComposer } from './refocus.js';
+import { applyUploadsAllowed, refreshUploadsAllowed } from './uploads-allowed.js';
 
 const registrationChallenge = createRegistrationChallenge();
 const guestChallenge = createRegistrationChallenge('/api/v1/guest/challenge.php');
@@ -260,7 +261,7 @@ async function bootstrap() {
 
   if (session.user) {
     openResetIfRequested({ signedIn: true });
-    await enterApplication(session.user);
+    await enterApplication(session.user, session);
   } else {
     renderGuestEntry();
     showAuthMode(session.pending_sign_up || wantsRegistration ? 'register' : 'login');
@@ -274,9 +275,12 @@ async function bootstrap() {
   }
 }
 
-async function enterApplication(user) {
+async function enterApplication(user, session = null) {
   state.user = user;
   const guest = user.guest === true;
+  // Upload controls follow uploads_allowed (#496): from the page's session, or asked for after signing in.
+  if (session) applyUploadsAllowed(session);
+  else if (!guest) void refreshUploadsAllowed().catch(() => {});
   window.chitchatTheme?.setGuest(guest);
   elements['chat-shell'].classList.toggle('guest-mode', guest);
   elements['auth-shell'].classList.add('hidden');
@@ -1793,6 +1797,11 @@ function attachStreamListeners(source) {
     if (message && !message.outgoing) {
       alertUser('dm', `Message from ${message.sender?.username ?? 'someone'}`);
     }
+  });
+
+  // This account's upload permission changed (#496): re-read it; the controls follow.
+  source.addEventListener('uploads_allowed_changed', () => {
+    void refreshUploadsAllowed().catch(handleApiFailure);
   });
 
   // A name changed (#164): every rendered occurrence follows; your own refreshes the session.

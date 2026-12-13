@@ -220,6 +220,16 @@ $appName = htmlspecialchars(\ChitChat\Admin\ApplicationNameService::resolve($con
       <button id="save-global-roles" class="primary-button" type="button">Save roles</button>
 
       <hr>
+      <!-- #496: steward trust to upload; it matters while "Uploads need trust" is on. -->
+      <section class="form-stack" aria-labelledby="upload-trust-heading">
+        <h3 id="upload-trust-heading">Uploads</h3>
+        <p id="upload-trust-status" class="admin-muted"></p>
+        <div class="action-row">
+          <button id="upload-trust-toggle" class="secondary-button" type="button">Trust to upload</button>
+        </div>
+      </section>
+
+      <hr>
       <label>Reason <input id="moderation-reason" maxlength="500" placeholder="Optional when signing out; recommended for bans"></label>
       <label>Ban until <span class="optional-label">optional; empty bans until lifted</span>
         <input id="ban-expiry" type="datetime-local">

@@ -1,4 +1,5 @@
 import { ApiError, apiGet, apiUpload, logError } from './api.js';
+import { refreshUploadsAllowed } from './uploads-allowed.js';
 import { imageBox } from './image-box.js';
 import { checkDownloadsBeforeOpening } from './file-availability.js';
 
@@ -81,6 +82,8 @@ async function submitAttachment(event) {
     if (error instanceof ApiError && error.code === 'direct_message_unavailable') {
       window.setTimeout(() => window.location.reload(), 500);
     }
+    // Trust was lost meanwhile (#496): the server says so; hide the controls too.
+    if (error instanceof ApiError && error.code === 'upload_trust_required') void refreshUploadsAllowed().catch(() => {});
   } finally {
     setBusy(false);
     refocusComposer(elements['dm-message-input'], elements['dm-send']);

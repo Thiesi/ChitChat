@@ -191,6 +191,10 @@ final class OidcService
                 ['provider' => $provider->name, 'purpose' => $flow['purpose']], $ipAddress);
             throw new OidcRedirectException($returnTo, sprintf("Your %s account doesn't have access to ChitChat.", $provider->label));
         }
+        // Fresh grants, every purpose and the native flow alike: the connected account's
+        // upload trust follows the provider's upload grant (#496).
+        (new \ChitChat\Upload\UploadTrustService($this->pdo))->syncProvider(
+            $provider->name, (string) $claims['sub'], $provider->grantsUploads($claims), $ipAddress);
         return new OidcVerification($provider, $flow['purpose'], $flow['user_id'],
             $flow['created_at'], $flow['native_transaction'], $claims);
     }

@@ -117,8 +117,8 @@ $appName = htmlspecialchars(\ChitChat\Admin\ApplicationNameService::resolve($con
                 <p>You choose the crop. The server keeps a fresh 256 × 256 copy without any photo metadata, such as location.</p>
               </details>
               <div class="account-action-row">
-                <label class="secondary-button file-button" for="avatar-file">Upload a picture</label>
-                <input id="avatar-file" class="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp">
+                <label class="secondary-button file-button uploads-only" for="avatar-file">Upload a picture</label>
+                <input id="avatar-file" class="visually-hidden uploads-only" type="file" accept="image/jpeg,image/png,image/webp">
                 <button id="avatar-remove" class="secondary-button hidden" type="button">Remove picture</button>
                 <span id="avatar-providers" class="avatar-providers"></span>
               </div>

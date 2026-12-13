@@ -138,6 +138,17 @@ $appName = htmlspecialchars(\ChitChat\Admin\ApplicationNameService::resolve($con
               <p class="admin-muted">
                 Lets visitors look around without an account, in rooms that allow guests. Each visit is a numbered guest that ends after two idle hours or a day at most. Switching it off ends every visit.
               </p>
+              <!-- #496: only trusted accounts may upload attachments or a profile picture. -->
+              <label>
+                <span>Uploads need trust</span>
+                <select id="uploads-need-trust" aria-describedby="uploads-need-trust-note">
+                  <option value="0">Disabled</option>
+                  <option value="1">Enabled</option>
+                </select>
+              </label>
+              <p id="uploads-need-trust-note" class="admin-muted">
+                Only trusted accounts may then send attachments or upload a profile picture; everyone else still chats, and may still use their Google or Twitch picture. Everyone with an account when you switch it on stays trusted. Accounts created later need a steward's trust under People, or a sign-in provider's upload grant.
+              </p>
               <!-- #417: disabled, with its note, until the Play listing is public (android_app_available). -->
               <label>
                 <span>Point members to ChitChat for Android</span>

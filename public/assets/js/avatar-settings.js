@@ -6,6 +6,7 @@ import { attachPhoto, avatarTone, initials, refreshPhoto, setAvatarHue } from '.
 import { withProviderIcon } from './provider-icons.js';
 import { formatDateTime } from './datetime.js';
 import { pageLifetime } from './page-lifetime.js';
+import { applyUploadsAllowed, refreshUploadsAllowed } from './uploads-allowed.js';
 
 /**
  * "Member since" on You (S5a): from the profile this card already loads, so
@@ -43,6 +44,8 @@ window.addEventListener('DOMContentLoaded', async () => {
   // and saving waits for it, so a quick save cannot go out without a token.
   const session = apiGet('/api/v1/session.php');
   session.catch(() => {}); // Failures surface where it is awaited.
+  // Without upload trust the Upload button goes; taking over a provider's picture stays (#496).
+  session.then(applyUploadsAllowed, () => {});
   let user = null;
   const showState = async () => {
     if (!user) return;
@@ -110,8 +113,21 @@ window.addEventListener('DOMContentLoaded', async () => {
     status.textContent = 'That image could not be read. Choose a JPEG, PNG, or WebP image.';
   });
 
-  // A chosen file or a fetched provider picture both open the crop step.
-  const openCrop = (file) => {
+  // The square the frame shows, in the picture's own pixels: what import-save.php crops (#496).
+  const cropSquare = () => {
+    const width = image.naturalWidth;
+    const height = image.naturalHeight;
+    const size = Math.max(1, Math.min(width, height, Math.floor(OUTPUT / scale)));
+    const x = Math.min(width - size, Math.max(0, Math.round(-offsetX / scale)));
+    const y = Math.min(height - size, Math.max(0, Math.round(-offsetY / scale)));
+    return { x, y, size };
+  };
+
+  // A chosen file or a fetched provider picture both open the crop step. A fetched picture
+  // is saved by the server from its own copy; only a chosen file is uploaded (#496).
+  let imported = false;
+  const openCrop = (file, fromProvider = false) => {
+    imported = fromProvider;
     if (!ACCEPTED.includes(file.type)) {
       status.textContent = 'Choose a JPEG, PNG, or WebP image.';
       return;
@@ -173,15 +189,20 @@ window.addEventListener('DOMContentLoaded', async () => {
       try {
         if (!blob) throw new Error('The picture could not be prepared.');
         await session;
-        const form = new FormData();
-        form.append('avatar', blob, 'avatar.png');
-        await apiUpload('/api/v1/account/avatar/upload.php', form);
+        if (imported) {
+          await apiPost('/api/v1/account/avatar/import-save.php', cropSquare());
+        } else {
+          const form = new FormData();
+          form.append('avatar', blob, 'avatar.png');
+          await apiUpload('/api/v1/account/avatar/upload.php', form);
+        }
         dialog.close();
         status.textContent = 'Picture saved.';
         if (user) refreshPhoto(user.id);
         await showState();
       } catch (error) {
         status.textContent = error instanceof ApiError || error instanceof Error ? error.message : 'Uploading failed.';
+        if (error instanceof ApiError && error.code === 'upload_trust_required') void refreshUploadsAllowed().catch(() => {});
         dialog.close();
       } finally {
         save.disabled = false;
@@ -271,7 +292,7 @@ window.addEventListener('DOMContentLoaded', async () => {
       const response = await fetch('/api/v1/account/avatar/imported.php', { credentials: 'same-origin', signal: pageLifetime().signal() });
       if (!response.ok) throw new Error('The fetched picture has expired. Please fetch it again.');
       const blob = await response.blob();
-      openCrop(new File([blob], 'picture', { type: blob.type }));
+      openCrop(new File([blob], 'picture', { type: blob.type }), true);
     } catch (error) {
       status.textContent = error instanceof Error ? error.message : 'The picture could not be loaded.';
     }

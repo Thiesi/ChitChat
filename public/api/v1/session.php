@@ -58,6 +58,10 @@ SQL);
         'user' => $user?->toSessionArray(),
         'mfa_pending' => $mfaPending,
         'attachments' => AttachmentPolicy::forSession($config, $user),
+        // Whether this account may upload attachments or a profile picture (#496): null signed out,
+        // false for guests or while it needs trust it doesn't have, true otherwise. Clients hide the
+        // upload controls unless it is exactly true; uploads_allowed_changed says when to re-read it.
+        'uploads_allowed' => (new \ChitChat\Upload\UploadTrustService($pdo))->allowedFor($user),
         // Date and time display; null while signed out (the client then follows the browser).
         'preferences' => $user === null ? null : (new DisplayPreferenceService($pdo))->get($user->id),
         // People this account ignores in rooms; their messages are collapsed.

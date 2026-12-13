@@ -56,6 +56,7 @@ Endpoint::run($config, static function () use ($config): ApiResult {
         backupMaxAgeHours: Request::optionalInteger($payload, 'backup_max_age_hours'),
         maintenanceMaxAgeHours: $maintenanceMaxAge,
         androidAppPromotion: array_key_exists('android_app_promotion', $payload) ? Request::boolean($payload, 'android_app_promotion') : null,
+        uploadsNeedTrust: array_key_exists('uploads_need_trust', $payload) ? Request::boolean($payload, 'uploads_need_trust') : null,
     );
 
     return ApiResult::ok(['settings' => $settings]);

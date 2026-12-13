@@ -67,6 +67,8 @@ final class AttachmentService
         ?int $replyToMessageId = null,
     ): array {
         (new PolicyService($this->pdo))->assertMayWrite($actor);
+        // Before anything is stored (#496).
+        (new UploadTrustService($this->pdo))->assertMayUpload($actor);
         if ($roomId < 1) {
             throw new ApiException(400, 'validation_error', 'room_id must be positive.');
         }

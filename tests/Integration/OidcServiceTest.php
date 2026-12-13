@@ -249,10 +249,12 @@ final class OidcServiceTest extends DatabaseTestCase
         $this->provider->picture = (string) base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==', true);
         self::assertSame('/account.php?picture=ready', $this->oidc->complete(['state' => $query['state'], 'code' => 'c'], '127.0.0.2'));
         $avatars = new AvatarService($this->pdo, $this->config);
-        $import = $avatars->takeImport($member->id);
+        $import = $avatars->peekImport($member->id);
         self::assertSame('image/png', $import['media_type'] ?? null);
         self::assertSame($this->provider->picture, $import['image'] ?? null);
-        self::assertNull($avatars->takeImport($member->id), 'The picture is handed over once.');
+        // Showing it for the crop leaves it waiting; saving it uses it up (#496).
+        self::assertSame($import, $avatars->peekImport($member->id));
+        $png = $this->provider->picture;
 
         // An address outside the provider, or something that is no image, is refused.
         $this->provider->pictureClaim = 'https://evil.example/picture.png';
@@ -260,7 +262,7 @@ final class OidcServiceTest extends DatabaseTestCase
         $this->provider->pictureClaim = FakeProvider::ISSUER . '/picture.png';
         $this->provider->picture = '<svg xmlns="http://www.w3.org/2000/svg"/>';
         $this->assertPictureRefused($member, 'is not a JPEG, PNG, or WebP image');
-        self::assertNull($avatars->takeImport($member->id));
+        self::assertSame($png, $avatars->peekImport($member->id)['image'] ?? null, 'A refused picture never replaces the waiting one.');
     }
 
     private function assertPictureRefused(AuthenticatedUser $user, string $message): void
@@ -402,6 +404,40 @@ final class OidcServiceTest extends DatabaseTestCase
             self::assertSame($member->id, $_SESSION['auth']['user_id']);
         } finally {
             session_write_close();
+        }
+    }
+
+    /** #496: every round trip with the central login syncs its upload grant, from that token's claims. */
+    public function testTheCentralLoginsUploadGrantIsSyncedAtEveryRoundTrip(): void
+    {
+        $oidc = $this->networkXxiii();
+        [, $member] = $this->users();
+        $trust = new \ChitChat\Upload\UploadTrustService($this->pdo);
+        $this->provider->subject = 'nx-member';
+        $this->signInAs($member);
+        $this->provider->extraClaims = ['nx_services' => ['chitchat', 'chitchat-uploads']];
+        $oidc->complete(['state' => $this->authorize('link', $member, $oidc, 'networkxxiii')['state'], 'code' => 'c'], '127.0.0.2');
+        self::assertSame(['steward' => null, 'provider' => true], $trust->state($member->id));
+        // Step-up with the central login needs a fresh auth_time (#445).
+        $this->provider->authTime = time();
+
+        // The same exact-string rules as the access grant: near misses don't count.
+        foreach ([['chitchat', 'ChitChat-uploads'], ['chitchat', 'chitchat-uploads ']] as $services) {
+            $this->provider->extraClaims = ['nx_services' => $services];
+            $oidc->complete(['state' => $this->authorize('step_up', $member, $oidc, 'networkxxiii')['state'], 'code' => 'c'], '127.0.0.2');
+            self::assertFalse($trust->state($member->id)['provider'], json_encode($services, JSON_THROW_ON_ERROR));
+        }
+        $this->provider->extraClaims = ['nx_services' => ['chitchat-uploads', 'chitchat']];
+        $oidc->complete(['state' => $this->authorize('step_up', $member, $oidc, 'networkxxiii')['state'], 'code' => 'c'], '127.0.0.2');
+        self::assertTrue($trust->state($member->id)['provider']);
+
+        // Without access, nothing is synced: the round trip is refused first.
+        $this->provider->extraClaims = ['nx_services' => ['chitchat-uploads']];
+        try {
+            $oidc->complete(['state' => $this->authorize('step_up', $member, $oidc, 'networkxxiii')['state'], 'code' => 'c'], '127.0.0.2');
+            self::fail('The round trip needs the access grant.');
+        } catch (OidcRedirectException) {
+            self::assertTrue($trust->state($member->id)['provider']);
         }
     }
 

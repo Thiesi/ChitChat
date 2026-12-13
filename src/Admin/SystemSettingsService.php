@@ -56,6 +56,8 @@ final class SystemSettingsService
         int|false|null $maintenanceMaxAgeHours = false,
         // null leaves it unchanged (#417).
         ?bool $androidAppPromotion = null,
+        // null leaves it unchanged (#496).
+        ?bool $uploadsNeedTrust = null,
     ): array {
         $this->requireSuperAdministrator($actor);
         $this->validateDays('room_message_retention_days', $roomMessageRetentionDays, true);
@@ -110,6 +112,7 @@ SET registration_enabled = :registration_enabled,
     maintenance_max_age_hours = CASE WHEN CAST(:maintenance_max_age_keep AS boolean) THEN maintenance_max_age_hours
         ELSE CAST(:maintenance_max_age_hours AS integer) END,
     android_app_promotion = COALESCE(CAST(:android_app_promotion AS boolean), android_app_promotion),
+    uploads_need_trust = COALESCE(CAST(:uploads_need_trust AS boolean), uploads_need_trust),
     updated_at = NOW()
 WHERE id = 1
 SQL);
@@ -156,8 +159,18 @@ SQL);
                 $androidAppPromotion,
                 $androidAppPromotion === null ? PDO::PARAM_NULL : PDO::PARAM_BOOL,
             );
+            $statement->bindValue(
+                ':uploads_need_trust',
+                $uploadsNeedTrust,
+                $uploadsNeedTrust === null ? PDO::PARAM_NULL : PDO::PARAM_BOOL,
+            );
             $statement->execute();
             $new = $this->load();
+            // Switching on decides every undecided member account; either way every connection
+            // re-reads its upload permission (#496).
+            if ($old['uploads_need_trust'] !== $new['uploads_need_trust']) {
+                (new \ChitChat\Upload\UploadTrustService($this->pdo))->settingSwitched((bool) $new['uploads_need_trust'], $actor, $ipAddress);
+            }
             // Switching guest access off ends every guest at once.
             if ($old['guest_access_enabled'] && !$new['guest_access_enabled']) {
                 (new GuestService($this->pdo))->endAll($actor);
@@ -199,6 +212,7 @@ SELECT registration_enabled::int,
        backup_max_age_hours,
        maintenance_max_age_hours,
        android_app_promotion::int,
+       uploads_need_trust::int,
        updated_at
 FROM system_settings
 WHERE id = 1
@@ -238,6 +252,8 @@ SQL);
             // effect until AndroidAppPromotion::STORE_URL is set, which android_app_available says.
             'android_app_promotion' => (int) $row['android_app_promotion'] === 1,
             'android_app_available' => AndroidAppPromotion::available($this->androidStoreUrl),
+            // Only trusted accounts may upload attachments or a profile picture (#496).
+            'uploads_need_trust' => (int) $row['uploads_need_trust'] === 1,
             'updated_at' => (string) $row['updated_at'],
         ];
     }
