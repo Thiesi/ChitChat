@@ -81,6 +81,8 @@ final readonly class Config
         public int $sessionIdleDays = self::DEFAULT_SESSION_IDLE_DAYS,
         /** Bearer secret for operator/report-counts.php (#497); empty = the endpoint doesn't exist. */
         public string $operatorApiToken = '',
+        // The one sign-in provider the operator token may ask about (#497 review).
+        public string $operatorApiProvider = '',
     ) {
         if ($this->databasePort < 1 || $this->databasePort > 65535) {
             throw new InvalidArgumentException('DB_PORT must be between 1 and 65535.');
@@ -112,8 +114,16 @@ final readonly class Config
         if ($this->metricsBearerToken !== '' && strlen($this->metricsBearerToken) < 24) {
             throw new InvalidArgumentException('METRICS_BEARER_TOKEN must contain at least 24 characters when enabled.');
         }
-        if ($this->operatorApiToken !== '' && strlen($this->operatorApiToken) < 32) {
-            throw new InvalidArgumentException('OPERATOR_API_TOKEN must contain at least 32 characters when enabled.');
+        if ($this->operatorApiToken !== '') {
+            if (strlen($this->operatorApiToken) < 32) {
+                throw new InvalidArgumentException('OPERATOR_API_TOKEN must contain at least 32 characters when enabled.');
+            }
+            if (preg_match('/^[\x21-\x7E]+$/D', $this->operatorApiToken) !== 1) {
+                throw new InvalidArgumentException('OPERATOR_API_TOKEN must contain only printable ASCII characters without spaces.');
+            }
+            if (!array_key_exists($this->operatorApiProvider, $this->oidcProviders)) {
+                throw new InvalidArgumentException('OPERATOR_API_PROVIDER must name a configured sign-in provider when OPERATOR_API_TOKEN is set.');
+            }
         }
         if ($this->maintenanceMaxAgeHours < 1 || $this->maintenanceMaxAgeHours > 720) {
             throw new InvalidArgumentException('MAINTENANCE_MAX_AGE_HOURS must be between 1 and 720.');
@@ -224,6 +234,7 @@ final readonly class Config
             ),
             sessionIdleDays: self::envInt('SESSION_IDLE_DAYS', self::DEFAULT_SESSION_IDLE_DAYS),
             operatorApiToken: self::env('OPERATOR_API_TOKEN', ''),
+            operatorApiProvider: self::env('OPERATOR_API_PROVIDER', ''),
         );
     }
 

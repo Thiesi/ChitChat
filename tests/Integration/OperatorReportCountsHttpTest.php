@@ -16,11 +16,16 @@ final class OperatorReportCountsHttpTest extends DatabaseTestCase
 
     public function testTheEndpointDoesNotExistWithoutAToken(): void
     {
-        $this->withServer(['OPERATOR_API_TOKEN' => ''], function (string $baseUrl): void {
-            [$status, $body, $headers] = $this->request($baseUrl, self::PATH . '?provider=networkxxiii&subject=x', 'Bearer ' . self::TOKEN);
-            self::assertSame([404, ''], [$status, $body]);
-            self::assertArrayNotHasKey('set-cookie', $headers);
-        });
+        // Unset, or only whitespace: off. Every method gets the same bare 404.
+        foreach (['', "  \t "] as $token) {
+            $this->withServer(['OPERATOR_API_TOKEN' => $token, 'OPERATOR_API_PROVIDER' => ''], function (string $baseUrl): void {
+                foreach (['GET', 'POST'] as $method) {
+                    [$status, $body, $headers] = $this->request($baseUrl, self::PATH . '?provider=networkxxiii&subject=x', 'Bearer ' . self::TOKEN, $method);
+                    self::assertSame([404, ''], [$status, $body], $method);
+                    self::assertArrayNotHasKey('set-cookie', $headers);
+                }
+            });
+        }
     }
 
     public function testAnswersCountsOnlyForTheHeaderTokenAndStartsNoSession(): void
@@ -37,46 +42,63 @@ final class OperatorReportCountsHttpTest extends DatabaseTestCase
 
         $this->withServer([
             'OPERATOR_API_TOKEN' => self::TOKEN,
-            'RATE_LIMIT_OPERATOR_REPORT_COUNTS_MAX_ATTEMPTS' => '9',
+            'RATE_LIMIT_OPERATOR_REPORT_COUNTS_MAX_ATTEMPTS' => '12',
             'RATE_LIMIT_OPERATOR_REPORT_COUNTS_WINDOW_SECONDS' => '600',
         ], function (string $baseUrl): void {
             $query = self::PATH . '?provider=networkxxiii&subject=sub-1';
+            $bearer = 'Bearer ' . self::TOKEN;
 
             // 1: no header. 2: wrong token. 3: the right token in the query string only.
-            foreach ([null, 'Bearer ' . self::TOKEN . 'x', null] as $index => $header) {
-                $url = $index === 2 ? $query . '&token=' . self::TOKEN . '&access_token=' . self::TOKEN : $query;
-                [$status, $body, $headers] = $this->request($baseUrl, $url, $header);
-                self::assertSame(401, $status, (string) $index);
-                self::assertSame('unauthorized', $body['error']['code'] ?? null);
-                self::assertStringStartsWith('Bearer', $headers['www-authenticate'] ?? '');
-                self::assertArrayNotHasKey('set-cookie', $headers);
+            // 4: a session cookie without a bearer token.
+            foreach ([[null, $query], [$bearer . 'x', $query],
+                [null, $query . '&token=' . self::TOKEN . '&access_token=' . self::TOKEN]] as $index => [$header, $url]) {
+                $this->assertUnauthorized($this->request($baseUrl, $url, $header), (string) $index);
             }
+            $this->assertUnauthorized($this->request($baseUrl, $query, null, 'GET', ['Cookie: PHPSESSID=0123456789abcdef0123456789']), 'cookie');
 
-            // 4: the answer: counts only, not cached, no cookie.
-            [$status, $body, $headers] = $this->request($baseUrl, $query, 'Bearer ' . self::TOKEN);
+            // 5: the answer, with the scheme in any case: counts only, not cached, no cookie.
+            [$status, $body, $headers] = $this->request($baseUrl, $query, 'bearer ' . self::TOKEN);
             self::assertSame(200, $status);
-            self::assertSame(['subject_known' => true, 'distinct_reporters' => ['last_24_hours' => 1, 'last_7_days' => 1]], $body);
+            self::assertSame(['subject_known' => true, 'distinct_reporters' => ['last_24_hours' => 1, 'last_7_days' => 1],
+                'guest_reporters' => ['last_24_hours' => 0, 'last_7_days' => 0]], $body);
             self::assertSame('no-store', $headers['cache-control'] ?? null);
             self::assertArrayNotHasKey('set-cookie', $headers);
 
-            // 5, 6: validation. 7: an unknown subject.
-            [$status, $body] = $this->request($baseUrl, self::PATH . '?provider=elsewhere&subject=sub-1', 'Bearer ' . self::TOKEN);
-            self::assertSame([400, 'validation_error'], [$status, $body['error']['code'] ?? null]);
-            [$status, $body] = $this->request($baseUrl, self::PATH . '?provider=networkxxiii&subject=' . rawurlencode("a\nb"), 'Bearer ' . self::TOKEN);
-            self::assertSame([400, 'validation_error'], [$status, $body['error']['code'] ?? null]);
-            [$status, $body] = $this->request($baseUrl, self::PATH . '?provider=networkxxiii&subject=nobody', 'Bearer ' . self::TOKEN);
+            // 6, 7: the token is bound to OPERATOR_API_PROVIDER. Any other provider, known (Google)
+            // or not, gets the same bare 404 as an unconfigured endpoint.
+            foreach (['google', 'elsewhere'] as $provider) {
+                [$status, $body] = $this->request($baseUrl, self::PATH . '?provider=' . $provider . '&subject=sub-1', $bearer);
+                self::assertSame([404, ''], [$status, $body], $provider);
+            }
+            // 8: a control character. 9: invalid UTF-8. 10: an unknown subject.
+            foreach (['a%0Ab', '%FF%FE'] as $subject) {
+                [$status, $body] = $this->request($baseUrl, self::PATH . '?provider=networkxxiii&subject=' . $subject, $bearer);
+                self::assertSame([400, 'validation_error'], [$status, $body['error']['code'] ?? null], $subject);
+            }
+            [$status, $body] = $this->request($baseUrl, self::PATH . '?provider=networkxxiii&subject=nobody', $bearer);
             self::assertSame([200, false], [$status, $body['subject_known'] ?? null]);
 
             // Only GET; answered before the rate limit, so it uses up no attempt.
-            [$status, $body] = $this->request($baseUrl, $query, 'Bearer ' . self::TOKEN, 'POST');
+            [$status, $body] = $this->request($baseUrl, $query, $bearer, 'POST');
             self::assertSame([405, 'method_not_allowed'], [$status, $body['error']['code'] ?? null]);
 
-            // 8 and 9 are the last allowed attempts; the 10th is limited, even with the right token.
-            self::assertSame(200, $this->request($baseUrl, $query, 'Bearer ' . self::TOKEN)[0]);
-            self::assertSame(200, $this->request($baseUrl, $query, 'Bearer ' . self::TOKEN)[0]);
-            [$status, $body] = $this->request($baseUrl, $query, 'Bearer ' . self::TOKEN);
+            // 11 and 12 are the last allowed attempts; the 13th is limited, even with the right token.
+            self::assertSame(200, $this->request($baseUrl, $query, $bearer)[0]);
+            self::assertSame(200, $this->request($baseUrl, $query, $bearer)[0]);
+            [$status, $body] = $this->request($baseUrl, $query, $bearer);
             self::assertSame([429, 'rate_limited'], [$status, $body['error']['code'] ?? null]);
         });
+    }
+
+    /** @param array{int,mixed,array<string,string>} $response */
+    private function assertUnauthorized(array $response, string $case): void
+    {
+        [$status, $body, $headers] = $response;
+        self::assertSame(401, $status, $case);
+        self::assertIsArray($body, $case);
+        self::assertSame('unauthorized', $body['error']['code'] ?? null, $case);
+        self::assertStringStartsWith('Bearer', $headers['www-authenticate'] ?? '', $case);
+        self::assertArrayNotHasKey('set-cookie', $headers, $case);
     }
 
     /** @param array<string,string> $environment @param callable(string):void $test */
@@ -90,7 +112,8 @@ final class OperatorReportCountsHttpTest extends DatabaseTestCase
         $log = TestScratch::file('operator-report-counts-http-log');
         $sessions = TestScratch::directory('operator-report-counts-http-sessions');
         $process = proc_open([PHP_BINARY, '-d', 'session.save_path=' . $sessions, '-S', $address, '-t', dirname(__DIR__, 2) . '/public'],
-            [0 => ['pipe', 'r'], 1 => ['file', $log, 'a'], 2 => ['file', $log, 'a']], $pipes, null, [...getenv(), ...$environment]);
+            [0 => ['pipe', 'r'], 1 => ['file', $log, 'a'], 2 => ['file', $log, 'a']], $pipes, null, [...getenv(), 'NETWORKXXIII_OIDC_CLIENT_ID' => 'operator-test-client',
+                'NETWORKXXIII_OIDC_CLIENT_SECRET' => 'operator-test-secret', 'OPERATOR_API_PROVIDER' => 'networkxxiii', ...$environment]);
         self::assertIsResource($process);
         fclose($pipes[0]);
         try {
@@ -107,14 +130,17 @@ final class OperatorReportCountsHttpTest extends DatabaseTestCase
         }
     }
 
-    /** @return array{int,mixed,array<string,string>} */
-    private function request(string $baseUrl, string $path, ?string $authorization, string $method = 'GET'): array
+    /**
+     * @param list<string> $extraHeaders
+     * @return array{int,mixed,array<string,string>}
+     */
+    private function request(string $baseUrl, string $path, ?string $authorization, string $method = 'GET', array $extraHeaders = []): array
     {
         $curl = curl_init($baseUrl . $path);
         self::assertNotFalse($curl);
         $headers = [];
         curl_setopt_array($curl, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 10, CURLOPT_CUSTOMREQUEST => $method,
-            CURLOPT_HTTPHEADER => $authorization === null ? [] : ['Authorization: ' . $authorization],
+            CURLOPT_HTTPHEADER => [...($authorization === null ? [] : ['Authorization: ' . $authorization]), ...$extraHeaders],
             CURLOPT_HEADERFUNCTION => static function ($curl, string $line) use (&$headers): int {
                 $separator = strpos($line, ':');
                 if ($separator !== false) {

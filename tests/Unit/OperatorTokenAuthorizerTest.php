@@ -16,11 +16,13 @@ final class OperatorTokenAuthorizerTest extends TestCase
     {
         self::assertTrue(OperatorTokenAuthorizer::accepts(self::TOKEN, 'Bearer ' . self::TOKEN));
         self::assertTrue(OperatorTokenAuthorizer::accepts(self::TOKEN, '  Bearer ' . self::TOKEN . ' '));
+        // The scheme is case-insensitive; the token is not.
+        self::assertTrue(OperatorTokenAuthorizer::accepts(self::TOKEN, 'bearer ' . self::TOKEN));
+        self::assertTrue(OperatorTokenAuthorizer::accepts(self::TOKEN, 'BEARER ' . self::TOKEN));
 
         foreach ([
             '',
             self::TOKEN,
-            'bearer ' . self::TOKEN,
             'Basic ' . self::TOKEN,
             'Bearer ',
             'Bearer ' . self::TOKEN . 'x',

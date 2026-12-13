@@ -17,7 +17,8 @@ final class OperatorTokenAuthorizer
             return false;
         }
         $authorizationHeader = trim($authorizationHeader);
-        if (preg_match('/^Bearer +(\S+)$/D', $authorizationHeader, $match) !== 1) {
+        // The scheme is case-insensitive (RFC 9110 §11.1).
+        if (preg_match('/^Bearer +(\S+)$/Di', $authorizationHeader, $match) !== 1) {
             return false;
         }
 

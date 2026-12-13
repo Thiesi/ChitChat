@@ -29,6 +29,9 @@ final class ConfigTest extends TestCase
             'SSE_CONNECTION_LEASE_SECONDS',
             'METRICS_BEARER_TOKEN',
             'OPERATOR_API_TOKEN',
+            'OPERATOR_API_PROVIDER',
+            'NETWORKXXIII_OIDC_CLIENT_ID',
+            'NETWORKXXIII_OIDC_CLIENT_SECRET',
             'MAINTENANCE_MAX_AGE_HOURS',
             'PRIVILEGED_STEP_UP_MAX_AGE_SECONDS',
             'SESSION_IDLE_DAYS',
@@ -161,16 +164,36 @@ final class ConfigTest extends TestCase
         Config::fromEnvironment();
     }
 
-    public function testOperatorTokenIsOffByDefaultAndMustBeLongWhenSet(): void
+    public function testOperatorTokenIsOffByDefaultAndMustBeLongPrintableAndBoundToAConfiguredProvider(): void
     {
         self::assertSame('', Config::fromEnvironment()->operatorApiToken);
-        putenv('OPERATOR_API_TOKEN=' . str_repeat('k', 32));
-        self::assertSame(str_repeat('k', 32), Config::fromEnvironment()->operatorApiToken);
-        putenv('OPERATOR_API_TOKEN=' . str_repeat('k', 31));
+        putenv("OPERATOR_API_TOKEN=  \t ");
+        self::assertSame('', Config::fromEnvironment()->operatorApiToken, 'Only whitespace is off.');
 
-        $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('OPERATOR_API_TOKEN');
-        Config::fromEnvironment();
+        putenv('NETWORKXXIII_OIDC_CLIENT_ID=client');
+        putenv('NETWORKXXIII_OIDC_CLIENT_SECRET=secret');
+        putenv('OPERATOR_API_PROVIDER=networkxxiii');
+        putenv('OPERATOR_API_TOKEN=' . str_repeat('k', 32));
+        $config = Config::fromEnvironment();
+        self::assertSame([str_repeat('k', 32), 'networkxxiii'], [$config->operatorApiToken, $config->operatorApiProvider]);
+
+        foreach ([
+            'too short' => [str_repeat('k', 31), 'networkxxiii', 'OPERATOR_API_TOKEN'],
+            'a space' => [str_repeat('k', 16) . ' ' . str_repeat('k', 16), 'networkxxiii', 'OPERATOR_API_TOKEN'],
+            'not ASCII' => [str_repeat('k', 32) . 'é', 'networkxxiii', 'OPERATOR_API_TOKEN'],
+            'no provider' => [str_repeat('k', 32), '', 'OPERATOR_API_PROVIDER'],
+            'a provider not configured' => [str_repeat('k', 32), 'google', 'OPERATOR_API_PROVIDER'],
+            'an unknown provider' => [str_repeat('k', 32), 'elsewhere', 'OPERATOR_API_PROVIDER'],
+        ] as $case => [$token, $provider, $message]) {
+            putenv('OPERATOR_API_TOKEN=' . $token);
+            putenv('OPERATOR_API_PROVIDER=' . $provider);
+            try {
+                Config::fromEnvironment();
+                self::fail("Expected a refusal: {$case}");
+            } catch (InvalidArgumentException $exception) {
+                self::assertStringContainsString($message, $exception->getMessage(), $case);
+            }
+        }
     }
 
     public function testMaintenanceMaximumAgeRangeIsValidated(): void

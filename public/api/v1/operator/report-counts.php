@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use ChitChat\Auth\Oidc\OidcProvider;
 use ChitChat\Database;
 use ChitChat\Http\ApiException;
 use ChitChat\Http\ApiResult;
@@ -13,7 +12,8 @@ use ChitChat\Moderation\ReportCountService;
 use ChitChat\Operator\OperatorTokenAuthorizer;
 
 // How many distinct people reported an account recently, for a sign-in provider's account
-// system (#497). Bearer token from OPERATOR_API_TOKEN only; no session, no cookie.
+// system (#497). Bearer token from OPERATOR_API_TOKEN only; no session, no cookie. The token
+// asks about OPERATOR_API_PROVIDER's accounts only; anything else looks unconfigured.
 /** @var ChitChat\Config $config */
 $config = require dirname(__DIR__, 4) . '/bootstrap/app.php';
 
@@ -34,11 +34,14 @@ Endpoint::run($config, static function () use ($config): ApiResult {
 
     $provider = $_GET['provider'] ?? null;
     $subject = $_GET['subject'] ?? null;
-    if (!is_string($provider) || !OidcProvider::isKnown($provider)) {
-        throw new ApiException(400, 'validation_error', 'provider must name a sign-in provider.');
+    if (!is_string($provider) || !hash_equals($config->operatorApiProvider, $provider)) {
+        // The same bare 404 as an unconfigured endpoint: the token is bound to one provider.
+        http_response_code(404);
+        exit;
     }
-    if (!is_string($subject) || $subject === '' || strlen($subject) > 255 || preg_match('/[\x00-\x1F\x7F]/', $subject) === 1) {
-        throw new ApiException(400, 'validation_error', 'subject must be 1 to 255 characters without control characters.');
+    if (!is_string($subject) || $subject === '' || !mb_check_encoding($subject, 'UTF-8') || mb_strlen($subject, 'UTF-8') > 255
+        || preg_match('/[\x00-\x1F\x7F]/', $subject) === 1) {
+        throw new ApiException(400, 'validation_error', 'subject must be 1 to 255 UTF-8 characters without control characters.');
     }
     header('Cache-Control: no-store');
 
