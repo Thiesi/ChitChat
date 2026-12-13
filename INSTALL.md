@@ -370,6 +370,10 @@ System status also shows phone alerts (the Web Push queue) and backups. Backups 
 
 Protect `/metrics.php` with HTTPS and reverse-proxy or network restrictions in addition to the application bearer token. See `docs/operations/observability.md` for the metric list, scrape configuration, privacy boundary, and alert suggestions.
 
+### Report counts for a sign-in provider
+
+`OPERATOR_API_TOKEN` (at least 32 printable ASCII characters, no spaces) switches on `GET /api/v1/operator/report-counts.php`. A sign-in provider's account system can ask it how many different people reported one of its accounts in the last 24 hours and 7 days, with guests counted separately. It returns counts only, and dismissed reports still count. It's off while the token is empty. `OPERATOR_API_PROVIDER` is required with it: the configured sign-in provider (for example `networkxxiii`) whose accounts the token may ask about. Any other provider answers `404`. Send the token as `Authorization: Bearer <token>`. On Apache, the vhost needs `CGIPassAuth On`, or PHP never sees the header (see [`docs/operations/netbsd-apache.md`](docs/operations/netbsd-apache.md)). If you switch it on, mention in your privacy notice that this number is shared. See [`docs/api/operator-report-counts.md`](docs/api/operator-report-counts.md).
+
 ## Attachments
 
 `ATTACHMENT_STORAGE_PATH` defaults to the repository's absolute `var/uploads` directory. A custom value must be an absolute path outside `public/`. Files are stored with random extensionless keys in two-level shard directories and are never addressed directly by the web server.

@@ -47,6 +47,7 @@ The `registration` policy's environment values are server defaults: a Super-Admi
 | `password_reset_ip` | 30 / 900 s | Password-recovery attempts independently by source IP |
 | `password_reset_challenge` | 60 / 60 s | One-use recovery challenge issuance by source IP |
 | `recovery_key_management` | 10 / 3600 s | Authenticated recovery-key generation/replacement by account |
+| `operator_report_counts` | 600 / 600 s | Operator report-count requests (`/api/v1/operator/report-counts.php`, #497) by source IP, counted before the bearer token is checked |
 | `registration` | 5 / 3600 s | Account registration by source IP |
 | `guest_start` | 5 / 3600 s | Starting a guest session by source IP |
 | `privileged_step_up` | 10 / 900 s | Current-password step-up by account and IP |
