@@ -53,7 +53,8 @@ async function fixture(page, { allowed, upload = null }) {
 }
 
 const attach = (page) => page.locator('label[for="attachment-input"]');
-const paddingLeft = (page) => page.locator('#composer-input').evaluate((field) => getComputedStyle(field).paddingLeft);
+// In pixels; WebKit reports 2.9rem as 46.400002px.
+const paddingLeft = (page) => page.locator('#composer-input').evaluate((field) => parseFloat(getComputedStyle(field).paddingLeft));
 
 test('without upload trust there is no Attach file control; the event brings it back', async ({ page }) => {
   const state = await fixture(page, { allowed: false });
@@ -63,7 +64,7 @@ test('without upload trust there is no Attach file control; the event brings it 
   await expect(attach(page)).toBeHidden();
   await expect(page.locator('html')).toHaveAttribute('data-uploads-blocked', '');
   // Without the paperclip, the field keeps no room for it (as for guests).
-  expect(await paddingLeft(page)).toBe('16px');
+  expect(await paddingLeft(page)).toBeCloseTo(16, 2);
   // The composer still works, and the page stays accessible without the control.
   await page.mouse.move(0, 0);
   const result = await new AxeBuilder({ page }).include('#composer-form').withTags(WCAG).analyze();
@@ -76,7 +77,7 @@ test('without upload trust there is no Attach file control; the event brings it 
   await expect(attach(page)).toBeVisible();
   await expect(page.locator('html')).not.toHaveAttribute('data-uploads-blocked', '');
   expect(state.sessionRequests).toBe(before + 1);
-  expect(await paddingLeft(page)).toBe('46.4px');
+  expect(await paddingLeft(page)).toBeCloseTo(46.4, 2);
 });
 
 test('below 20rem the blocked composer keeps the narrow layout\'s padding', async ({ page }) => {
@@ -84,7 +85,7 @@ test('below 20rem the blocked composer keeps the narrow layout\'s padding', asyn
   await page.setViewportSize({ width: 300, height: 700 });
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('data-uploads-blocked', '');
-  expect(await paddingLeft(page)).toBe('12px');
+  expect(await paddingLeft(page)).toBeCloseTo(12, 2);
 });
 
 test('You: while blocked, the picture card says why instead of the upload limits', async ({ page }) => {
