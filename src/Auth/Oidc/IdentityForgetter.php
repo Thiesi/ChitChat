@@ -86,6 +86,8 @@ final class IdentityForgetter
             $lastMethod = !$hasPassword && $remaining === 0;
             (new AuditLogger($this->pdo))->log(null, 'account.identity_forgotten', 'user', (string) $userId,
                 ['provider' => $provider, 'source' => 'cli', 'last_sign_in_method' => $lastMethod], '127.0.0.1');
+            // Trust that came from this provider goes with it (#496).
+            (new \ChitChat\Upload\UploadTrustService($this->pdo))->providerDisconnected($userId, $provider, 'forget', '127.0.0.1');
             $this->pdo->commit();
 
             return ['forgotten' => true, 'user_id' => $userId, 'last_sign_in_method' => $lastMethod];

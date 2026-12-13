@@ -477,6 +477,10 @@ final class OidcServiceTest extends DatabaseTestCase
         } catch (OidcRedirectException) {
             self::assertTrue($trust->state($member->id)['provider']);
         }
+
+        // Disconnecting the central login takes its trust along: nothing could revoke it afterwards.
+        $oidc->unlink($member, 'networkxxiii', '127.0.0.2');
+        self::assertSame(['steward' => null, 'provider' => false], $trust->state($member->id));
     }
 
     public function testTheCentralLoginsNativeProofIsRefusedWithoutTheGrantToo(): void

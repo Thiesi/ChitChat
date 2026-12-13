@@ -151,6 +151,20 @@ SQL, ['trusted' => $trusted ? 'true' : 'false', 'actor' => $actor->id, 'id' => $
         $this->setProvider((int) $userId, $held, 'auth.provider_upload_grant_synced', ['provider' => $provider, 'held' => $held], $ipAddress);
     }
 
+    /**
+     * A provider account was disconnected (unlinked, or forgotten by the provider's hook): trust
+     * that came from it goes too, since nothing could revoke it any more. Steward trust stays.
+     */
+    public function providerDisconnected(int $userId, string $provider, string $source, string $ipAddress): bool
+    {
+        if (!OidcProvider::passesGrants($provider)) {
+            return false;
+        }
+
+        return $this->setProvider($userId, false, 'auth.provider_upload_grant_synced',
+            ['provider' => $provider, 'held' => false, 'source' => $source], $ipAddress);
+    }
+
     /** bin/chitchat-revoke … chitchat-uploads: removes provider trust; steward trust stays. */
     public function revokeProvider(int $userId, string $provider): bool
     {
@@ -229,8 +243,15 @@ SQL, ['actor' => $actor->id])->rowCount();
      */
     private function setProvider(int $userId, bool $held, string $action, array $metadata, string $ipAddress): bool
     {
-        return $this->transaction(function () use ($userId, $held, $action, $metadata, $ipAddress): bool {
-            $this->lockSettings();
+        // Joining a caller's transaction (the app's link, the forget hook), the caller may already
+        // hold the account's row lock; a settings lock after it would invert the settings switch's
+        // order (settings, then users). The settings lock only sharpens the announcement, and a
+        // switch tells every connection anyway, so it is taken only in our own transaction.
+        $joined = $this->pdo->inTransaction();
+        return $this->transaction(function () use ($userId, $held, $action, $metadata, $ipAddress, $joined): bool {
+            if (!$joined) {
+                $this->lockSettings();
+            }
             $row = $this->run("SELECT account_kind, (upload_trust_provider_at IS NOT NULL)::int AS had FROM users WHERE id = :id FOR NO KEY UPDATE",
                 ['id' => $userId])->fetch();
             if (!is_array($row) || $row['account_kind'] !== 'member' || ((int) $row['had'] === 1) === $held) {

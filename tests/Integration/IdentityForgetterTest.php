@@ -24,6 +24,9 @@ final class IdentityForgetterTest extends DatabaseTestCase
         $logins->issue($member);
         $logins->issue($member);
         $logins->issue($other);
+        // #496: both hold the central login's upload trust; the member also a steward's.
+        $this->pdo->exec("UPDATE users SET upload_trust_provider_at = NOW() WHERE id IN ({$member->id}, {$other->id})");
+        $this->pdo->exec("UPDATE users SET upload_trust_steward = TRUE, upload_trust_steward_at = NOW() WHERE id = {$member->id}");
 
         $result = (new IdentityForgetter($this->pdo))->forget('networkxxiii', 'nx-member');
         self::assertSame(['forgotten' => true, 'user_id' => $member->id, 'last_sign_in_method' => false], $result);
@@ -34,6 +37,10 @@ final class IdentityForgetterTest extends DatabaseTestCase
         self::assertSame(0, $this->countRows("SELECT COUNT(*) FROM login_sessions WHERE user_id = {$other->id} AND revoked_at IS NOT NULL"));
         self::assertSame($member->sessionVersion + 1, $this->countRows("SELECT session_version FROM users WHERE id = {$member->id}"));
         self::assertSame(1, $this->countRows("SELECT COUNT(*) FROM users WHERE id = {$member->id} AND account_state = 'active'"), 'The account stays.');
+        // Trust from the forgotten provider goes with it; the steward's stays, and the other account keeps its own.
+        $trust = new \ChitChat\Upload\UploadTrustService($this->pdo);
+        self::assertSame(['steward' => true, 'provider' => false], $trust->state($member->id));
+        self::assertSame(['steward' => null, 'provider' => true], $trust->state($other->id));
 
         $audit = $this->pdo->query("SELECT actor_user_id, subject_id, metadata_json::text AS metadata FROM audit_log WHERE action = 'account.identity_forgotten'")?->fetchAll();
         self::assertIsArray($audit);

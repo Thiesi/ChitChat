@@ -65,6 +65,8 @@ final readonly class NativeAuthEffects
                     $this->rows->statement('INSERT INTO user_identities (user_id,provider,subject) VALUES (:user_id,:provider,:subject)',
                         ['user_id' => $user->id, 'provider' => $provider, 'subject' => $subject]);
                     $this->audit->log($user->id, 'account.identity_linked', 'user', (string) $user->id, ['provider' => $provider], $ip);
+                    // The callback's sync ran before this identity existed: apply the proof's grant now (#496).
+                    (new \ChitChat\Upload\UploadTrustService($this->pdo))->syncProvider($provider, $subject, $proof['uploads_grant'], $ip);
                 }
             } else {
                 if ($identityUser !== $user->id) throw NativeAuthGuard::failure('identity_changed');

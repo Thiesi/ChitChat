@@ -21,7 +21,7 @@ An account is trusted if either:
 - **a steward trusts it.** Stewards are Super-Administrators, Administrators, Chat Admins and Global Moderators. They use `POST /api/v1/moderation/upload-trust.php`, below, or **Manage** under People.
 - **its sign-in provider grants uploads.** For the NETWORK XXIII central login, that is the `chitchat-uploads` grant in the ID token's `nx_services` claim. It is read with the same exact-type rules as the `chitchat` access grant. ChitChat syncs it from fresh claims at every sign-in, step-up, connection or restore with that provider, the app's included. Google and Twitch pass no grants and never touch it.
 
-Steward trust and provider trust are kept apart. Losing one leaves the other.
+Steward trust and provider trust are kept apart. Losing one leaves the other. Provider trust also goes when that provider account is disconnected: unlinked under Account, or forgotten by the provider's hook (`bin/chitchat-oidc-forget`). Nothing could revoke it after that. Connecting the account applies the connecting token's grant straight away.
 
 ### What switching the setting does
 

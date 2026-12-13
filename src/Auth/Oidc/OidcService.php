@@ -213,7 +213,7 @@ final class OidcService
         $claims = $verified->claims;
         $subject = (string) $claims['sub'];
         return match ($verified->purpose) {
-            'link' => $this->link((int) $verified->userId, $provider, $subject, $ipAddress),
+            'link' => $this->link((int) $verified->userId, $provider, $subject, $ipAddress, $provider->grantsUploads($claims)),
             'step_up' => $this->stepUp((int) $verified->userId, $provider, $claims, $verified->startedAt, $ipAddress),
             'restore' => $this->restore($provider, $subject, $ipAddress),
             'picture' => $this->importPicture((int) $verified->userId, $provider, $claims, $ipAddress),
@@ -324,6 +324,8 @@ final class OidcService
             throw new ApiException(404, 'identity_not_found', 'That sign-in provider is not connected to your account.');
         }
         $this->audit->log($actor->id, 'account.identity_unlinked', 'user', (string) $actor->id, ['provider' => $providerName], $ipAddress);
+        // Trust that came from this provider goes with it (#496).
+        (new \ChitChat\Upload\UploadTrustService($this->pdo))->providerDisconnected($actor->id, $providerName, 'unlink', $ipAddress);
     }
 
     private function signIn(OidcProvider $provider, string $subject, string $ipAddress, bool $uploadsGrant = false): string
@@ -506,7 +508,7 @@ final class OidcService
             'uploads_grant' => ($pending['uploads_grant'] ?? false) === true];
     }
 
-    private function link(int $userId, OidcProvider $provider, string $subject, string $ipAddress): string
+    private function link(int $userId, OidcProvider $provider, string $subject, string $ipAddress, bool $uploadsGrant = false): string
     {
         $current = SessionManager::currentUserOrNull($this->users);
         if ($current === null || $current->guest || $current->id !== $userId) {
@@ -535,6 +537,8 @@ final class OidcService
             throw $exception;
         }
         $this->audit->log($userId, 'account.identity_linked', 'user', (string) $userId, ['provider' => $provider->name], $ipAddress);
+        // The callback's sync ran before this identity existed: apply the same token's grant now (#496).
+        (new \ChitChat\Upload\UploadTrustService($this->pdo))->syncProvider($provider->name, $subject, $uploadsGrant, $ipAddress);
 
         return '/account.php?connected=' . rawurlencode($provider->name);
     }
