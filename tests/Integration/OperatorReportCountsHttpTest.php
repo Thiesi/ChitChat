@@ -54,7 +54,11 @@ final class OperatorReportCountsHttpTest extends DatabaseTestCase
                 [null, $query . '&token=' . self::TOKEN . '&access_token=' . self::TOKEN]] as $index => [$header, $url]) {
                 $this->assertUnauthorized($this->request($baseUrl, $url, $header), (string) $index);
             }
-            $this->assertUnauthorized($this->request($baseUrl, $query, null, 'GET', ['Cookie: PHPSESSID=0123456789abcdef0123456789']), 'cookie');
+            // A real signed-in session's cookie, replayed without a bearer token.
+            $cookie = $this->signIn($baseUrl, 'Reporter', 'another secure password');
+            [$status, $body] = $this->request($baseUrl, '/api/v1/session.php', null, 'GET', [$cookie]);
+            self::assertSame([200, 'Reporter'], [$status, $body['user']['username'] ?? null], 'The cookie is a live session.');
+            $this->assertUnauthorized($this->request($baseUrl, $query, null, 'GET', [$cookie]), 'cookie');
 
             // 5: the answer, with the scheme in any case: counts only, not cached, no cookie.
             [$status, $body, $headers] = $this->request($baseUrl, $query, 'bearer ' . self::TOKEN);
@@ -90,6 +94,41 @@ final class OperatorReportCountsHttpTest extends DatabaseTestCase
         });
     }
 
+    /** Signs in through login.php and returns the session cookie as a request header. */
+    private function signIn(string $baseUrl, string $username, string $password): string
+    {
+        $jar = TestScratch::file('operator-report-counts-http-cookies');
+        $send = function (string $path, ?string $payload, array $headers) use ($baseUrl, $jar): array {
+            $curl = curl_init($baseUrl . $path);
+            self::assertNotFalse($curl);
+            curl_setopt_array($curl, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 10,
+                CURLOPT_COOKIEFILE => $jar, CURLOPT_COOKIEJAR => $jar, CURLOPT_HTTPHEADER => $headers]);
+            if ($payload !== null) {
+                curl_setopt_array($curl, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $payload]);
+            }
+            $body = curl_exec($curl);
+            $status = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+            self::assertIsString($body, curl_error($curl));
+            unset($curl); // Writes the cookie jar.
+
+            return [$status, json_decode($body, true, 512, JSON_THROW_ON_ERROR)];
+        };
+        try {
+            [, $session] = $send('/api/v1/session.php', null, []);
+            self::assertIsString($session['csrf_token'] ?? null);
+            [$status] = $send('/api/v1/login.php', json_encode(['username' => $username, 'password' => $password], JSON_THROW_ON_ERROR),
+                ['Content-Type: application/json', 'X-CSRF-Token: ' . $session['csrf_token']]);
+            self::assertSame(200, $status);
+            $cookies = (string) file_get_contents($jar);
+        } finally {
+            TestScratch::remove($jar);
+        }
+        $matched = preg_match('/\tCHITCHATSESSID\t(\S+)\s*$/m', $cookies, $match);
+        self::assertSame(1, $matched, 'login.php set the session cookie.');
+
+        return 'Cookie: CHITCHATSESSID=' . $match[1];
+    }
+
     /** @param array{int,mixed,array<string,string>} $response */
     private function assertUnauthorized(array $response, string $case): void
     {
@@ -119,7 +158,8 @@ final class OperatorReportCountsHttpTest extends DatabaseTestCase
         try {
             PhpHttpFixture::waitUntilReady($process, $address, $log);
             $test('http://' . $address);
-            self::assertSame([], array_values(array_diff(scandir($sessions) ?: [], ['.', '..'])), 'No session file is written.');
+            // The operator requests write no session file: at most the one test sign-in's.
+            self::assertLessThanOrEqual(1, count(array_diff(scandir($sessions) ?: [], ['.', '..'])), 'No session file is written.');
         } finally {
             if (proc_get_status($process)['running']) {
                 proc_terminate($process);

@@ -10,6 +10,8 @@ The endpoint exists only while `OPERATOR_API_TOKEN` is set in `.env`. The token 
 
 `OPERATOR_API_PROVIDER` is required with the token. It names the one configured sign-in provider (for example `networkxxiii`) whose accounts the token may ask about; ChitChat refuses to start without it. The token can't be used to probe other providers' account IDs: Google's, for instance, are the same for every service, so a lookup would say who uses ChitChat.
 
+To switch the provider off later, **remove `OPERATOR_API_TOKEN` (and `OPERATOR_API_PROVIDER`) first**, or in the same change. A token bound to a provider without client credentials is a configuration error, and ChitChat refuses to start.
+
 **On Apache**, add `CGIPassAuth On` to the vhost's `<Directory>` block: Apache doesn't pass the `Authorization` header to PHP-FPM by default, so a correct token would get `401`. See [NetBSD with Apache](../operations/netbsd-apache.md).
 
 ## Request
