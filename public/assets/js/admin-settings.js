@@ -22,6 +22,14 @@ window.addEventListener('DOMContentLoaded', () => {
     'android-app-promotion',
     'android-app-unavailable',
     'admin-mfa-required',
+    'search-engines-form',
+    'search-engines',
+    'search-engines-unchosen-option',
+    'search-engines-index-option',
+    'search-engines-unchosen',
+    'search-engines-origin',
+    'search-engine-extra-paths',
+    'search-engines-error',
     'room-retention',
     'dm-retention',
     'audit-retention',
@@ -68,6 +76,10 @@ window.addEventListener('DOMContentLoaded', () => {
 
   elements['settings-form'].addEventListener('submit', saveData);
   elements['access-form'].addEventListener('submit', saveAccess);
+  elements['search-engines-form'].addEventListener('submit', (event) => {
+    event.preventDefault();
+    return save('search');
+  });
   bindSectionLinks();
   bindHealthChecks();
   elements['registration-protection-form'].addEventListener('submit', saveRegistrationProtection);
@@ -167,11 +179,34 @@ async function bootstrap() {
 
 // After a save only that save's fields are shown afresh (#456 A2): the other form may hold
 // edits that aren't saved yet. On load both are.
-function renderSettings(settings, parts = ['access', 'data']) {
+function renderSettings(settings, parts = ['access', 'data', 'search']) {
   currentSettings = settings;
   elements['settings-updated'].textContent = `Last changed ${formatDateTime(settings.updated_at)}.`;
   if (parts.includes('access')) renderAccess(settings);
   if (parts.includes('data')) renderData(settings);
+  if (parts.includes('search')) renderSearchEngines(settings);
+}
+
+// Search engines (#504). "Not chosen yet" is shown only until someone chooses; letting them
+// index needs APP_ORIGIN on the server (search_engines_index_available). An older server
+// without the setting hides the card.
+function renderSearchEngines(settings) {
+  const offered = 'search_engines' in settings;
+  elements['search-engines-form'].hidden = !offered;
+  if (!offered) return;
+  const chosen = settings.search_engines;
+  const indexAvailable = settings.search_engines_index_available === true;
+  elements['search-engines-unchosen-option'].hidden = chosen !== null;
+  elements['search-engines-unchosen'].hidden = chosen !== null;
+  elements['search-engines-index-option'].disabled = !indexAvailable && chosen !== 'index';
+  elements['search-engines-origin'].hidden = indexAvailable;
+  elements['search-engines'].value = chosen ?? '';
+  elements['search-engine-extra-paths'].value = (settings.search_engine_extra_paths ?? []).join('\n');
+}
+
+/** The additional public pages as typed: one per line, blank lines dropped. */
+export function extraPathsFromText(text) {
+  return text.split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== '');
 }
 
 function renderAccess(settings) {
@@ -301,7 +336,21 @@ function dataPayload() {
   return payload;
 }
 
+function searchEnginesPayload() {
+  const payload = {
+    ...savedFields(currentSettings),
+    search_engine_extra_paths: extraPathsFromText(elements['search-engine-extra-paths'].value),
+  };
+  // "Not chosen yet" isn't something to save: the server keeps it until a choice is made.
+  if (elements['search-engines'].value !== '') payload.search_engines = elements['search-engines'].value;
+  return payload;
+}
+
 const SAVES = {
+  search: {
+    form: 'search-engines-form', error: 'search-engines-error', payload: searchEnginesPayload,
+    title: 'Save search engines?', confirmLabel: 'Save search engines', saved: 'Search engines saved.',
+  },
   access: {
     form: 'access-form', error: 'access-error', payload: accessPayload,
     title: 'Save access?', confirmLabel: 'Save access', saved: 'Access saved.',
@@ -361,6 +410,12 @@ export function saveConsequences(current, payload, part) {
   const lines = [];
   if (part === 'access' && current?.guest_access_enabled && !payload.guest_access_enabled) {
     lines.push('Switching guest access off ends every guest visit at once.');
+  }
+  if (part === 'search' && payload.search_engines === 'index' && current?.search_engines !== 'index') {
+    lines.push('Search engines may then index the sign-in page and the published documents. robots.txt and a sitemap list them, and keep everything else out.');
+  }
+  if (part === 'search' && payload.search_engines === 'keep_out' && current?.search_engines !== 'keep_out') {
+    lines.push('Every page then asks search engines not to index it. Pages already in search results drop out as search engines visit them again.');
   }
   if (part === 'access' && current?.uploads_need_trust === false && payload.uploads_need_trust === true) {
     lines.push('Accounts that exist now keep uploading, unless a steward has already decided otherwise or their sign-in provider has withheld its upload grant. Accounts created from now on can upload only once a steward trusts them, or their sign-in provider grants it.');

@@ -16,7 +16,9 @@ const settings = (extra = {}) => ({
   registration_enabled: true, guest_access_enabled: false, mfa_required_for_admin_roles: false,
   audit_retention_days: 0, deleted_attachment_retention_days: 0, deleted_room_grace_days: 30,
   direct_message_retention_days: 0, login_attempt_retention_days: 30, orphan_attachment_grace_hours: 24,
-  realtime_event_retention_hours: 24, room_message_retention_days: 0, uploads_need_trust: false, updated_at: '2026-11-01T10:00:00Z', ...extra,
+  realtime_event_retention_hours: 24, room_message_retention_days: 0, uploads_need_trust: false,
+  search_engines: 'keep_out', search_engine_extra_paths: [], search_engines_index_available: true,
+  updated_at: '2026-11-01T10:00:00Z', ...extra,
 });
 
 const SYSTEM_STATUS = {
@@ -289,6 +291,99 @@ test('each save shows its own error, next to its own button, and clears only its
   await expect(page.locator('#access-error')).toHaveText('Not saved, for a test.');
 });
 
+// ---- #504: Search engines ----
+
+const askSearch = (page) => page.getByRole('dialog', { name: 'Save search engines?' });
+const saveSearch = (page) => page.getByRole('button', { name: 'Save search engines', exact: true });
+const searchSelect = (page) => page.getByRole('combobox', { name: 'The public pages' });
+const extraPages = (page) => page.getByRole('textbox', { name: /Additional public pages/ });
+const INDEX_LINE = 'Search engines may then index the sign-in page and the published documents. robots.txt and a sitemap list them, and keep everything else out.';
+const KEEP_OUT_LINE = 'Every page then asks search engines not to index it. Pages already in search results drop out as search engines visit them again.';
+
+test('Search engines: not chosen yet says so; saving the list alone keeps it not chosen and asks nothing', async ({ page }) => {
+  const requests = await fixture(page, { current: settings({ search_engines: null, search_engine_extra_paths: ['/app/privacy'] }) });
+  await open(page);
+  await expect(searchSelect(page)).toHaveValue('');
+  await expect(searchSelect(page).locator('option:checked')).toHaveText('Not chosen yet');
+  await expect(page.locator('#search-engines-unchosen')).toBeVisible();
+  await expect(page.locator('#search-engines-origin')).toBeHidden();
+  await expect(extraPages(page)).toHaveValue('/app/privacy');
+  await expect(searchSelect(page)).toHaveAccessibleDescription(/Everything else, from chats and accounts to administration, always asks search engines not to index it\..*Nobody has chosen yet/);
+  await expect(extraPages(page)).toHaveAccessibleDescription(/ChitChat sends no headers for them/);
+
+  await extraPages(page).fill('/app/privacy\n\n  /app/delete-account  \n');
+  await saveSearch(page).click();
+  await expect.poll(() => saves(requests).length).toBe(1);
+  await expect(askSearch(page)).toHaveCount(0);
+  const body = saves(requests)[0].body;
+  expect(body.search_engine_extra_paths).toEqual(['/app/privacy', '/app/delete-account']);
+  expect('search_engines' in body).toBe(false);
+  await expect(page.locator('.toast', { hasText: 'Search engines saved.' })).toBeVisible();
+});
+
+test('Search engines: choosing to index is its one line and is saved; keeping them out is its own line', async ({ page }) => {
+  const requests = await fixture(page, { current: settings({ search_engines: null }) });
+  await open(page);
+  await searchSelect(page).selectOption('index');
+  await saveSearch(page).click();
+  await expect(askSearch(page).getByRole('listitem')).toHaveText([INDEX_LINE]);
+  await page.mouse.move(0, 0);
+  const result = await new AxeBuilder({ page }).include('.confirm-dialog').withTags(WCAG).analyze();
+  expect(result.violations).toEqual([]);
+  await askSearch(page).getByRole('button', { name: 'Save search engines', exact: true }).click();
+  await expect.poll(() => saves(requests).length).toBe(1);
+  expect(saves(requests)[0].body).toMatchObject({ search_engines: 'index', search_engine_extra_paths: [] });
+  // Chosen now: "Not chosen yet" and its note are gone.
+  await expect(page.locator('#search-engines-unchosen')).toBeHidden();
+  await expect(searchSelect(page).locator('option', { hasText: 'Not chosen yet' })).toBeHidden();
+
+  await searchSelect(page).selectOption('keep_out');
+  await saveSearch(page).click();
+  await expect(askSearch(page).getByRole('listitem')).toHaveText([KEEP_OUT_LINE]);
+  await askSearch(page).getByRole('button', { name: 'Save search engines', exact: true }).click();
+  await expect.poll(() => saves(requests).length).toBe(2);
+  expect(saves(requests)[1].body).toMatchObject({ search_engines: 'keep_out' });
+});
+
+test('Search engines: without APP_ORIGIN, indexing is unavailable and says why', async ({ page }) => {
+  await fixture(page, { current: settings({ search_engines_index_available: false }) });
+  await open(page);
+  await expect(searchSelect(page).locator('option[value="index"]')).toHaveJSProperty('disabled', true);
+  await expect(page.locator('#search-engines-origin')).toBeVisible();
+  await expect(searchSelect(page)).toHaveAccessibleDescription(/needs APP_ORIGIN on the server/);
+});
+
+test('Search engines: a refused list shows its error by its own button; an older server shows no card', async ({ page }) => {
+  await fixture(page);
+  await page.route('**/api/v1/admin/settings/update.php', (route) => route.fulfill({ status: 422, json: { error: { code: 'validation_error', message: 'Additional public pages: https://x: start with a single / (a path on this server, not an address).' } } }));
+  await open(page);
+  await extraPages(page).fill('https://x');
+  await saveSearch(page).click();
+  await expect(page.locator('#search-engines-error')).toHaveText(/start with a single \//);
+  await expect(page.locator('#access-error')).toHaveText('');
+
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  const old = settings();
+  delete old.search_engines;
+  delete old.search_engine_extra_paths;
+  delete old.search_engines_index_available;
+  await fixture(page, { current: old });
+  await open(page);
+  await expect(page.locator('#search-engines-form')).toBeHidden();
+});
+
+for (const theme of ['light', 'dark']) {
+  test(`${theme}: Search engines, not chosen and without APP_ORIGIN, passes axe at 360px`, async ({ page }) => {
+    await page.addInitScript((value) => localStorage.setItem('chitchat-theme', value), theme);
+    await fixture(page, { current: settings({ search_engines: null, search_engines_index_available: false, search_engine_extra_paths: ['/app/privacy'] }) });
+    await page.setViewportSize({ width: 360, height: 800 });
+    await open(page);
+    await page.mouse.move(0, 0);
+    const result = await new AxeBuilder({ page }).include('#search-engines-form').withTags(WCAG).analyze();
+    expect(result.violations).toEqual([]);
+  });
+}
+
 // ---- #456 A1/A4: four sections, with links to them ----
 
 test('four sections with their cards under them, and links that move focus to each', async ({ page }) => {
@@ -303,7 +398,7 @@ test('four sections with their cards under them, and links that move focus to ea
   await expect(cards('access')).toHaveText(['Maintenance lockdown', 'Registration protection', 'Access']);
   // #462 PR 5: the installation theme last, across both columns.
   await expect(cards('appearance')).toHaveText(['Application name', 'Sign-in description', 'Installation icon', 'Sign-in decoration', 'Installation theme']);
-  await expect(cards('rules')).toHaveText(['Rules and legal documents', 'Accessibility feedback']);
+  await expect(cards('rules')).toHaveText(['Rules and legal documents', 'Accessibility feedback', 'Search engines']);
   await expect(cards('data')).toHaveText(['Content retention', 'Attachment cleanup', 'Operational ledgers']);
   const links = page.getByRole('navigation', { name: 'Sections on this page' }).getByRole('link');
   await expect(links).toHaveText(['Access', 'Name and appearance', 'Rules and help', 'Data and maintenance']);
@@ -355,7 +450,7 @@ test('#460 at 1280: every section uses the same two equal columns, and each ends
     near(all[key][0].left, all.access[0].left, `${key} first column left`);
     near(all[key][1].left, all.access[1].left, `${key} second column left`);
   }
-  for (const id of ['#settings-rules .policies-card', '#accessibility-feedback-settings']) {
+  for (const id of ['#settings-rules .policies-card', '#accessibility-feedback-settings', '#search-engines-form']) {
     const box = await page.locator(id).boundingBox();
     near(box.x, all.access[0].left, `${id} left`);
     near(box.x + box.width, all.access[1].right, `${id} right`);

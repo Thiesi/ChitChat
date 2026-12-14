@@ -6,6 +6,14 @@ The project uses semantic versioning. Release-candidate versions are pre-release
 
 ## [Unreleased]
 
+### Added
+
+- Search engines (#504): Operational settings › Rules and help › **Search engines** decides whether search engines may index the public pages: the front page, and the rules, terms, privacy policy and legal notice while they're written here. ChitChat now serves `/robots.txt` (an allow-list with a `Sitemap` line when indexing; all crawling allowed when kept out, so the `noindex` is seen) and `/sitemap.xml` (only when indexing). An optional list of up to 10 additional public pages, which the web server serves at the same address, goes into the sitemap; ChitChat sends no headers for them. New installations start kept out; existing ones start "not chosen", with their public pages as before, until an administrator chooses. Indexing needs `APP_ORIGIN`. Migration `0069`. See `docs/operations/search-engines.md`
+
+### Changed
+
+- Every PHP response now carries `X-Robots-Tag: noindex`, except the front page and the hosted policy pages while the installation lets search engines index them, or hasn't chosen yet (#504). Those pages gain a canonical link on `APP_ORIGIN` and a meta description; the front page's is the sign-in description when there is one
+
 ## [3.24.0] - 2026-12-14
 
 Uploads can require a trusted account: the operational setting **Uploads need trust** ships **off**, so nothing changes until an administrator switches it on. A sign-in provider's account system can end an account's sign-ins and remove its upload trust (`bin/chitchat-revoke`), and can read report counts through an optional operator API (`OPERATOR_API_TOKEN` with `OPERATOR_API_PROVIDER`; on Apache it needs `CGIPassAuth On`). One forward-only migration (`0068`) and additive API changes. A second-factor step pending during the upgrade has to start again once. See the [`v3.24.0` release notes](docs/releases/v3.24.0.md).

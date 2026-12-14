@@ -10,6 +10,7 @@ use ChitChat\Http\ApiException;
 use ChitChat\Http\ApiResult;
 use ChitChat\Http\Endpoint;
 use ChitChat\Http\Request;
+use ChitChat\SearchEngines\SearchEngines;
 
 /** @var ChitChat\Config $config */
 $config = require dirname(__DIR__, 5) . '/bootstrap/http.php';
@@ -57,6 +58,8 @@ Endpoint::run($config, static function () use ($config): ApiResult {
         maintenanceMaxAgeHours: $maintenanceMaxAge,
         androidAppPromotion: array_key_exists('android_app_promotion', $payload) ? Request::boolean($payload, 'android_app_promotion') : null,
         uploadsNeedTrust: array_key_exists('uploads_need_trust', $payload) ? Request::boolean($payload, 'uploads_need_trust') : null,
+        searchEngines: Request::optionalString($payload, 'search_engines'),
+        searchEngineExtraPaths: SearchEngines::extraPathsFromPayload($payload),
     );
 
     return ApiResult::ok(['settings' => $settings]);
