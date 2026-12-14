@@ -28,6 +28,7 @@ window.addEventListener('DOMContentLoaded', () => {
     'search-engines-index-option',
     'search-engines-unchosen',
     'search-engines-origin',
+    'search-engines-origin-missing',
     'search-engine-extra-paths',
     'search-engines-error',
     'room-retention',
@@ -199,7 +200,9 @@ function renderSearchEngines(settings) {
   elements['search-engines-unchosen-option'].hidden = chosen !== null;
   elements['search-engines-unchosen'].hidden = chosen !== null;
   elements['search-engines-index-option'].disabled = !indexAvailable && chosen !== 'index';
-  elements['search-engines-origin'].hidden = indexAvailable;
+  // A hint while indexing isn't chosen; a warning when it is chosen but can't work now.
+  elements['search-engines-origin'].hidden = indexAvailable || chosen === 'index';
+  elements['search-engines-origin-missing'].hidden = indexAvailable || chosen !== 'index';
   elements['search-engines'].value = chosen ?? '';
   elements['search-engine-extra-paths'].value = (settings.search_engine_extra_paths ?? []).join('\n');
 }

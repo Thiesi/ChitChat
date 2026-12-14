@@ -309,7 +309,8 @@ test('Search engines: not chosen yet says so; saving the list alone keeps it not
   await expect(page.locator('#search-engines-origin')).toBeHidden();
   await expect(extraPages(page)).toHaveValue('/app/privacy');
   await expect(searchSelect(page)).toHaveAccessibleDescription(/Everything else, from chats and accounts to administration, always asks search engines not to index it\..*Nobody has chosen yet/);
-  await expect(extraPages(page)).toHaveAccessibleDescription(/ChitChat sends no headers for them/);
+  await expect(extraPages(page)).toHaveAccessibleDescription(/While search engines may index the public pages, the sitemap lists these too\..*ChitChat can’t mark them noindex/);
+  await expect(page.locator('#search-engines-unchosen')).toContainText('Once you choose, “Not chosen yet” goes away.');
 
   await extraPages(page).fill('/app/privacy\n\n  /app/delete-account  \n');
   await saveSearch(page).click();
@@ -351,6 +352,21 @@ test('Search engines: without APP_ORIGIN, indexing is unavailable and says why',
   await expect(searchSelect(page).locator('option[value="index"]')).toHaveJSProperty('disabled', true);
   await expect(page.locator('#search-engines-origin')).toBeVisible();
   await expect(searchSelect(page)).toHaveAccessibleDescription(/needs APP_ORIGIN on the server/);
+  await expect(page.locator('#search-engines-origin-missing')).toBeHidden();
+});
+
+test('Search engines: index chosen, then APP_ORIGIN removed, warns that they are kept out for now', async ({ page }) => {
+  await fixture(page, { current: settings({ search_engines: 'index', search_engines_index_available: false }) });
+  await open(page);
+  await expect(searchSelect(page)).toHaveValue('index');
+  const warning = page.locator('#search-engines-origin-missing');
+  await expect(warning).toBeVisible();
+  await expect(warning).toHaveText('APP_ORIGIN isn’t set on the server, so search engines are kept out for now. Every page asks not to be indexed and there’s no sitemap until it’s set again.');
+  await expect(page.locator('#search-engines-origin')).toBeHidden();
+  await expect(searchSelect(page)).toHaveAccessibleDescription(/so search engines are kept out for now/);
+  await page.mouse.move(0, 0);
+  const result = await new AxeBuilder({ page }).include('#search-engines-form').withTags(WCAG).analyze();
+  expect(result.violations).toEqual([]);
 });
 
 test('Search engines: a refused list shows its error by its own button; an older server shows no card', async ({ page }) => {

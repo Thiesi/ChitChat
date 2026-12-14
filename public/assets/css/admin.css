@@ -201,7 +201,9 @@
 .search-engines-pages { display: grid; gap: inherit; align-content: start; min-width: 0; }
 /* #504: the halves' notes sit on the card's own rhythm, as the card's direct children do. */
 .search-engines-choose > p,
-.search-engines-pages > p { margin: 0; }
+.search-engines-pages > p,
+.search-engines-choose > .theme-note > p { margin: 0; }
+.search-engines-choose > .theme-note[hidden] { display: none; }
 
 @media (min-width: 64rem) {
   .settings-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }

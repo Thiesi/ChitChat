@@ -567,7 +567,7 @@ $appName = htmlspecialchars(\ChitChat\Admin\ApplicationNameService::resolve($con
           <div class="search-engines-choose">
             <label>
               <span>The public pages</span>
-              <select id="search-engines" aria-describedby="search-engines-note search-engines-unchosen search-engines-origin">
+              <select id="search-engines" aria-describedby="search-engines-note search-engines-unchosen search-engines-origin search-engines-origin-missing">
                 <option id="search-engines-unchosen-option" value="" disabled>Not chosen yet</option>
                 <option value="keep_out">Keep out of search engines</option>
                 <option id="search-engines-index-option" value="index">Let search engines index them</option>
@@ -577,18 +577,25 @@ $appName = htmlspecialchars(\ChitChat\Admin\ApplicationNameService::resolve($con
               The public pages are the sign-in page and the documents published here: rules, terms, privacy policy and legal notice. Everything else, from chats and accounts to administration, always asks search engines not to index it.
             </p>
             <p id="search-engines-unchosen" class="admin-muted" hidden>
-              Nobody has chosen yet, so the public pages may be indexed as before, without a robots.txt or sitemap. Once you choose, there’s no going back to this.
+              Nobody has chosen yet, so the public pages may be indexed as before, without a robots.txt or sitemap. Once you choose, “Not chosen yet” goes away.
             </p>
             <p id="search-engines-origin" class="admin-muted" hidden>
               Letting search engines index them needs <code>APP_ORIGIN</code> on the server, for the sitemap’s addresses.
             </p>
+            <!-- Chosen while APP_ORIGIN was set, and it's gone since: the setting can't work as saved. -->
+            <div id="search-engines-origin-missing" class="theme-note" role="note" hidden>
+              <p><strong><code>APP_ORIGIN</code> isn’t set on the server, so search engines are kept out for now.</strong> Every page asks not to be indexed and there’s no sitemap until it’s set again.</p>
+            </div>
           </div>
           <div class="search-engines-pages">
             <label>Additional public pages <span class="optional-label">one path per line, at most 10</span>
-              <textarea id="search-engine-extra-paths" rows="3" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="search-engine-extra-paths-note"></textarea>
+              <textarea id="search-engine-extra-paths" rows="3" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="search-engine-extra-paths-note search-engine-extra-paths-noindex"></textarea>
             </label>
             <p id="search-engine-extra-paths-note" class="admin-muted">
-              Pages your web server serves at this address beside ChitChat, such as <code>/about</code>. They’re listed in the sitemap. ChitChat sends no headers for them: while search engines are kept out, robots.txt only asks them not to crawl these pages, so mark them noindex on the web server if they must leave search results.
+              Pages your web server serves at this address beside ChitChat, such as <code>/about</code>. While search engines may index the public pages, the sitemap lists these too.
+            </p>
+            <p id="search-engine-extra-paths-noindex" class="admin-muted">
+              ChitChat can’t mark them noindex: while search engines are kept out, robots.txt only asks crawlers to stay away, so mark them noindex on the web server if they must leave search results.
             </p>
           </div>
           <p id="search-engines-error" class="error-text" role="alert"></p>

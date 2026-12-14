@@ -14,7 +14,6 @@ use ChitChat\Tests\Support\TestScratch;
  */
 final class SearchEnginesHttpTest extends DatabaseTestCase
 {
-    private const ORIGIN = 'https://chat.test';
     private string $baseUrl = '';
 
     public function testEachModeAnswersRobotsSitemapAndMarksEverythingButThePublicPages(): void
@@ -28,7 +27,9 @@ final class SearchEnginesHttpTest extends DatabaseTestCase
         $this->baseUrl = 'http://' . $address;
         $log = TestScratch::file('search-engines-http-log');
         $sessions = TestScratch::directory('search-engines-http-sessions');
-        $environment = array_merge(getenv(), ['APP_ENV' => 'test', 'APP_ORIGIN' => self::ORIGIN, 'SESSION_COOKIE_SECURE' => '0']);
+        // Mixed case, the default port and a trailing slash, as an operator may write it: every
+        // address below is built from Config's normalised origin, https://chat.test.
+        $environment = array_merge(getenv(), ['APP_ENV' => 'test', 'APP_ORIGIN' => 'HTTPS://Chat.TEST:443/', 'SESSION_COOKIE_SECURE' => '0']);
         unset($environment['PHP_CLI_SERVER_WORKERS']);
         $process = proc_open([PHP_BINARY, '-d', 'session.save_path=' . $sessions, '-S', $address, '-t', dirname(__DIR__, 2) . '/public',
             dirname(__DIR__) . '/Support/fallback-http-router.php'],

@@ -114,7 +114,18 @@ final class SearchEngines
     /** The absolute address of a page, or null without APP_ORIGIN. */
     public static function canonicalUrl(Config $config, string $path): ?string
     {
-        return $config->applicationOrigin === '' ? null : $config->applicationOrigin . $path;
+        $origin = self::origin($config);
+
+        return $origin === '' ? null : $origin . $path;
+    }
+
+    /**
+     * APP_ORIGIN as Config normalised it (lowercase scheme and host, no default port), without
+     * the one trailing slash it may keep. Never the raw environment.
+     */
+    public static function origin(Config $config): string
+    {
+        return rtrim($config->applicationOrigin, '/');
     }
 
     /** Answers /robots.txt or /sitemap.xml and ends the request. */
@@ -124,9 +135,9 @@ final class SearchEngines
             $settings = self::settings($config);
             $mode = self::effectiveMode($config, $settings['mode']);
             $body = $path === self::ROBOTS_PATH
-                ? self::robots($mode, self::hostedPolicyPaths($config), $settings['extra_paths'], $config->applicationOrigin)
+                ? self::robots($mode, self::hostedPolicyPaths($config), $settings['extra_paths'], self::origin($config))
                 : ($mode === self::INDEX
-                    ? self::sitemap($config->applicationOrigin, self::hostedPolicyPages($config), $settings['extra_paths'])
+                    ? self::sitemap(self::origin($config), self::hostedPolicyPages($config), $settings['extra_paths'])
                     : null);
         } catch (Throwable) {
             // Crawlers treat a server error here as "try again later", not as permission.
