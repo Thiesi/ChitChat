@@ -133,7 +133,7 @@ SET registration_enabled = :registration_enabled,
     uploads_need_trust = COALESCE(CAST(:uploads_need_trust AS boolean), uploads_need_trust),
     search_engines = COALESCE(CAST(:search_engines AS text), search_engines),
     search_engine_extra_paths = CASE WHEN CAST(:search_engine_extra_paths_keep AS boolean) THEN search_engine_extra_paths
-        ELSE CAST(:search_engine_extra_paths AS text[]) END,
+        ELSE ARRAY(SELECT json_array_elements_text(CAST(:search_engine_extra_paths AS json))) END,
     updated_at = NOW()
 WHERE id = 1
 SQL);
@@ -187,8 +187,8 @@ SQL);
             );
             $statement->bindValue(':search_engines', $searchEngines, $searchEngines === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
             $statement->bindValue(':search_engine_extra_paths_keep', $searchEngineExtraPaths === null, PDO::PARAM_BOOL);
-            // Validated paths hold no quotes, braces, commas or backslashes, so the array literal is plain.
-            $statement->bindValue(':search_engine_extra_paths', $searchEngineExtraPaths === null ? '{}' : '{' . implode(',', $searchEngineExtraPaths) . '}');
+            // A JSON list, unpacked by PostgreSQL: each path is one element, whatever it contains.
+            $statement->bindValue(':search_engine_extra_paths', json_encode($searchEngineExtraPaths ?? [], JSON_THROW_ON_ERROR));
             $statement->execute();
             $new = $this->load();
             // Switching on decides every undecided member account; either way every connection

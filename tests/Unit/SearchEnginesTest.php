@@ -65,7 +65,7 @@ final class SearchEnginesTest extends TestCase
         $xml = SearchEngines::sitemap(self::ORIGIN, [
             ['path' => '/rules.php', 'updated_at' => '2026-12-01T10:00:00+00:00'],
             ['path' => '/privacy.php', 'updated_at' => null],
-        ], ['/app/privacy', "/caf%C3%A9&more"]);
+        ], ['/app/privacy', '/a@b&more']);
         $document = new \DOMDocument();
         self::assertTrue($document->loadXML($xml));
         $xpath = new \DOMXPath($document);
@@ -79,7 +79,7 @@ final class SearchEnginesTest extends TestCase
             'https://chat.example.org/rules.php',
             'https://chat.example.org/privacy.php',
             'https://chat.example.org/app/privacy',
-            'https://chat.example.org/caf%C3%A9&more',
+            'https://chat.example.org/a@b&more',
         ], $locations);
         self::assertSame(['2026-12-01T10:00:00+00:00'], array_map(
             static fn (\DOMNode $node): string => $node->textContent,
@@ -90,11 +90,14 @@ final class SearchEnginesTest extends TestCase
     public function testAdditionalPagesAreSameOriginPathsOnly(): void
     {
         self::assertSame(['/app/privacy', '/about/'], SearchEngines::normalizeExtraPaths(['  /app/privacy ', '', '/about/', '/app/privacy']));
-        self::assertSame(["/caf%C3%A9", "/a-b_c.d~e/f(1)"], SearchEngines::normalizeExtraPaths(['/caf%C3%A9', '/a-b_c.d~e/f(1)']));
+        self::assertSame(['/a-b_c.d~e/f(1)', '/x;y=1', '/user@home', "/it's+ok!"], SearchEngines::normalizeExtraPaths(['/a-b_c.d~e/f(1)', '/x;y=1', '/user@home', "/it's+ok!"]));
 
         $refused = [
             'https://elsewhere.example/page', '//elsewhere.example/page', 'about', '/', '/a b', '/a?b=1', '/a#b',
             '/a//b', '/a/../b', '/./a', '/%2e%2e/a', '/a*', '/a$', '/%zz', '/api/v1/session.php', '/assets/x.css',
+            // A comma was once a list separator on the way to the database (#505 review), and a
+            // percent-escape could hide one of ChitChat's own addresses.
+            '/a,@evil.example', '/a,/account.php,/b', '/%61pi/v1/x', '/%2Fapi', '/caf%C3%A9', '@evil.example',
             '/account.php', '/rules.php', '/x.php/extra', '/robots.txt', '/sitemap.xml', '/' . str_repeat('a', 200), "/a\nb", 7,
         ];
         foreach ($refused as $path) {
@@ -112,6 +115,21 @@ final class SearchEnginesTest extends TestCase
         } catch (ApiException $exception) {
             self::assertStringContainsString('at most 10', $exception->getMessage());
         }
+    }
+
+    public function testAPublicPageIsIndexableOnlyAtItsOneAddress(): void
+    {
+        self::assertTrue(SearchEngines::atCanonicalAddress(['REQUEST_URI' => '/'], '/'));
+        self::assertTrue(SearchEngines::atCanonicalAddress(['REQUEST_URI' => '/privacy.php'], '/privacy.php'));
+        $variants = [
+            ['//', '/'], ['/index.php', '/'], ['/?mfa=continue', '/'], ['/?', '/'],
+            ['/privacy.php/x', '/privacy.php'], ['//privacy.php', '/privacy.php'],
+            ['/privacy.php?embedded=1', '/privacy.php'], ['/privacy.php?', '/privacy.php'], ['/PRIVACY.php', '/privacy.php'],
+        ];
+        foreach ($variants as [$uri, $canonical]) {
+            self::assertFalse(SearchEngines::atCanonicalAddress(['REQUEST_URI' => $uri], $canonical), $uri);
+        }
+        self::assertFalse(SearchEngines::atCanonicalAddress([], '/'));
     }
 
     public function testPostgresTextArraysAreRead(): void

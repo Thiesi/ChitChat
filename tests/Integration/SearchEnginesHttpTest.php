@@ -79,9 +79,24 @@ final class SearchEnginesHttpTest extends DatabaseTestCase
                 $sitemap['body'],
             );
             $this->assertIndexable('/', true);
-            $this->assertIndexable('/index.php', true);
             $this->assertIndexable('/privacy.php', true);
             $this->assertMarked();
+            // HEAD answers like GET.
+            self::assertSame([200, []], [$this->get('/', 'HEAD')['status'], $this->get('/', 'HEAD')['headers']['x-robots-tag'] ?? []]);
+            self::assertSame(['noindex'], $this->get('/account.php', 'HEAD')['headers']['x-robots-tag'] ?? []);
+            // A page that fails after taking its noindex off gets it back with the status page.
+            $failure = $this->get('/__search-engines-failure');
+            self::assertSame([500, ['noindex']], [$failure['status'], $failure['headers']['x-robots-tag'] ?? []]);
+            // robots.txt without the documents would be cached for a day: a failed read is a 503.
+            $this->pdo->exec('ALTER TABLE policy_documents RENAME TO policy_documents_hidden');
+            try {
+                $unavailable = $this->get('/robots.txt');
+                self::assertSame([503, ['300']], [$unavailable['status'], $unavailable['headers']['retry-after'] ?? []]);
+                self::assertSame(503, $this->get('/sitemap.xml')['status']);
+            } finally {
+                $this->pdo->exec('ALTER TABLE policy_documents_hidden RENAME TO policy_documents');
+            }
+            self::assertSame(200, $this->get('/robots.txt')['status']);
             self::assertStringContainsString('<meta name="description" content="Talk with friends &amp; neighbours.">', $this->get('/')['body']);
         } finally {
             if (proc_get_status($process)['running']) {
@@ -96,7 +111,14 @@ final class SearchEnginesHttpTest extends DatabaseTestCase
     /** The responses that are never indexable carry X-Robots-Tag: noindex in every mode. */
     private function assertMarked(): void
     {
+        // Every variant of a public page's address stays marked: only the one address is indexable.
         $marked = [
+            '/?x' => 200,
+            '/?mfa=continue' => 200,
+            '//' => 200,
+            '/index.php' => 200,
+            '/privacy.php?utm_source=x' => 200,
+            '/privacy.php/x' => null,
             '/privacy.php?embedded=1' => 200,
             '/rules.php' => 302,
             '/terms.php' => 404,
@@ -125,9 +147,9 @@ final class SearchEnginesHttpTest extends DatabaseTestCase
     }
 
     /** @return array{status: int, headers: array<string, list<string>>, body: string} */
-    private function get(string $path): array
+    private function get(string $path, string $method = 'GET'): array
     {
-        $context = stream_context_create(['http' => ['method' => 'GET', 'ignore_errors' => true, 'follow_location' => 0, 'timeout' => 20]]);
+        $context = stream_context_create(['http' => ['method' => $method, 'ignore_errors' => true, 'follow_location' => 0, 'timeout' => 20]]);
         $body = file_get_contents($this->baseUrl . $path, false, $context);
         $lines = $http_response_header;
         self::assertMatchesRegularExpression('#^HTTP/\S+ (\d{3})#', $lines[0]);

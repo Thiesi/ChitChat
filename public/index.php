@@ -28,8 +28,9 @@ if (!in_array($requestPath, ['/', '/index.php'], true)) {
 $signInPage = \ChitChat\View\SignInPageSettings::read($config);
 $appName = htmlspecialchars($signInPage['name'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 // #504: the front page is a public page search engines may index, unless the installation
-// keeps them out. Its search result shows the administrator's sign-in description if any.
-\ChitChat\SearchEngines\SearchEngines::allowIndexing($config);
+// keeps them out; only at "/" itself (not "//", "/index.php" or with a query such as
+// ?mfa=continue). Its search result shows the administrator's sign-in description if any.
+\ChitChat\SearchEngines\SearchEngines::allowIndexing($config, '/');
 $metaDescription = htmlspecialchars($signInPage['description']['text'] ?? ($signInPage['name'] . ' self-hosted browser chat'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $canonical = \ChitChat\SearchEngines\SearchEngines::canonicalUrl($config, '/');
 ?><!doctype html>

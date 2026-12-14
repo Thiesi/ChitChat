@@ -58,6 +58,23 @@ final class SearchEngineSettingTest extends DatabaseTestCase
         }
     }
 
+    public function testEachPathIsOneElementInTheDatabase(): void
+    {
+        $root = $this->root();
+        $service = new SystemSettingsService($this->pdo, $this->configWith(['applicationOrigin' => 'https://chat.example.org']));
+        $paths = ['/user@home', '/x;y=1', "/it's(1)", '/a+b!&c'];
+        self::assertSame($paths, $this->update($service, $root, 'index', $paths)['search_engine_extra_paths']);
+        self::assertSame(4, (int) $this->pdo->query('SELECT cardinality(search_engine_extra_paths) FROM system_settings WHERE id = 1')?->fetchColumn());
+        SearchEngines::forget();
+        self::assertSame($paths, SearchEngines::settings($this->config)['extra_paths']);
+        SearchEngines::forget();
+
+        // A comma can't split one entry into several: it's refused, and nothing changes.
+        $this->assertRefused(fn () => $this->update($service, $root, null, ['/a,@evil.example']), 422, 'validation_error');
+        $this->assertRefused(fn () => $this->update($service, $root, null, ['/a,/account.php,/b']), 422, 'validation_error');
+        self::assertSame(4, (int) $this->pdo->query('SELECT cardinality(search_engine_extra_paths) FROM system_settings WHERE id = 1')?->fetchColumn());
+    }
+
     public function testRefusedChangesWriteNothing(): void
     {
         $root = $this->root();

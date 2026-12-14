@@ -54,6 +54,14 @@ final class SearchEngines
     /** @var array{mode: ?string, extra_paths: list<string>}|null */
     private static ?array $settings = null;
 
+    /** One connection per request for the setting and the documents. */
+    private static ?PDO $pdo = null;
+
+    private static function connection(Config $config): PDO
+    {
+        return self::$pdo ??= Database::connect($config);
+    }
+
     /**
      * The setting as stored: 'index', 'keep_out', or null when nobody has chosen yet.
      *
@@ -64,7 +72,7 @@ final class SearchEngines
         if (self::$settings !== null) {
             return self::$settings;
         }
-        $statement = Database::connect($config)
+        $statement = self::connection($config)
             ->query('SELECT search_engines, search_engine_extra_paths FROM system_settings WHERE id = 1');
         $row = $statement === false ? false : $statement->fetch(PDO::FETCH_ASSOC);
         if (!is_array($row)) {
@@ -79,6 +87,7 @@ final class SearchEngines
     public static function forget(): void
     {
         self::$settings = null;
+        self::$pdo = null;
     }
 
     /**
@@ -97,10 +106,15 @@ final class SearchEngines
     /**
      * Called by an indexable public page before it sends anything: takes off the
      * `X-Robots-Tag: noindex` every response starts with, unless the installation keeps
-     * search engines out. If the setting can't be read, the page stays marked.
+     * search engines out. Only at the page's one address: the exact path, no query string,
+     * no extra path segments and no doubled slashes; every variant stays marked. If the
+     * setting can't be read, the page stays marked too.
      */
-    public static function allowIndexing(Config $config): void
+    public static function allowIndexing(Config $config, string $canonicalPath): void
     {
+        if (!self::atCanonicalAddress($_SERVER, $canonicalPath)) {
+            return;
+        }
         try {
             $mode = self::effectiveMode($config, self::settings($config)['mode']);
         } catch (Throwable) {
@@ -109,6 +123,14 @@ final class SearchEngines
         if ($mode !== self::KEEP_OUT && !headers_sent()) {
             header_remove('X-Robots-Tag');
         }
+    }
+
+    /** @param array<string, mixed> $server */
+    public static function atCanonicalAddress(array $server, string $canonicalPath): bool
+    {
+        $uri = is_string($server['REQUEST_URI'] ?? null) ? $server['REQUEST_URI'] : '';
+
+        return $uri === $canonicalPath;
     }
 
     /** The absolute address of a page, or null without APP_ORIGIN. */
@@ -283,12 +305,14 @@ final class SearchEngines
         if ($path === '/') {
             return 'the front page is listed already.';
         }
-        // RFC 3986 path characters, without * and $, which robots.txt reads as patterns.
-        if (preg_match('~\A(?:/(?:[A-Za-z0-9\-._\~!&\'()+,;=:@]|%[0-9A-Fa-f]{2})+)+/?\z~D', $path) !== 1) {
-            return 'use only path characters: no spaces, query (?), fragment (#), * or $, and no empty segments.';
+        // RFC 3986 path characters, without * and $, which robots.txt reads as patterns, without
+        // "," (one list separator fewer to get wrong), and without percent-escapes, so the checks
+        // below see the path the web server will.
+        if (preg_match('~\A(?:/[A-Za-z0-9\-._\~!&\'()+;=:@]+)+/?\z~D', $path) !== 1) {
+            return 'use only letters, digits and - . _ ~ ! & \' ( ) + ; = : @ between slashes: no spaces, commas, percent-escapes, query (?), fragment (#), * or $, and no empty segments.';
         }
         foreach (explode('/', trim($path, '/')) as $segment) {
-            if (in_array(strtolower(rawurldecode($segment)), ['.', '..'], true)) {
+            if (in_array($segment, ['.', '..'], true)) {
                 return 'no . or .. segments.';
             }
         }
@@ -312,15 +336,21 @@ final class SearchEngines
         return array_column(self::hostedPolicyPages($config), 'path');
     }
 
-    /** @return list<array{path: string, updated_at: ?string}> */
+    /**
+     * Read directly, not through PolicyLinks, which reads a failure as "no document": a
+     * robots.txt without the documents' Allow lines would be cached by crawlers for a day.
+     * A failure here is a 503.
+     *
+     * @return list<array{path: string, updated_at: ?string}>
+     */
     private static function hostedPolicyPages(Config $config): array
     {
+        $policies = new PolicyService(self::connection($config), $config);
         $pages = [];
         foreach ([PolicyLinks::RULES, PolicyLinks::TERMS, PolicyLinks::PRIVACY, PolicyLinks::LEGAL_NOTICE] as $kind) {
-            $document = PolicyLinks::document($config, $kind);
-            if ($document !== null && ($document['source'] ?? null) === 'hosted') {
-                $updated = $document['updated_at'] ?? null;
-                $pages[] = ['path' => PolicyService::HOSTED_PATHS[$kind], 'updated_at' => is_string($updated) ? $updated : null];
+            $document = $policies->publicDocument($kind);
+            if ($document !== null && $document['source'] === 'hosted') {
+                $pages[] = ['path' => PolicyService::HOSTED_PATHS[$kind], 'updated_at' => $document['updated_at']];
             }
         }
 

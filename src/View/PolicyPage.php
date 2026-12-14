@@ -54,10 +54,11 @@ final class PolicyPage
         header('Content-Type: text/html; charset=utf-8');
         header('Referrer-Policy: no-referrer');
         $embedded = ($_GET['embedded'] ?? '') === '1';
-        // A hosted document is a public page search engines may index (#504); its embedded
-        // view, a missing one and an external one's redirect stay marked noindex.
+        // A hosted document is a public page search engines may index (#504), at its one
+        // address only; its embedded view, any other variant of the address, a missing one and
+        // an external one's redirect stay marked noindex.
         if (!$embedded) {
-            \ChitChat\SearchEngines\SearchEngines::allowIndexing($config);
+            \ChitChat\SearchEngines\SearchEngines::allowIndexing($config, \ChitChat\Policy\PolicyService::HOSTED_PATHS[$kind] ?? '');
         }
         echo self::render($config, $kind, $document, $embedded);
     }

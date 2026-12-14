@@ -356,7 +356,7 @@ test('Search engines: without APP_ORIGIN, indexing is unavailable and says why',
 });
 
 test('Search engines: index chosen, then APP_ORIGIN removed, warns that they are kept out for now', async ({ page }) => {
-  await fixture(page, { current: settings({ search_engines: 'index', search_engines_index_available: false }) });
+  const requests = await fixture(page, { current: settings({ search_engines: 'index', search_engines_index_available: false }) });
   await open(page);
   await expect(searchSelect(page)).toHaveValue('index');
   const warning = page.locator('#search-engines-origin-missing');
@@ -367,6 +367,13 @@ test('Search engines: index chosen, then APP_ORIGIN removed, warns that they are
   await page.mouse.move(0, 0);
   const result = await new AxeBuilder({ page }).include('#search-engines-form').withTags(WCAG).analyze();
   expect(result.violations).toEqual([]);
+
+  // The list can still be saved: the unchanged choice isn't sent, so it isn't refused for APP_ORIGIN.
+  await extraPages(page).fill('/about');
+  await saveSearch(page).click();
+  await expect.poll(() => saves(requests).length).toBe(1);
+  expect(saves(requests)[0].body.search_engine_extra_paths).toEqual(['/about']);
+  expect('search_engines' in saves(requests)[0].body).toBe(false);
 });
 
 test('Search engines: a refused list shows its error by its own button; an older server shows no card', async ({ page }) => {

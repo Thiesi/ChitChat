@@ -344,8 +344,10 @@ function searchEnginesPayload() {
     ...savedFields(currentSettings),
     search_engine_extra_paths: extraPathsFromText(elements['search-engine-extra-paths'].value),
   };
-  // "Not chosen yet" isn't something to save: the server keeps it until a choice is made.
-  if (elements['search-engines'].value !== '') payload.search_engines = elements['search-engines'].value;
+  // Only a changed choice is sent: "Not chosen yet" isn't something to save, and resending a
+  // saved "index" while APP_ORIGIN is missing would refuse the list along with it.
+  const choice = elements['search-engines'].value;
+  if (choice !== '' && choice !== currentSettings?.search_engines) payload.search_engines = choice;
   return payload;
 }
 
