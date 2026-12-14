@@ -29,7 +29,9 @@ final class SearchEnginesHttpTest extends DatabaseTestCase
         $sessions = TestScratch::directory('search-engines-http-sessions');
         // Mixed case, the default port and a trailing slash, as an operator may write it: every
         // address below is built from Config's normalised origin, https://chat.test.
-        $environment = array_merge(getenv(), ['APP_ENV' => 'test', 'APP_ORIGIN' => 'HTTPS://Chat.TEST:443/', 'SESSION_COOKIE_SECURE' => '0']);
+        // APP_DEBUG off as in production (CI sets it on): debug shows PHP's own error output, not
+        // ChitChat's error page, and the 500 check below is about that page.
+        $environment = array_merge(getenv(), ['APP_ENV' => 'test', 'APP_DEBUG' => '0', 'APP_ORIGIN' => 'HTTPS://Chat.TEST:443/', 'SESSION_COOKIE_SECURE' => '0']);
         unset($environment['PHP_CLI_SERVER_WORKERS']);
         $process = proc_open([PHP_BINARY, '-d', 'session.save_path=' . $sessions, '-S', $address, '-t', dirname(__DIR__, 2) . '/public',
             dirname(__DIR__) . '/Support/fallback-http-router.php'],
