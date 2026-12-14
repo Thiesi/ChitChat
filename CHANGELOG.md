@@ -6,6 +6,10 @@ The project uses semantic versioning. Release-candidate versions are pre-release
 
 ## [Unreleased]
 
+## [3.24.0] - 2026-12-14
+
+Uploads can require a trusted account: the operational setting **Uploads need trust** ships **off**, so nothing changes until an administrator switches it on. A sign-in provider's account system can end an account's sign-ins and remove its upload trust (`bin/chitchat-revoke`), and can read report counts through an optional operator API (`OPERATOR_API_TOKEN` with `OPERATOR_API_PROVIDER`; on Apache it needs `CGIPassAuth On`). One forward-only migration (`0068`) and additive API changes. A second-factor step pending during the upgrade has to start again once. See the [`v3.24.0` release notes](docs/releases/v3.24.0.md).
+
 ### Added
 
 - Uploads can require a trusted account (#496). The operational setting **Uploads need trust** (`uploads_need_trust`) is **off by default**: nothing changes until an administrator switches it on. While it's on, room and direct-message attachments and uploading a profile picture answer `403 upload_trust_required` for an untrusted account; taking over the Google or Twitch picture stays open to everyone. Trust comes from a steward (`POST /api/v1/moderation/upload-trust.php`, Manage under People) or from the NETWORK XXIII central login's `chitchat-uploads` grant, synced at every sign-in and step-up. Super-Administrators always may upload. Switching the setting on keeps everyone with an account at that moment able to upload (provider-linked accounts through provider trust, unless the central login has already said they lack the grant); accounts created while it's on start untrusted; switching it off changes no trust. Stewards follow the same rank rule as kicks and bans. `session.php` gains `uploads_allowed`, and the realtime event `uploads_allowed_changed` says when to re-read it. Migration `0068`
