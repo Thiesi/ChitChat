@@ -57,6 +57,27 @@ final class NativeAuthBrowserTest extends DatabaseTestCase
         parent::tearDown();
     }
 
+    public function testAnOriginWrittenWithATrailingSlashGivesABrowserUrlWithOneSlash(): void
+    {
+        // Separate process (see the class attributes): these settings end with the test.
+        putenv('APP_ENV=test');
+        putenv('APP_ORIGIN=HTTPS://Chat.Test/');
+        putenv('OIDC_REDIRECT_ORIGIN=https://chat.test');
+        putenv('GOOGLE_OIDC_CLIENT_ID=' . NativeOidcProvider::CLIENT_ID);
+        putenv('GOOGLE_OIDC_CLIENT_SECRET=' . NativeOidcProvider::CLIENT_SECRET);
+        putenv('OIDC_GOOGLE_ENDPOINT_OVERRIDE=' . NativeOidcProvider::ISSUER);
+        putenv('NATIVE_ANDROID_APPS=' . json_encode([['package' => 'de.networkxxiii.chitchat',
+            'sha256_cert_fingerprint' => implode(':', array_fill(0, 32, 'AB'))]], JSON_THROW_ON_ERROR));
+        $config = Config::fromEnvironment();
+        self::assertSame('https://chat.test', $config->applicationOrigin);
+        self::assertTrue(NativeConfig::configured($config));
+
+        $start = (new NativeAuthTransactions($this->pdo, $config))->start([
+            'client_id' => 'de.networkxxiii.chitchat', 'provider' => 'google', 'purpose' => 'login',
+            'state' => NativeConfig::token(), 'code_challenge' => 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM', 'code_challenge_method' => 'S256'], null, '192.0.2.1');
+        self::assertStringStartsWith('https://chat.test/native-auth.php?', $start['browser_url']);
+    }
+
     /** @return array{id:string,entry:string,state:string,native:array<string,mixed>} */
     private function start(?AuthenticatedUser $actor = null, string $purpose = 'login'): array
     {
