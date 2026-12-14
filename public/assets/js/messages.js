@@ -24,6 +24,7 @@ import { LONG_OUTAGE_NOTICE, RECOVERED_NOTICE, keepEventStream, sessionProbe } f
 import { createConnectionStatus } from './connection-status.js';
 import { autosize } from './autosize.js';
 import { refocusComposer } from './refocus.js';
+import { applyUploadsAllowed, refreshUploadsAllowed } from './uploads-allowed.js';
 
 let transcriptKeys = null;
 const state = {
@@ -104,6 +105,7 @@ async function bootstrap() {
     window.location.assign('/');
     return;
   }
+  applyUploadsAllowed(session);
 
   state.user = session.user;
   state.shareTyping = session.share_typing !== false;
@@ -749,6 +751,10 @@ function attachStreamListeners(source) {
     const payload = parseEvent(event)?.payload;
     // Direct conversations only; room typing belongs to the chat page.
     if (payload?.room_id === null && payload.user?.id === state.selectedUser?.id) peerTyping?.add(payload.user);
+  });
+  // This account's upload permission changed (#496): re-read it; the controls follow.
+  source.addEventListener('uploads_allowed_changed', () => {
+    void refreshUploadsAllowed().catch(handleApiFailure);
   });
   // A name changed (#164): the open conversation and the inbox follow; your own refreshes the session.
   source.addEventListener('user_renamed', (event) => {

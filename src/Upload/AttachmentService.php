@@ -67,6 +67,8 @@ final class AttachmentService
         ?int $replyToMessageId = null,
     ): array {
         (new PolicyService($this->pdo))->assertMayWrite($actor);
+        // Before anything is stored (#496).
+        (new UploadTrustService($this->pdo))->assertMayUpload($actor);
         if ($roomId < 1) {
             throw new ApiException(400, 'validation_error', 'room_id must be positive.');
         }
@@ -148,6 +150,8 @@ final class AttachmentService
             $this->pdo->beginTransaction();
             // The name as of this transaction: a rename serializes with the gate's lock (#164).
             $senderUsername = (new PolicyService($this->pdo))->assertMayWrite($actor);
+            // Trust may have changed while the file was processed (#496).
+            (new UploadTrustService($this->pdo))->assertMayUploadInTransaction($actor);
             $messageStatement = $this->pdo->prepare(<<<'SQL'
 INSERT INTO room_messages (room_id, sender_id, message_type, body, reply_to_message_kind, reply_to_message_id)
 VALUES (:room_id, :sender_id, 'attachment', :body, :reply_to_message_kind, :reply_to_message_id)

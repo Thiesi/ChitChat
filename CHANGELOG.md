@@ -8,7 +8,17 @@ The project uses semantic versioning. Release-candidate versions are pre-release
 
 ### Added
 
+- Uploads can require a trusted account (#496). The operational setting **Uploads need trust** (`uploads_need_trust`) is **off by default**: nothing changes until an administrator switches it on. While it's on, room and direct-message attachments and uploading a profile picture answer `403 upload_trust_required` for an untrusted account; taking over the Google or Twitch picture stays open to everyone. Trust comes from a steward (`POST /api/v1/moderation/upload-trust.php`, Manage under People) or from the NETWORK XXIII central login's `chitchat-uploads` grant, synced at every sign-in and step-up. Super-Administrators always may upload. Switching the setting on keeps everyone with an account at that moment able to upload (provider-linked accounts through provider trust, unless the central login has already said they lack the grant); accounts created while it's on start untrusted; switching it off changes no trust. Stewards follow the same rank rule as kicks and bans. `session.php` gains `uploads_allowed`, and the realtime event `uploads_allowed_changed` says when to re-read it. Migration `0068`
+- `bin/chitchat-revoke <sub> chitchat|chitchat-uploads` for the central login's account tool (#496): `chitchat` ends every current sign-in of the account, with its push subscriptions (holders are asked to sign in again, not told about another device), and any second-factor step or app sign-in already in flight; it blocks nothing, so a sign-in that starts afterwards works once the central login allows it; `chitchat-uploads` removes the upload trust it gave. Exit 0/2/1 as for the forget hook. Call both hooks with a clean environment per instance
 - `GET /api/v1/operator/report-counts.php` (#497): a sign-in provider's account system can read how many different people reported one of its accounts in the last 24 hours and 7 days, as counts only. Dismissed reports still count. Guest reporters are counted separately (`guest_reporters`). It's off unless `OPERATOR_API_TOKEN` (at least 32 printable ASCII characters) is set, together with `OPERATOR_API_PROVIDER`, the one configured sign-in provider it answers for; any other provider answers 404. It accepts the token only as `Authorization: Bearer`. On Apache this needs `CGIPassAuth On` in the vhost's `<Directory>` block, which the example now has. Rate-limited by IP (`operator_report_counts`, 600 per 600 s, failed attempts included). It starts no session. See `docs/api/operator-report-counts.md`
+
+### Changed
+
+- The Google or Twitch profile picture is now saved by `POST /api/v1/account/avatar/import-save.php`, which crops the server's own copy to `{x, y, size}`, once (#496). `account/avatar/imported.php` only shows it now. Before, the browser uploaded the cropped result through `account/avatar/upload.php`
+
+### Documentation
+
+- `docs/api/upload-trust.md` (new): the setting, the trust states when switching on, off and on again, the steward and provider rules, `uploads_allowed`, the event and `bin/chitchat-revoke`. Session, realtime, attachments, account, operational settings, admin and `INSTALL.md` point to it
 
 ## [3.23.0] - 2026-12-09
 

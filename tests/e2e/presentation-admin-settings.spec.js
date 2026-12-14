@@ -16,7 +16,7 @@ const settings = (extra = {}) => ({
   registration_enabled: true, guest_access_enabled: false, mfa_required_for_admin_roles: false,
   audit_retention_days: 0, deleted_attachment_retention_days: 0, deleted_room_grace_days: 30,
   direct_message_retention_days: 0, login_attempt_retention_days: 30, orphan_attachment_grace_hours: 24,
-  realtime_event_retention_hours: 24, room_message_retention_days: 0, updated_at: '2026-11-01T10:00:00Z', ...extra,
+  realtime_event_retention_hours: 24, room_message_retention_days: 0, uploads_need_trust: false, updated_at: '2026-11-01T10:00:00Z', ...extra,
 });
 
 const SYSTEM_STATUS = {
@@ -180,6 +180,31 @@ test('Access: each consequence of its own that applies is a line in one styled q
   expect(saves(requests)[0].body).toMatchObject({ guest_access_enabled: false, mfa_required_for_admin_roles: true });
   await expect(page.locator('.toast', { hasText: 'Access saved.' })).toBeVisible();
   expect(native).toBe(0);
+});
+
+// #496: switching "Uploads need trust" on says who keeps uploading; switching it off needs no question.
+const UPLOADS_LINE = 'Accounts that exist now keep uploading, unless a steward has already decided otherwise or their sign-in provider has withheld its upload grant. Accounts created from now on can upload only once a steward trusts them, or their sign-in provider grants it.';
+
+test('Access: switching uploads need trust on is its one line and is saved; off is saved without a question', async ({ page }) => {
+  const requests = await fixture(page);
+  await open(page);
+  await expect(page.getByRole('combobox', { name: 'Uploads need trust' })).toHaveValue('0');
+  await page.getByRole('combobox', { name: 'Uploads need trust' }).selectOption('1');
+  await saveAccess(page).click();
+  await expect(askAccess(page).getByRole('listitem')).toHaveText([UPLOADS_LINE]);
+  await page.mouse.move(0, 0);
+  const result = await new AxeBuilder({ page }).include('.confirm-dialog').withTags(WCAG).analyze();
+  expect(result.violations).toEqual([]);
+  await askAccess(page).getByRole('button', { name: 'Save access', exact: true }).click();
+  await expect.poll(() => saves(requests).length).toBe(1);
+  expect(saves(requests)[0].body).toMatchObject({ uploads_need_trust: true });
+  await expect(page.locator('.toast', { hasText: 'Access saved.' })).toBeVisible();
+
+  await page.getByRole('combobox', { name: 'Uploads need trust' }).selectOption('0');
+  await saveAccess(page).click();
+  await expect.poll(() => saves(requests).length).toBe(2);
+  expect(saves(requests)[1].body).toMatchObject({ uploads_need_trust: false });
+  await expect(askAccess(page)).toHaveCount(0);
 });
 
 test('Data and maintenance: nonzero retention is its one line', async ({ page }) => {

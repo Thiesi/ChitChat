@@ -1,4 +1,5 @@
-import { apiGet, apiUpload, logError } from './api.js';
+import { ApiError, apiGet, apiUpload, logError } from './api.js';
+import { refreshUploadsAllowed } from './uploads-allowed.js';
 import { imageBox } from './image-box.js';
 import { checkDownloadsBeforeOpening } from './file-availability.js';
 
@@ -89,6 +90,8 @@ async function submitAttachment(event) {
     window.setTimeout(queueEnhancement, 250);
   } catch (error) {
     showToast(failedSending(errorMessage(error), FILE_NOT_SENT), 'error');
+    // Trust was lost meanwhile (#496): the server says so; hide the controls too.
+    if (error instanceof ApiError && error.code === 'upload_trust_required') void refreshUploadsAllowed().catch(() => {});
   } finally {
     setBusy(false);
     refocusComposer(elements['composer-input'], elements['send-button']);

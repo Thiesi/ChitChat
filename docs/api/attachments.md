@@ -93,7 +93,7 @@ Send `multipart/form-data` with:
 - `reply_to_message_id`: optional positive integer form field identifying another message in the same room;
 - `file`: one uploaded file.
 
-The request must include `X-CSRF-Token`. The caller must be a persistent member of the room and satisfy its minimum-age policy.
+The request must include `X-CSRF-Token`. The caller must be a persistent member of the room and satisfy its minimum-age policy. While the installation's uploads need trust, an untrusted account gets `403 upload_trust_required` before anything is stored ([upload trust](upload-trust.md)).
 
 Example response, HTTP 201:
 

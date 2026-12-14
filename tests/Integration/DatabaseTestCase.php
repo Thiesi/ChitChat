@@ -64,6 +64,7 @@ SET registration_enabled = TRUE,
     accessibility_feedback_enabled = TRUE,
     accessibility_feedback_url = NULL,
     android_app_promotion = FALSE,
+    uploads_need_trust = FALSE,
     idle_login_sweep_confirmed_at = NOW(),
     updated_at = NOW()
 WHERE id = 1

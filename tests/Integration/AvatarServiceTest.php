@@ -12,6 +12,7 @@ use ChitChat\Http\ApiException;
 use ChitChat\Maintenance\CleanupService;
 use ChitChat\Upload\IncomingFile;
 use ChitChat\Tests\Support\TemporaryPaths;
+use ChitChat\Tests\Support\TestImages;
 
 final class AvatarServiceTest extends DatabaseTestCase
 {
@@ -54,6 +55,97 @@ final class AvatarServiceTest extends DatabaseTestCase
         $avatars->upload($member, $this->upload('jpg', 300, 500), '127.0.0.1');
         self::assertFileDoesNotExist($image['path']);
         self::assertNotNull($avatars->exportFor($member->id));
+    }
+
+    /** #496: the provider picture is saved by cropping the server's own copy, once, and needs no upload trust. */
+    public function testAnImportedPictureIsSavedOnceFromTheStashOnlyInsideItsBoundsWithoutUploadTrust(): void
+    {
+        [$member, $other] = $this->users();
+        $avatars = new AvatarService($this->pdo, $this->config);
+        $this->pdo->exec('UPDATE system_settings SET uploads_need_trust = TRUE');
+        $this->pdo->exec("UPDATE users SET upload_trust_steward = FALSE, upload_trust_steward_at = NOW() WHERE id IN ({$member->id}, {$other->id})");
+        try {
+            $avatars->upload($member, $this->upload('png', 300, 300), '127.0.0.1');
+            self::fail('An untrusted account must not upload a picture.');
+        } catch (ApiException $exception) {
+            self::assertSame('upload_trust_required', $exception->errorCode);
+        }
+
+        $avatars->stashImport($member->id, TestImages::png(400, 300));
+        $peeked = $avatars->peekImport($member->id) ?? self::fail('Expected the waiting picture.');
+        self::assertSame($peeked, $avatars->peekImport($member->id), 'Looking leaves it waiting.');
+
+        foreach ([[300, 0, 200], [0, 150, 200], [-1, 0, 100], [0, 0, 0], [0, 0, 401]] as [$x, $y, $size]) {
+            try {
+                $avatars->saveImport($member, $x, $y, $size, '127.0.0.1');
+                self::fail("Expected out of bounds: {$x},{$y},{$size}");
+            } catch (ApiException $exception) {
+                self::assertSame([400, 'validation_error'], [$exception->status, $exception->errorCode]);
+            }
+        }
+        self::assertNotNull($avatars->peekImport($member->id), 'A refused crop leaves the picture waiting.');
+        // Only the account's own picture.
+        try {
+            $avatars->saveImport($other, 0, 0, 100, '127.0.0.1');
+            self::fail('Another account has no waiting picture.');
+        } catch (ApiException $exception) {
+            self::assertSame([404, 'picture_not_found'], [$exception->status, $exception->errorCode]);
+        }
+
+        $state = $avatars->saveImport($member, 200, 100, 200, '127.0.0.1');
+        self::assertTrue($state['has_avatar']);
+        $image = $avatars->imagePath($member->id) ?? self::fail('Expected a stored avatar.');
+        $info = getimagesize($image['path']);
+        self::assertIsArray($info);
+        self::assertSame(['image/webp', 256, 256], [$info['mime'], $info[0], $info[1]]);
+        self::assertNull($avatars->peekImport($member->id), 'Saving uses it up.');
+        self::assertSame('import', (string) $this->pdo->query("SELECT metadata_json->>'source' FROM audit_log WHERE action = 'account.avatar_updated'")?->fetchColumn());
+        try {
+            $avatars->saveImport($member, 0, 0, 100, '127.0.0.1');
+            self::fail('A picture saves once.');
+        } catch (ApiException $exception) {
+            self::assertSame([404, 'picture_not_found'], [$exception->status, $exception->errorCode]);
+        }
+    }
+
+    public function testAPictureReplacedBetweenLookingAndSavingIsRefusedAndNothingIsSaved(): void
+    {
+        [$member] = $this->users();
+        (new AvatarService($this->pdo, $this->config))->stashImport($member->id, TestImages::png(400, 300));
+        $config = $this->config;
+        // A connection that fetches the picture again (a new stash) just before the save consumes it.
+        $racing = new class (sprintf('pgsql:host=%s;port=%d;dbname=%s;sslmode=%s', $config->databaseHost, $config->databasePort,
+            $config->databaseName, $config->databaseSslMode), $config->databaseUser, $config->databasePassword) extends \PDO {
+            public bool $replaced = false;
+
+            public function __construct(string $dsn, string $user, string $password)
+            {
+                parent::__construct($dsn, $user, $password, [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION,
+                    \PDO::ATTR_DEFAULT_FETCH_MODE => \PDO::FETCH_ASSOC, \PDO::ATTR_EMULATE_PREPARES => false]);
+            }
+
+            public function prepare(string $query, array $options = []): \PDOStatement|false
+            {
+                if (!$this->replaced && str_starts_with($query, 'DELETE FROM avatar_imports')) {
+                    $this->replaced = true;
+                    parent::exec("UPDATE avatar_imports SET created_at = created_at + interval '1 second'");
+                }
+
+                return parent::prepare($query, $options);
+            }
+        };
+        $before = $this->scalar('SELECT COUNT(*) FROM audit_log');
+        try {
+            (new AvatarService($racing, $this->config))->saveImport($member, 0, 0, 200, '127.0.0.1');
+            self::fail('A picture that changed since it was looked at must not be saved.');
+        } catch (ApiException $exception) {
+            self::assertSame([409, 'picture_changed'], [$exception->status, $exception->errorCode]);
+        }
+        self::assertTrue($racing->replaced, 'The race happened.');
+        self::assertFalse($racing->inTransaction());
+        self::assertSame(0, $this->scalar("SELECT COUNT(*) FROM users WHERE avatar_key IS NOT NULL"));
+        self::assertSame($before, $this->scalar('SELECT COUNT(*) FROM audit_log'));
+        self::assertNotNull((new AvatarService($this->pdo, $this->config))->peekImport($member->id), 'The picture still waits for another try.');
     }
 
     public function testOnlyTheOwnerOrAGlobalModeratorMayRemoveAPicture(): void

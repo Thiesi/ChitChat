@@ -158,6 +158,13 @@ code {
   padding-left: 2.9rem;
 }
 
+/* #496: with uploads blocked the attach button is gone, so the field needs no room on its
+   left, as for guests (guest.css). :where() keeps this at the plain rule's weight, so the
+   narrow layout's own padding (app.css, below 20rem) still wins there. */
+:where(:root[data-uploads-blocked]) .composer-field textarea {
+  padding-left: 1rem;
+}
+
 /* The emoji button mirrors the attach button in the field's right corner. */
 .emoji-button {
   position: absolute;

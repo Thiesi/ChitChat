@@ -99,13 +99,31 @@ SQL);
         return new LoginSessionRepository($this->pdo);
     }
 
+    /**
+     * Whether the sign-in provider withdrew the account's access (bin/chitchat-revoke, #496) at
+     * or after $startedAt, a database timestamp (an app sign-in's created_at): a sign-in that
+     * began before then must not finish.
+     */
+    public function signInsRevokedSince(int $userId, string $startedAt): bool
+    {
+        $statement = $this->pdo->prepare(
+            'SELECT (sign_ins_revoked_at IS NOT NULL AND sign_ins_revoked_at >= CAST(:started_at AS timestamptz))::int FROM users WHERE id = :id',
+        );
+        if ($statement === false) {
+            throw new RuntimeException('Unable to prepare the revocation check.');
+        }
+        $statement->execute(['id' => $userId, 'started_at' => $startedAt]);
+
+        return (int) $statement->fetchColumn() === 1;
+    }
+
     public function findAuthenticatedById(int $userId): ?AuthenticatedUser
     {
         $statement = $this->pdo->prepare(<<<'SQL'
 SELECT u.id, u.username, u.session_version, u.account_kind, u.guest_expires_at,
        u.has_password::int AS has_password, recovery.created_at AS recovery_created_at,
        u.mfa_policy_generation, (u.mfa_enabled_at IS NOT NULL)::int AS mfa_enabled,
-       u.username_change_required_at, u.username_change_reason
+       u.username_change_required_at, u.username_change_reason, u.sign_ins_revoked_at
 FROM users u
 LEFT JOIN password_recovery_keys recovery ON recovery.user_id = u.id
 WHERE u.id = :id
@@ -144,13 +162,15 @@ SQL);
                 'reason' => (string) $row['username_change_reason'],
                 'sign_in_with_previous_username' => true,
             ],
+            signInsRevokedAt: $row['sign_ins_revoked_at'] === null ? null : (string) $row['sign_ins_revoked_at'],
         );
     }
 
     public function findClosurePendingById(int $userId): ?AuthenticatedUser
     {
         $statement = $this->pdo->prepare(<<<'SQL'
-SELECT id, username, session_version, mfa_policy_generation, (mfa_enabled_at IS NOT NULL)::int AS mfa_enabled
+SELECT id, username, session_version, mfa_policy_generation, (mfa_enabled_at IS NOT NULL)::int AS mfa_enabled,
+       sign_ins_revoked_at
 FROM users
 WHERE id = :id
   AND account_state = 'closure_pending'
@@ -173,6 +193,7 @@ SQL);
             sessionVersion: (int) $row['session_version'],
             mfaPolicyGeneration: (int) $row['mfa_policy_generation'],
             mfaEnabled: (int) $row['mfa_enabled'] === 1,
+            signInsRevokedAt: $row['sign_ins_revoked_at'] === null ? null : (string) $row['sign_ins_revoked_at'],
         );
     }
 

@@ -32,7 +32,7 @@ Optional query parameters:
 - `after_id`: ascending user-ID cursor;
 - `limit`: 1-100, default 50.
 
-The response includes roles, creation and last-login timestamps, and the current active ban when one exists.
+The response includes roles, creation and last-login timestamps, and the current active ban when one exists. Each row also carries `upload_trust: {"steward": true|false|null, "provider": bool}` (#496). Stewards change the first with `POST /api/v1/moderation/upload-trust.php`; see [upload trust](upload-trust.md).
 
 ### `POST /api/v1/admin/roles.php`
 

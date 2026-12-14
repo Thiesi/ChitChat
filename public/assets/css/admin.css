@@ -344,6 +344,11 @@
   width: min(38rem, calc(100vw - 2rem));
 }
 
+/* The section's grid gap spaces its heading and text (#496), as "Global roles" sits with its boxes. */
+.admin-user-dialog section > :is(h3, p) {
+  margin: 0;
+}
+
 .audit-entry {
   display: grid;
   gap: 0.45rem;

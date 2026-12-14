@@ -34,7 +34,7 @@ final readonly class NativeAuthEffects
 
     /** The caller holds rules, policy, account and native-row locks; no provider HTTP is allowed here.
      * @param array<string,mixed> $row
-     * @param array{subject:string,auth_time:?int,started_at:int} $proof
+     * @param array{subject:string,auth_time:?int,started_at:int,uploads_grant:bool} $proof
      */
     public function apply(array $row, array $proof, string $ip): NativeAuthOutcome
     {
@@ -65,6 +65,8 @@ final readonly class NativeAuthEffects
                     $this->rows->statement('INSERT INTO user_identities (user_id,provider,subject) VALUES (:user_id,:provider,:subject)',
                         ['user_id' => $user->id, 'provider' => $provider, 'subject' => $subject]);
                     $this->audit->log($user->id, 'account.identity_linked', 'user', (string) $user->id, ['provider' => $provider], $ip);
+                    // The callback's sync ran before this identity existed: apply the proof's grant now (#496).
+                    (new \ChitChat\Upload\UploadTrustService($this->pdo))->syncProvider($provider, $subject, $proof['uploads_grant'], $ip);
                 }
             } else {
                 if ($identityUser !== $user->id) throw NativeAuthGuard::failure('identity_changed');
@@ -108,6 +110,7 @@ final readonly class NativeAuthEffects
         }
         $remaining = max(1, (new DateTimeImmutable((string) $row['expires_at']))->getTimestamp() - $this->guard->now()->getTimestamp());
         return new NativeAuthOutcome((string) $row['id'], $purpose, $provider, $outcome, $user,
-            in_array($outcome, ['pending_mfa', 'pending_sign_up'], true) ? $subject : null, $remaining);
+            in_array($outcome, ['pending_mfa', 'pending_sign_up'], true) ? $subject : null, $remaining,
+            uploadsGrant: $outcome === 'pending_sign_up' && $proof['uploads_grant']);
     }
 }

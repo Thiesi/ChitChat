@@ -13,12 +13,12 @@ use ChitChat\Http\Request;
 /** @var ChitChat\Config $config */
 $config = require dirname(__DIR__, 5) . '/bootstrap/http.php';
 
-// Hands the picture fetched from Google or Twitch to the crop step, once.
+// Shows the picture fetched from Google or Twitch to the crop step; avatar/import-save.php saves it, once (#496).
 try {
     Request::requireMethod('GET');
     $pdo = Database::connect($config);
     $actor = SessionManager::requireUser(new UserRepository($pdo));
-    $import = (new AvatarService($pdo, $config))->takeImport($actor->id);
+    $import = (new AvatarService($pdo, $config))->peekImport($actor->id);
     if ($import === null) {
         throw new ApiException(404, 'picture_not_found', 'No fetched picture is waiting. Please fetch it again.');
     }

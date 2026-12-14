@@ -127,6 +127,8 @@ final readonly class NativeAuthGuard
             : $users->findAuthenticatedById((int) $row['user_id']);
         if ($user === null || $user->guest || $user->sessionVersion !== (int) $row['user_version']
             || $users->activeBan($user->id) !== null) throw self::failure('account_changed');
+        // Started before the provider withdrew access (bin/chitchat-revoke, #496): can't finish.
+        if ($users->signInsRevokedSince($user->id, (string) $row['created_at'])) throw self::failure('account_changed');
         return $user;
     }
 
@@ -159,7 +161,7 @@ final readonly class NativeAuthGuard
     }
 
     /** @param array<string,mixed> $row
-     * @return array{subject:string,auth_time:?int,started_at:int}
+     * @return array{subject:string,auth_time:?int,started_at:int,uploads_grant:bool}
      */
     public function proof(array $row): array
     {
@@ -169,6 +171,7 @@ final readonly class NativeAuthGuard
             || (isset($proof['auth_time']) && !is_int($proof['auth_time']))) {
             throw self::failure('identity_changed');
         }
-        return ['subject' => $proof['subject'], 'auth_time' => $proof['auth_time'] ?? null, 'started_at' => $proof['started_at']];
+        return ['subject' => $proof['subject'], 'auth_time' => $proof['auth_time'] ?? null, 'started_at' => $proof['started_at'],
+            'uploads_grant' => ($proof['uploads_grant'] ?? false) === true];
     }
 }

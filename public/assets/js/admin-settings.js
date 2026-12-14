@@ -18,6 +18,7 @@ window.addEventListener('DOMContentLoaded', () => {
     'save-access',
     'registration-enabled',
     'guest-access-enabled',
+    'uploads-need-trust',
     'android-app-promotion',
     'android-app-unavailable',
     'admin-mfa-required',
@@ -176,6 +177,7 @@ function renderSettings(settings, parts = ['access', 'data']) {
 function renderAccess(settings) {
   elements['registration-enabled'].value = settings.registration_enabled ? '1' : '0';
   elements['guest-access-enabled'].value = settings.guest_access_enabled ? '1' : '0';
+  elements['uploads-need-trust'].value = settings.uploads_need_trust ? '1' : '0';
   elements['admin-mfa-required'].value = settings.mfa_required_for_admin_roles ? '1' : '0';
   elements['android-app-promotion'].value = settings.android_app_promotion ? '1' : '0';
   syncAndroidAppPromotion();
@@ -264,6 +266,7 @@ function accessPayload() {
     registration_enabled: elements['registration-enabled'].value === '1',
     guest_access_enabled: elements['guest-access-enabled'].value === '1',
     mfa_required_for_admin_roles: elements['admin-mfa-required'].value === '1',
+    uploads_need_trust: elements['uploads-need-trust'].value === '1',
   };
   // Sent only when it can be switched on; otherwise the saved value stays as it is.
   if (androidAppAvailable()) {
@@ -358,6 +361,9 @@ export function saveConsequences(current, payload, part) {
   const lines = [];
   if (part === 'access' && current?.guest_access_enabled && !payload.guest_access_enabled) {
     lines.push('Switching guest access off ends every guest visit at once.');
+  }
+  if (part === 'access' && current?.uploads_need_trust === false && payload.uploads_need_trust === true) {
+    lines.push('Accounts that exist now keep uploading, unless a steward has already decided otherwise or their sign-in provider has withheld its upload grant. Accounts created from now on can upload only once a steward trusts them, or their sign-in provider grants it.');
   }
   const destructive = part === 'data' && [
     payload.room_message_retention_days,

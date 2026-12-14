@@ -23,12 +23,14 @@ final readonly class NativeAuthOutcome
         public int $remainingSeconds,
         public ?string $factorMethod = null,
         public ?\ChitChat\Auth\IssuedLogin $login = null,
+        // A pending sign-up's upload grant from the provider token (#496).
+        public bool $uploadsGrant = false,
     ) {}
 
     public function withLogin(\ChitChat\Auth\IssuedLogin $login): self
     {
         return new self($this->transactionId, $this->purpose, $this->provider, $this->outcome, $this->user,
-            $this->subject, $this->remainingSeconds, $this->factorMethod, $login);
+            $this->subject, $this->remainingSeconds, $this->factorMethod, $login, $this->uploadsGrant);
     }
 
     /** @return array<string,mixed> */
@@ -40,7 +42,7 @@ final readonly class NativeAuthOutcome
                 $_SESSION['privileged_step_up'], $_SESSION['webauthn_ceremony']);
             $_SESSION['oidc_sign_up'] = ['provider' => $this->provider, 'subject' => $this->subject,
                 'created_at' => time(), 'native_transaction' => $this->transactionId];
-            NativeAuthSession::setContinuation($this->transactionId, (string) $this->subject);
+            NativeAuthSession::setContinuation($this->transactionId, (string) $this->subject, $this->uploadsGrant);
             $provider = OidcProvider::require($config, $this->provider);
             return ['outcome' => $this->outcome, 'purpose' => $this->purpose, 'user' => null,
                 'csrf_token' => SessionManager::csrfToken(), 'pending_sign_up' => ['id' => $provider->name, 'label' => $provider->label]];

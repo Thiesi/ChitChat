@@ -182,6 +182,8 @@ SQL, ['marker' => json_encode(['claim' => hash('sha256', $claim)], JSON_THROW_ON
                 if (!$mismatch && $actor !== null && $target !== null && $actor->id !== $target && !(bool) $row['mismatch_acknowledged']) $phase = 'account_mismatch';
                 $this->rows->stageProof((string) $row['id'], $phase, $target, $version,
                     ['subject' => $subject, 'auth_time' => is_int($verified->claims['auth_time'] ?? null) ? $verified->claims['auth_time'] : null,
+                        // #496: carried to a sign-up's account creation, from this same token.
+                        'uploads_grant' => $verified->provider->grantsUploads($verified->claims),
                         'started_at' => $verified->startedAt], $mismatch ? null : $picture);
                 $this->scrubCallback((string) $row['id']);
             });

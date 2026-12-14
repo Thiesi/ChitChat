@@ -185,12 +185,20 @@ final class OidcService
         }
         // Every purpose, the native flow's included, passes here (#441).
         if (!$provider->grantsAccess($claims)) {
+            // Fresh and verified, so it still counts for upload trust: without access, no upload
+            // grant either. This only ever clears (#496).
+            (new \ChitChat\Upload\UploadTrustService($this->pdo))->syncProvider(
+                $provider->name, (string) $claims['sub'], false, $ipAddress);
             // The provider and purpose only: no subject and no claims in the audit.
             $this->audit->log($flow['user_id'], 'auth.oidc_service_denied', 'user',
                 $flow['user_id'] === null ? null : (string) $flow['user_id'],
                 ['provider' => $provider->name, 'purpose' => $flow['purpose']], $ipAddress);
             throw new OidcRedirectException($returnTo, sprintf("Your %s account doesn't have access to ChitChat.", $provider->label));
         }
+        // Fresh grants, every purpose and the native flow alike: the connected account's
+        // upload trust follows the provider's upload grant (#496).
+        (new \ChitChat\Upload\UploadTrustService($this->pdo))->syncProvider(
+            $provider->name, (string) $claims['sub'], $provider->grantsUploads($claims), $ipAddress);
         return new OidcVerification($provider, $flow['purpose'], $flow['user_id'],
             $flow['created_at'], $flow['native_transaction'], $claims);
     }
@@ -209,11 +217,11 @@ final class OidcService
         $claims = $verified->claims;
         $subject = (string) $claims['sub'];
         return match ($verified->purpose) {
-            'link' => $this->link((int) $verified->userId, $provider, $subject, $ipAddress),
+            'link' => $this->link((int) $verified->userId, $provider, $subject, $ipAddress, $provider->grantsUploads($claims)),
             'step_up' => $this->stepUp((int) $verified->userId, $provider, $claims, $verified->startedAt, $ipAddress),
             'restore' => $this->restore($provider, $subject, $ipAddress),
             'picture' => $this->importPicture((int) $verified->userId, $provider, $claims, $ipAddress),
-            default => $this->signIn($provider, $subject, $ipAddress),
+            default => $this->signIn($provider, $subject, $ipAddress, $provider->grantsUploads($claims)),
         };
     }
 
@@ -260,6 +268,7 @@ final class OidcService
             $ipAddress,
             $birthDate,
             $acceptedRulesVersion,
+            $pending['uploads_grant'],
         );
         unset($_SESSION['oidc_sign_up']);
 
@@ -310,23 +319,40 @@ final class OidcService
                 'This is your only way to sign in. Set a password or connect another provider first.',
             );
         }
-        $statement = $this->pdo->prepare('DELETE FROM user_identities WHERE user_id = :user_id AND provider = :provider');
-        if ($statement === false) {
-            throw new RuntimeException('Unable to prepare identity removal.');
+        // The identity and the trust that came from it go together (#496).
+        $this->pdo->beginTransaction();
+        try {
+            // The account first, as the forget hook does, so the two never deadlock.
+            $lock = $this->pdo->prepare('SELECT id FROM users WHERE id = :id FOR NO KEY UPDATE');
+            if ($lock === false) {
+                throw new RuntimeException('Unable to prepare the account lock.');
+            }
+            $lock->execute(['id' => $actor->id]);
+            $statement = $this->pdo->prepare('DELETE FROM user_identities WHERE user_id = :user_id AND provider = :provider');
+            if ($statement === false) {
+                throw new RuntimeException('Unable to prepare identity removal.');
+            }
+            $statement->execute(['user_id' => $actor->id, 'provider' => $providerName]);
+            if ($statement->rowCount() !== 1) {
+                throw new ApiException(404, 'identity_not_found', 'That sign-in provider is not connected to your account.');
+            }
+            $this->audit->log($actor->id, 'account.identity_unlinked', 'user', (string) $actor->id, ['provider' => $providerName], $ipAddress);
+            (new \ChitChat\Upload\UploadTrustService($this->pdo))->providerDisconnected($actor->id, $providerName, 'unlink', $ipAddress);
+            $this->pdo->commit();
+        } catch (\Throwable $exception) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $exception;
         }
-        $statement->execute(['user_id' => $actor->id, 'provider' => $providerName]);
-        if ($statement->rowCount() !== 1) {
-            throw new ApiException(404, 'identity_not_found', 'That sign-in provider is not connected to your account.');
-        }
-        $this->audit->log($actor->id, 'account.identity_unlinked', 'user', (string) $actor->id, ['provider' => $providerName], $ipAddress);
     }
 
-    private function signIn(OidcProvider $provider, string $subject, string $ipAddress): string
+    private function signIn(OidcProvider $provider, string $subject, string $ipAddress, bool $uploadsGrant = false): string
     {
         (new RateLimiter($this->pdo, $this->config->rateLimits))->consume('oidc_sign_in', 'ip:' . $ipAddress);
         $userId = $this->userIdFor($provider->name, $subject);
         if ($userId === null) {
-            return $this->offerSignUp($provider, $subject);
+            return $this->offerSignUp($provider, $subject, $uploadsGrant);
         }
         $user = $this->users->findAuthenticatedById($userId);
         if ($user === null) {
@@ -357,8 +383,9 @@ final class OidcService
     /**
      * A provider account nobody here uses yet: remember it in this session and
      * let its owner choose a username, if new accounts are being accepted.
+     * The provider's upload grant from this same token goes with it (#496).
      */
-    private function offerSignUp(OidcProvider $provider, string $subject): string
+    private function offerSignUp(OidcProvider $provider, string $subject, bool $uploadsGrant): string
     {
         try {
             (new LockdownService($this->pdo))->assertOpen();
@@ -372,7 +399,8 @@ final class OidcService
                 $provider->label,
             ));
         }
-        $_SESSION['oidc_sign_up'] = ['provider' => $provider->name, 'subject' => $subject, 'created_at' => time()];
+        $_SESSION['oidc_sign_up'] = ['provider' => $provider->name, 'subject' => $subject, 'created_at' => time(),
+            'uploads_grant' => $uploadsGrant];
 
         return '/?sign_up=continue';
     }
@@ -481,7 +509,7 @@ final class OidcService
         return '/';
     }
 
-    /** @return ?array{provider:string, subject:string} */
+    /** @return ?array{provider:string, subject:string, uploads_grant:bool} */
     private function signUpStash(): ?array
     {
         $pending = $_SESSION['oidc_sign_up'] ?? null;
@@ -495,10 +523,11 @@ final class OidcService
             return null;
         }
 
-        return ['provider' => $pending['provider'], 'subject' => $pending['subject']];
+        return ['provider' => $pending['provider'], 'subject' => $pending['subject'],
+            'uploads_grant' => ($pending['uploads_grant'] ?? false) === true];
     }
 
-    private function link(int $userId, OidcProvider $provider, string $subject, string $ipAddress): string
+    private function link(int $userId, OidcProvider $provider, string $subject, string $ipAddress, bool $uploadsGrant = false): string
     {
         $current = SessionManager::currentUserOrNull($this->users);
         if ($current === null || $current->guest || $current->id !== $userId) {
@@ -527,6 +556,8 @@ final class OidcService
             throw $exception;
         }
         $this->audit->log($userId, 'account.identity_linked', 'user', (string) $userId, ['provider' => $provider->name], $ipAddress);
+        // The callback's sync ran before this identity existed: apply the same token's grant now (#496).
+        (new \ChitChat\Upload\UploadTrustService($this->pdo))->syncProvider($provider->name, $subject, $uploadsGrant, $ipAddress);
 
         return '/account.php?connected=' . rawurlencode($provider->name);
     }

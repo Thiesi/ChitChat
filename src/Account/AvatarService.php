@@ -90,35 +90,39 @@ SQL);
     }
 
     /**
-     * Hands over a waiting imported picture once, or null when there is none
-     * (or it waited too long).
+     * The account's own waiting imported picture, or null when there is none (or it waited
+     * too long). Reading leaves it waiting: saveImport() consumes it (#496).
      *
-     * @return ?array{image:string, media_type:string}
+     * @return ?array{image:string, media_type:string, created_at:string}
      */
-    public function takeImport(int $userId): ?array
+    public function peekImport(int $userId): ?array
     {
         $statement = $this->pdo->prepare(<<<'SQL'
-DELETE FROM avatar_imports
-WHERE user_id = :user_id
-RETURNING image, media_type, (created_at > NOW() - make_interval(secs => :ttl))::int AS fresh
+SELECT image, media_type, created_at::text AS created_at
+FROM avatar_imports
+WHERE user_id = :user_id AND created_at > NOW() - make_interval(secs => :ttl)
 SQL);
         if ($statement === false) {
             throw new RuntimeException('Unable to prepare picture import lookup.');
         }
         $statement->execute(['user_id' => $userId, 'ttl' => self::IMPORT_TTL_SECONDS]);
         $row = $statement->fetch();
-        if (!is_array($row) || (int) $row['fresh'] !== 1) {
+        if (!is_array($row)) {
             return null;
         }
         $image = is_resource($row['image']) ? stream_get_contents($row['image']) : $row['image'];
 
-        return is_string($image) ? ['image' => $image, 'media_type' => (string) $row['media_type']] : null;
+        return is_string($image)
+            ? ['image' => $image, 'media_type' => (string) $row['media_type'], 'created_at' => (string) $row['created_at']]
+            : null;
     }
 
     /** @return array{has_avatar:bool, avatar_version:?int} */
     public function upload(AuthenticatedUser $actor, IncomingFile $file, string $ipAddress): array
     {
         (new PolicyService($this->pdo))->assertMayWrite($actor);
+        // Only a direct upload needs trust; a picture taken over from Google or Twitch doesn't (#496).
+        (new \ChitChat\Upload\UploadTrustService($this->pdo))->assertMayUpload($actor);
         if (!self::available()) {
             throw new ApiException(503, 'avatars_unavailable', 'Profile pictures need the PHP GD extension with WebP support on this server.');
         }
@@ -141,13 +145,80 @@ SQL);
             throw new ApiException(400, 'avatar_invalid_image', 'The image could not be read, or it is larger than 6000 × 6000 pixels.');
         }
 
-        $key = $this->files->storeBytes($this->reencode($file->temporaryPath));
+        $content = file_get_contents($file->temporaryPath);
+
+        // Trust may have changed while the picture was re-encoded (#496).
+        return $this->save($actor, $this->reencode($content === false ? '' : $content, null), $ipAddress, [],
+            fn () => (new \ChitChat\Upload\UploadTrustService($this->pdo))->assertMayUploadInTransaction($actor));
+    }
+
+    /**
+     * Saves the picture waiting from Google or Twitch (#496), cropped to the square the owner
+     * chose: x, y and size in the stored picture's own pixels. Only the waiting picture can be
+     * saved this way, only by its own account, and only once; nothing is uploaded. It needs no
+     * upload trust. A crop outside the picture is refused and leaves the picture waiting.
+     *
+     * @return array{has_avatar:bool, avatar_version:?int}
+     */
+    public function saveImport(AuthenticatedUser $actor, int $x, int $y, int $size, string $ipAddress): array
+    {
+        if ($actor->guest) {
+            throw new ApiException(403, 'guest_not_allowed', 'Create an account to use this.');
+        }
+        (new PolicyService($this->pdo))->assertMayWrite($actor);
+        if (!self::available()) {
+            throw new ApiException(503, 'avatars_unavailable', 'Profile pictures need the PHP GD extension with WebP support on this server.');
+        }
+        $import = $this->peekImport($actor->id);
+        if ($import === null) {
+            throw new ApiException(404, 'picture_not_found', 'No fetched picture is waiting. Please fetch it again.');
+        }
+        $info = @getimagesizefromstring($import['image']);
+        if (!is_array($info) || $info[0] < 1 || $info[1] < 1
+            || $info[0] > self::MAX_SOURCE_DIMENSION || $info[1] > self::MAX_SOURCE_DIMENSION) {
+            throw new ApiException(400, 'avatar_invalid_image', 'The image could not be read, or it is larger than 6000 × 6000 pixels.');
+        }
+        if ($x < 0 || $y < 0 || $size < 1 || $x + $size > $info[0] || $y + $size > $info[1]) {
+            throw new ApiException(400, 'validation_error', sprintf(
+                'x, y and size must describe a square inside the %d × %d picture.', $info[0], $info[1]));
+        }
+        $encoded = $this->reencode($import['image'], ['x' => $x, 'y' => $y, 'size' => $size]);
+
+        // Consumed in the same transaction as the save, and only if it is still the same picture.
+        return $this->save($actor, $encoded, $ipAddress, ['source' => 'import'], function () use ($actor, $import): void {
+            $statement = $this->pdo->prepare(
+                'DELETE FROM avatar_imports WHERE user_id = :user_id AND created_at = CAST(:created_at AS timestamptz) AND md5(image) = :digest',
+            );
+            if ($statement === false) {
+                throw new RuntimeException('Unable to prepare picture import removal.');
+            }
+            $statement->execute(['user_id' => $actor->id, 'created_at' => $import['created_at'], 'digest' => md5($import['image'])]);
+            if ($statement->rowCount() !== 1) {
+                throw new ApiException(409, 'picture_changed', 'The fetched picture changed or was already used. Please fetch it again.');
+            }
+        });
+    }
+
+    /**
+     * Stores an encoded picture and makes it the actor's avatar, in one transaction with
+     * $inTransaction (the import's consumption). The file is removed again on failure.
+     *
+     * @param array<string, string> $auditMetadata
+     * @param ?callable(): void $inTransaction
+     * @return array{has_avatar:bool, avatar_version:?int}
+     */
+    private function save(AuthenticatedUser $actor, string $encoded, string $ipAddress, array $auditMetadata, ?callable $inTransaction): array
+    {
+        $key = $this->files->storeBytes($encoded);
         $previous = null;
         $this->pdo->beginTransaction();
         try {
             // This transaction updates the actor's own row: lock it at that level from the start.
             (new PolicyService($this->pdo))->assertMayWrite($actor, accountForNoKeyUpdate: true);
             $previous = $this->lockAvatarKey($actor->id);
+            if ($inTransaction !== null) {
+                $inTransaction();
+            }
             $statement = $this->pdo->prepare(
                 'UPDATE users SET avatar_key = :key, avatar_updated_at = NOW(), updated_at = NOW() WHERE id = :id',
             );
@@ -155,7 +226,7 @@ SQL);
                 throw new RuntimeException('Unable to prepare avatar update.');
             }
             $statement->execute(['key' => $key, 'id' => $actor->id]);
-            $this->audit->log($actor->id, 'account.avatar_updated', 'user', (string) $actor->id, [], $ipAddress);
+            $this->audit->log($actor->id, 'account.avatar_updated', 'user', (string) $actor->id, $auditMetadata, $ipAddress);
             $this->pdo->commit();
         } catch (Throwable $exception) {
             if ($this->pdo->inTransaction()) {
@@ -353,10 +424,10 @@ SQL);
         $this->files->remove($key);
     }
 
-    private function reencode(string $path): string
+    /** @param ?array{x:int, y:int, size:int} $crop the square to keep; null: the centred square */
+    private function reencode(string $content, ?array $crop): string
     {
-        $content = file_get_contents($path);
-        $source = $content === false ? false : @imagecreatefromstring($content);
+        $source = $content === '' ? false : @imagecreatefromstring($content);
         if ($source === false) {
             throw new ApiException(400, 'avatar_invalid_image', 'The image could not be read.');
         }
@@ -364,7 +435,12 @@ SQL);
         try {
             $width = imagesx($source);
             $height = imagesy($source);
-            $side = min($width, $height);
+            $side = $crop['size'] ?? min($width, $height);
+            $left = $crop['x'] ?? intdiv($width - $side, 2);
+            $top = $crop['y'] ?? intdiv($height - $side, 2);
+            if ($left < 0 || $top < 0 || $side < 1 || $left + $side > $width || $top + $side > $height) {
+                throw new ApiException(400, 'validation_error', 'The crop must lie inside the picture.');
+            }
             $target = imagecreatetruecolor(self::SIZE, self::SIZE);
             if ($target === false) {
                 throw new RuntimeException('Unable to allocate the avatar image.');
@@ -378,8 +454,8 @@ SQL);
                     $source,
                     0,
                     0,
-                    intdiv($width - $side, 2),
-                    intdiv($height - $side, 2),
+                    $left,
+                    $top,
                     self::SIZE,
                     self::SIZE,
                     $side,

@@ -83,6 +83,8 @@ function bindElements() {
     'user-dialog-close',
     'global-role-fieldset',
     'save-global-roles',
+    'upload-trust-status',
+    'upload-trust-toggle',
     'moderation-reason',
     'ban-expiry',
     'kick-user',
@@ -127,6 +129,7 @@ function bindEvents() {
   elements['audit-more'].addEventListener('click', () => loadAudit(false));
   elements['user-dialog-close'].addEventListener('click', () => elements['user-dialog'].close());
   elements['save-global-roles'].addEventListener('click', saveGlobalRoles);
+  elements['upload-trust-toggle'].addEventListener('click', toggleUploadTrust);
   elements['kick-user'].addEventListener('click', kickSelectedUser);
   elements['ban-user'].addEventListener('click', banSelectedUser);
   elements['unban-user'].addEventListener('click', unbanSelectedUser);
@@ -283,6 +286,7 @@ function openUserDialog(user) {
     elements[id].disabled = !editable;
   }
   elements['unban-user'].disabled = !editable || !user.active_ban;
+  renderUploadTrust(user);
   elements['moderation-reason'].value = '';
   elements['ban-expiry'].value = '';
   elements['admin-new-password'].value = '';
@@ -298,6 +302,38 @@ async function saveGlobalRoles() {
     toast('Roles updated.');
     elements['user-dialog'].close();
     await loadUsers(true);
+  });
+}
+
+/** #496: whether a steward trusts this account to upload, and where else trust comes from. */
+function renderUploadTrust(user) {
+  const trust = user.upload_trust ?? null;
+  const known = trust !== null;
+  const steward = trust?.steward === true;
+  const lines = [];
+  if (!known) lines.push('This server does not report upload trust.');
+  else {
+    lines.push(steward ? 'A steward trusts this account to upload.' : trust.steward === false
+      ? 'No steward trusts this account to upload.'
+      : 'Not decided yet: switching “Uploads need trust” on keeps this account uploading, unless its sign-in provider has withheld its upload grant.');
+    // "also" only next to a steward's trust.
+    if (trust.provider) lines.push(steward ? 'Its sign-in provider also grants uploads.' : 'Its sign-in provider grants uploads.');
+  }
+  elements['upload-trust-status'].textContent = lines.join(' ');
+  elements['upload-trust-toggle'].textContent = steward ? 'Stop trusting to upload' : 'Trust to upload';
+  elements['upload-trust-toggle'].disabled = !known || !user || user.id === state.user.id
+    || !['super_admin', 'admin', 'chat_admin', 'global_moderator'].some(hasRole);
+}
+
+async function toggleUploadTrust() {
+  const user = requireSelectedUser();
+  const trusted = user.upload_trust?.steward !== true;
+  await withButton(elements['upload-trust-toggle'], async () => {
+    const response = await apiPost('/api/v1/moderation/upload-trust.php', { user_id: user.id, trusted });
+    const updated = response.upload_trust ?? {};
+    user.upload_trust = { steward: updated.steward ?? null, provider: updated.provider === true };
+    renderUploadTrust(user);
+    toast(trusted ? `A steward now trusts ${user.username} to upload.` : `A steward no longer trusts ${user.username} to upload.`);
   });
 }
 

@@ -1,0 +1,54 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+// A sign-in provider's account system withdrew a grant (#496):
+//   php bin/chitchat-revoke <subject> <grant>
+// The NETWORK XXIII account tool calls it with the account's sub and `chitchat` (access: every
+// current ChitChat sign-in of that account ends, with its push subscriptions; nothing is stored,
+// so the next sign-in works once the central login allows it) or `chitchat-uploads` (its
+// upload trust from the central login goes; a steward's stays).
+// Exit 0: done, or nothing to do (unknown subject; safe to repeat). Exit 2: bad arguments, so
+// don't retry. Exit 1: anything else, such as configuration or the database (retry).
+// Prints the ChitChat account number, never the subject.
+
+require dirname(__DIR__) . '/vendor/autoload.php';
+
+if (count($argv) !== 3) {
+    fwrite(STDERR, "Usage: php bin/chitchat-revoke <subject> <grant>\n");
+    exit(2);
+}
+[, $subject, $grant] = $argv;
+
+// The arguments are checked before the configuration is read, so a broken
+// configuration can never look like bad arguments.
+try {
+    ChitChat\Auth\Oidc\ProviderGrantRevoker::validate($subject, $grant);
+} catch (ChitChat\Auth\Oidc\RevokeArgumentException $error) {
+    fwrite(STDERR, $error->getMessage() . "\n");
+    exit(2);
+}
+
+try {
+    /** @var ChitChat\Config $config */
+    $config = require dirname(__DIR__) . '/bootstrap/app.php';
+    $result = (new ChitChat\Auth\Oidc\ProviderGrantRevoker(ChitChat\Database::connect($config)))->revoke($subject, $grant);
+} catch (Throwable) {
+    // Never dump a trace, configuration or SQL detail into the account tool's logs.
+    fwrite(STDERR, "Revoking the grant failed. Nothing was changed. Check the configuration and the database, then try again.\n");
+    exit(1);
+}
+
+if ($result['user_id'] === null) {
+    fwrite(STDOUT, "Nothing to revoke: no ChitChat account is connected to that account.\n");
+    exit(0);
+}
+if ($grant === ChitChat\Auth\Oidc\OidcProvider::grantNames()['uploads']) {
+    fwrite(STDOUT, $result['upload_trust_removed']
+        ? "Revoked: ChitChat account {$result['user_id']} no longer has upload trust from {$result['provider']}.\n"
+        : "Nothing to revoke: ChitChat account {$result['user_id']} had no upload trust from {$result['provider']}.\n");
+    exit(0);
+}
+fwrite(STDOUT, "Revoked: {$result['logins']} sign-in(s) of ChitChat account {$result['user_id']} ended, with {$result['push_subscriptions']} push subscription(s).\n");
+exit(0);

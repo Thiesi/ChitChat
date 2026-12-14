@@ -249,10 +249,12 @@ final class OidcServiceTest extends DatabaseTestCase
         $this->provider->picture = (string) base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==', true);
         self::assertSame('/account.php?picture=ready', $this->oidc->complete(['state' => $query['state'], 'code' => 'c'], '127.0.0.2'));
         $avatars = new AvatarService($this->pdo, $this->config);
-        $import = $avatars->takeImport($member->id);
+        $import = $avatars->peekImport($member->id);
         self::assertSame('image/png', $import['media_type'] ?? null);
         self::assertSame($this->provider->picture, $import['image'] ?? null);
-        self::assertNull($avatars->takeImport($member->id), 'The picture is handed over once.');
+        // Showing it for the crop leaves it waiting; saving it uses it up (#496).
+        self::assertSame($import, $avatars->peekImport($member->id));
+        $png = $this->provider->picture;
 
         // An address outside the provider, or something that is no image, is refused.
         $this->provider->pictureClaim = 'https://evil.example/picture.png';
@@ -260,7 +262,7 @@ final class OidcServiceTest extends DatabaseTestCase
         $this->provider->pictureClaim = FakeProvider::ISSUER . '/picture.png';
         $this->provider->picture = '<svg xmlns="http://www.w3.org/2000/svg"/>';
         $this->assertPictureRefused($member, 'is not a JPEG, PNG, or WebP image');
-        self::assertNull($avatars->takeImport($member->id));
+        self::assertSame($png, $avatars->peekImport($member->id)['image'] ?? null, 'A refused picture never replaces the waiting one.');
     }
 
     private function assertPictureRefused(AuthenticatedUser $user, string $message): void
@@ -403,6 +405,88 @@ final class OidcServiceTest extends DatabaseTestCase
         } finally {
             session_write_close();
         }
+    }
+
+    /**
+     * #496: a sign-up through the central login takes the upload grant from its own token, set
+     * in the account's creation transaction, so a granted newcomer can upload in the first session.
+     */
+    public function testACentralLoginSignUpGetsProviderTrustFromItsOwnTokenAtCreation(): void
+    {
+        $oidc = $this->networkXxiii();
+        $this->users();
+        $this->pdo->exec('UPDATE system_settings SET uploads_need_trust = TRUE');
+        $trust = new \ChitChat\Upload\UploadTrustService($this->pdo);
+        $users = new UserRepository($this->pdo);
+
+        foreach ([
+            'Granted' => [['chitchat', 'chitchat-uploads'], true],
+            'Ungranted' => [['chitchat', 'ChitChat-uploads'], false],
+        ] as $username => [$services, $granted]) {
+            $this->provider->subject = 'nx-' . strtolower($username);
+            $this->provider->extraClaims = ['nx_services' => $services];
+            $state = $this->authorize('login', null, $oidc, 'networkxxiii')['state'];
+            self::assertSame('/?sign_up=continue', $oidc->complete(['state' => $state, 'code' => 'c'], '127.0.0.3'));
+            $user = $users->findAuthenticatedById($oidc->completeSignUp($username, null, '127.0.0.3')->id) ?? self::fail('No account.');
+            // Created while uploads need trust: no steward trust; the provider decides.
+            self::assertSame(['steward' => false, 'provider' => $granted], $trust->state($user->id), $username);
+            self::assertSame($granted, $trust->allowedFor($user), $username);
+        }
+        self::assertSame(1, (int) $this->pdo->query("SELECT COUNT(*) FROM audit_log WHERE action = 'auth.provider_upload_grant_synced' AND metadata_json->>'source' = 'sign_up'")?->fetchColumn());
+        self::assertSame(0, (int) $this->pdo->query("SELECT COUNT(*) FROM realtime_events WHERE event_type = 'uploads_allowed_changed'")?->fetchColumn(),
+            'A new account has no session to tell.');
+
+        // Google passes no grants: its sign-ups never get provider trust.
+        $this->provider->subject = 'google-signup';
+        $this->provider->extraClaims = ['nx_services' => ['chitchat', 'chitchat-uploads']];
+        $state = $this->authorize('login', null)['state'];
+        self::assertSame('/?sign_up=continue', $this->oidc->complete(['state' => $state, 'code' => 'c'], '127.0.0.3'));
+        $googler = $this->oidc->completeSignUp('Googler', null, '127.0.0.3');
+        self::assertSame(['steward' => false, 'provider' => false], $trust->state($googler->id));
+    }
+
+    /** #496: every round trip with the central login syncs its upload grant, from that token's claims. */
+    public function testTheCentralLoginsUploadGrantIsSyncedAtEveryRoundTrip(): void
+    {
+        $oidc = $this->networkXxiii();
+        [, $member] = $this->users();
+        $trust = new \ChitChat\Upload\UploadTrustService($this->pdo);
+        $this->provider->subject = 'nx-member';
+        $this->signInAs($member);
+        $this->provider->extraClaims = ['nx_services' => ['chitchat', 'chitchat-uploads']];
+        $oidc->complete(['state' => $this->authorize('link', $member, $oidc, 'networkxxiii')['state'], 'code' => 'c'], '127.0.0.2');
+        self::assertSame(['steward' => null, 'provider' => true], $trust->state($member->id));
+        // Step-up with the central login needs a fresh auth_time (#445).
+        $this->provider->authTime = time();
+
+        // The same exact-string rules as the access grant: near misses don't count.
+        foreach ([['chitchat', 'ChitChat-uploads'], ['chitchat', 'chitchat-uploads ']] as $services) {
+            $this->provider->extraClaims = ['nx_services' => $services];
+            $oidc->complete(['state' => $this->authorize('step_up', $member, $oidc, 'networkxxiii')['state'], 'code' => 'c'], '127.0.0.2');
+            self::assertFalse($trust->state($member->id)['provider'], json_encode($services, JSON_THROW_ON_ERROR));
+        }
+        $this->provider->extraClaims = ['nx_services' => ['chitchat-uploads', 'chitchat']];
+        $oidc->complete(['state' => $this->authorize('step_up', $member, $oidc, 'networkxxiii')['state'], 'code' => 'c'], '127.0.0.2');
+        self::assertTrue($trust->state($member->id)['provider']);
+
+        // Without access the round trip is refused, but its fresh answer still clears the upload
+        // trust, even when the token lists the upload grant: no access, no uploads. Only ever clears.
+        $this->provider->extraClaims = ['nx_services' => ['chitchat-uploads']];
+        try {
+            $oidc->complete(['state' => $this->authorize('step_up', $member, $oidc, 'networkxxiii')['state'], 'code' => 'c'], '127.0.0.2');
+            self::fail('The round trip needs the access grant.');
+        } catch (OidcRedirectException) {
+            self::assertFalse($trust->state($member->id)['provider']);
+        }
+        $this->provider->extraClaims = ['nx_services' => ['chitchat', 'chitchat-uploads']];
+        $oidc->complete(['state' => $this->authorize('step_up', $member, $oidc, 'networkxxiii')['state'], 'code' => 'c'], '127.0.0.2');
+        self::assertTrue($trust->state($member->id)['provider']);
+
+        // Disconnecting the central login takes its trust along, in the same transaction.
+        $oidc->unlink($member, 'networkxxiii', '127.0.0.2');
+        self::assertSame(['steward' => null, 'provider' => false], $trust->state($member->id));
+        self::assertNull($this->pdo->query("SELECT upload_trust_provider_at FROM users WHERE id = {$member->id}")?->fetchColumn());
+        self::assertFalse($this->pdo->inTransaction());
     }
 
     public function testTheCentralLoginsNativeProofIsRefusedWithoutTheGrantToo(): void

@@ -111,14 +111,14 @@ $appName = htmlspecialchars(\ChitChat\Admin\ApplicationNameService::resolve($con
           <div class="avatar-settings">
             <span id="avatar-preview" class="mini-avatar avatar-preview" aria-hidden="true"></span>
             <div class="avatar-settings-text">
-              <p>Shown instead of your initials, next to your messages and on your profile card. JPEG, PNG or WebP, up to 5 MB.</p>
+              <p>Shown instead of your initials, next to your messages and on your profile card. <span class="uploads-only">JPEG, PNG or WebP, up to 5 MB.</span><span class="uploads-blocked-only">Uploading a picture needs a trusted account on this server.</span></p>
               <details class="you-more">
                 <summary>Learn more<span class="visually-hidden"> about your picture</span></summary>
                 <p>You choose the crop. The server keeps a fresh 256 × 256 copy without any photo metadata, such as location.</p>
               </details>
               <div class="account-action-row">
-                <label class="secondary-button file-button" for="avatar-file">Upload a picture</label>
-                <input id="avatar-file" class="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp">
+                <label class="secondary-button file-button uploads-only" for="avatar-file">Upload a picture</label>
+                <input id="avatar-file" class="visually-hidden uploads-only" type="file" accept="image/jpeg,image/png,image/webp">
                 <button id="avatar-remove" class="secondary-button hidden" type="button">Remove picture</button>
                 <span id="avatar-providers" class="avatar-providers"></span>
               </div>

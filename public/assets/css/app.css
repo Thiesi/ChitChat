@@ -58,6 +58,16 @@ button:disabled {
   display: none !important;
 }
 
+/* #496: this account may not upload right now (uploads-allowed.js). */
+:root[data-uploads-blocked] .uploads-only {
+  display: none !important;
+}
+
+/* #496: says why, only while uploads are blocked. */
+:root:not([data-uploads-blocked]) .uploads-blocked-only {
+  display: none !important;
+}
+
 .app-loading {
   display: grid;
   min-height: 100vh;

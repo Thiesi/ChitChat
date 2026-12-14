@@ -62,7 +62,7 @@ final class PersonalDataExportService
                 'scope' => [
                     'description' => 'Retained personal data currently associated with the authenticated account.',
                     'includes' => [
-                        'account profile, profile picture, connected sign-in providers (provider and its account identifier only), people ignored in rooms, roles and ban history',
+                        'account profile, profile picture, connected sign-in providers (provider and its account identifier only), people ignored in rooms, roles, upload trust and ban history',
                         'community rules acceptance versions and timestamps',
                         'rooms created by the account, memberships and pending invitations',
                         'retained room messages authored by the account and their retained revisions',
@@ -91,6 +91,8 @@ final class PersonalDataExportService
                     'roles' => $roles,
                     'signed_in_sessions' => (new \ChitChat\Auth\LoginSessionRepository($this->pdo))->list($actor, ''),
                     'ban_history' => $bans,
+                    // #496: whether a steward trusts the account to upload, and whether its provider grants it.
+                    'upload_trust' => (new \ChitChat\Upload\UploadTrustService($this->pdo))->state($actor->id),
                     'avatar' => (new AvatarService($this->pdo, $this->config))->exportFor($actor->id),
                     'sign_in_providers' => $this->signInProviders($actor->id),
                     'ignored_people' => $this->ignoredPeople($actor->id),
