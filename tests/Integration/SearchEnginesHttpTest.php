@@ -84,7 +84,8 @@ final class SearchEnginesHttpTest extends DatabaseTestCase
             // HEAD answers like GET.
             self::assertSame([200, []], [$this->get('/', 'HEAD')['status'], $this->get('/', 'HEAD')['headers']['x-robots-tag'] ?? []]);
             self::assertSame(['noindex'], $this->get('/account.php', 'HEAD')['headers']['x-robots-tag'] ?? []);
-            // A page that fails after taking its noindex off gets it back with the status page.
+            // A page that fails after taking its noindex off gets it back with the status page. (A
+            // request that doesn't ask for HTML gets PHP's bare 500; search engines index no 5xx.)
             $failure = $this->get('/__search-engines-failure');
             self::assertSame([500, ['noindex']], [$failure['status'], $failure['headers']['x-robots-tag'] ?? []]);
             // robots.txt without the documents would be cached for a day: a failed read is a 503.
@@ -149,7 +150,9 @@ final class SearchEnginesHttpTest extends DatabaseTestCase
     /** @return array{status: int, headers: array<string, list<string>>, body: string} */
     private function get(string $path, string $method = 'GET'): array
     {
-        $context = stream_context_create(['http' => ['method' => $method, 'ignore_errors' => true, 'follow_location' => 0, 'timeout' => 20]]);
+        // What a crawler sends: an HTML page is what it asks for (and what gets ChitChat's error page).
+        $context = stream_context_create(['http' => ['method' => $method, 'ignore_errors' => true, 'follow_location' => 0, 'timeout' => 20,
+            'header' => "Accept: text/html,application/xhtml+xml,*/*;q=0.8\r\n"]]);
         $body = file_get_contents($this->baseUrl . $path, false, $context);
         $lines = $http_response_header;
         self::assertMatchesRegularExpression('#^HTTP/\S+ (\d{3})#', $lines[0]);
