@@ -127,10 +127,9 @@
 .activity-icon-pebble[data-hue="6"] { background: var(--hue-6); color: var(--hue-ink); }
 .activity-icon-pebble[data-hue="7"] { background: var(--hue-7); color: var(--hue-ink); }
 
-/* ---- Empty: the door is always open ---- */
+/* ---- Empty: the door is always open (drawn in app.css, with the other empty places) ---- */
 
-.activity-empty:not(.hidden) { display: grid; justify-items: start; gap: 0.6rem; }
-.activity-empty p { margin: 0; font-weight: 650; }
+.activity-empty p { margin: 0; }
 
 @media (max-width: 40rem) {
   .privacy-notification.activity-item { gap: 0.65rem; padding: 0.75rem; }
