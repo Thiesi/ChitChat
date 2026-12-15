@@ -6,7 +6,9 @@ The project uses semantic versioning. Release-candidate versions are pre-release
 
 ## [Unreleased]
 
-A consistency pass over every screen. No new design: the pages now agree with each other about where things are.
+## [3.25.1] - 2026-12-15
+
+A consistency pass over every screen. No new design: the pages now agree with each other about where things are. The Web Push and Markdown libraries are updated. No migrations, no configuration changes and no API changes; `vendor/` changes, so run `composer install`. See the [`v3.25.1` release notes](docs/releases/v3.25.1.md).
 
 ### Changed
 
@@ -27,6 +29,10 @@ A consistency pass over every screen. No new design: the pages now agree with ea
 - Operational settings drew two lines under its section links
 - Centred pages no longer move sideways when a scrollbar comes or goes
 - On phones, the moderation queue, DM inspection and Search have the same margins as other pages; DM inspection's fields and buttons no longer touch
+
+### Dependencies
+
+- `minishlink/web-push` 11.0.1, with `web-token/jwt-library` 4.3.1 and `brick/math` 1.0.0 (#501), and `league/commonmark` 2.10.12 (#502). For development only, `@playwright/test` 1.66.0 (#503)
 
 ## [3.25.0] - 2026-12-15
 
