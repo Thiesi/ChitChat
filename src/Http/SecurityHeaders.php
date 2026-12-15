@@ -23,6 +23,9 @@ final class SecurityHeaders
         header('Referrer-Policy: no-referrer');
         header('X-Content-Type-Options: nosniff');
         header('X-Frame-Options: DENY');
+        // Nothing is for search engines unless it says so (#504): the front page and the
+        // hosted policy pages take this off again through SearchEngines::allowIndexing().
+        header('X-Robots-Tag: noindex');
 
         if ($config->sessionCookieSecure) {
             header('Strict-Transport-Security: max-age=31536000');

@@ -186,7 +186,7 @@ final readonly class Config
             environment: self::env('APP_ENV', 'production'),
             debug: self::envBool('APP_DEBUG', false),
             applicationName: self::env('APP_NAME', 'ChitChat'),
-            applicationVersion: self::env('APP_VERSION', '3.24.0'),
+            applicationVersion: self::env('APP_VERSION', '3.25.0'),
             databaseHost: self::env('DB_HOST', '127.0.0.1'),
             databasePort: self::envInt('DB_PORT', 5432),
             databaseName: self::env('DB_NAME', 'chitchat'),
@@ -464,7 +464,10 @@ final readonly class Config
         if (isset($parts['port']) && $parts['port'] !== $defaultPort) {
             $result .= ':' . $parts['port'];
         }
-        if (isset($parts['path'])) {
+        // An origin has no path: "https://chat.example.org/" is the same origin, and keeping the
+        // slash would give "//" wherever a path is appended (#506). Any other path stays, for the
+        // validation to refuse.
+        if (isset($parts['path']) && $parts['path'] !== '/') {
             $result .= $parts['path'];
         }
         if (isset($parts['query'])) {

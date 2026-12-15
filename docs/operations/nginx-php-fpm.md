@@ -144,6 +144,8 @@ The exact SSE location must take precedence over the general PHP location. ChitC
 - A missing file still gets ChitChat's own 404 page.
 - An `add_header` in a location replaces every `add_header` the server block would otherwise pass down (HSTS, for example). If your server block sets headers that way, repeat them in this location.
 
+**Search engines are ChitChat's to answer.** `/robots.txt` and `/sitemap.xml` reach ChitChat through `location /` and `try_files`, with no extra location. Don't add a `location` for them, a file in `public/`, or a server-wide `add_header X-Robots-Tag`; each would override the Search engines setting. See [Search engines](search-engines.md#the-web-server).
+
 **Optional, a friendlier 404 for a missing `*.php` address.** Unknown paths already reach ChitChat through `try_files` and get its own "There's nothing here" page with status `404`. An address ending in `.php` that doesn't exist stops at `try_files $uri =404` and gets Nginx's plain page instead. To show ChitChat's page there too, add one line to the general PHP location:
 
 ```nginx
