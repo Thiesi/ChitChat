@@ -266,7 +266,7 @@ body:has(> .app-frame.has-nav) > .app-loading { left: 5.25rem; }
    so it is dimmed here (the body paints its own ground over the rest). */
 @media (min-width: 48rem) {
   html:has(> body > .app-frame.has-nav > :is(.account-shell, .message-search-shell, .admin-shell, .moderation-shell, .inspection-shell, .revision-review-shell, .you-frame)) { scrollbar-gutter: stable; }
-  html:has(dialog:modal) { background: var(--ground-dimmed); }
+  html:has(dialog:modal) { background: var(--ground-dimmed); transition-property: none; }
 }
 
 @media (max-width: 47.99rem) {
