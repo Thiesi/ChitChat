@@ -61,7 +61,7 @@ final class ConfigTest extends TestCase
         $config = Config::fromEnvironment();
 
         self::assertSame('ChitChat', $config->applicationName);
-        self::assertSame('3.24.0', $config->applicationVersion);
+        self::assertSame('3.25.0', $config->applicationVersion);
         self::assertSame(5432, $config->databasePort);
         self::assertSame(45, $config->presenceLeaseSeconds);
         self::assertSame(60, $config->inactivityWarningSeconds);
@@ -357,6 +357,12 @@ final class ConfigTest extends TestCase
         self::assertSame('', Config::fromEnvironment()->applicationOrigin);
         putenv('APP_ORIGIN=HTTPS://Chat.Example.Com:443');
         self::assertSame('https://chat.example.com', Config::fromEnvironment()->applicationOrigin);
+        // A trailing slash is the same origin (#506): never kept, so no "//" when a path is appended.
+        putenv('APP_ORIGIN=HTTPS://Chat.Example.Com:443/');
+        self::assertSame('https://chat.example.com', Config::fromEnvironment()->applicationOrigin);
+        putenv('APP_ORIGIN=https://chat.example.com:8443/');
+        self::assertSame('https://chat.example.com:8443', Config::fromEnvironment()->applicationOrigin);
+        putenv('APP_ORIGIN=HTTPS://Chat.Example.Com:443');
         self::assertFalse(Config::fromEnvironment()->webauthnEnabled());
         putenv('APP_ENV=development');
         foreach (['http://localhost:8080', 'http://127.0.0.1:8080', 'http://[::1]:8080'] as $origin) {
@@ -393,6 +399,20 @@ final class ConfigTest extends TestCase
 
         $config = Config::fromEnvironment();
         self::assertSame('https://chat.example.com', $config->webauthnOrigin);
+    }
+
+    public function testEveryOriginDropsATrailingSlashSoTheyStillMatch(): void
+    {
+        putenv('WEBAUTHN_RP_ID=chat.example.com');
+        putenv('WEBAUTHN_ORIGIN=https://chat.example.com/');
+        putenv('OIDC_REDIRECT_ORIGIN=HTTPS://Chat.Example.Com/');
+        putenv('APP_ORIGIN=https://chat.example.com');
+        $config = Config::fromEnvironment();
+        self::assertSame('https://chat.example.com', $config->webauthnOrigin);
+        self::assertSame('https://chat.example.com', $config->oidcRedirectOrigin);
+        // The native sign-in needs the redirect origin to equal APP_ORIGIN (#506): written with and
+        // without the slash, they are the same origin.
+        self::assertSame($config->applicationOrigin, $config->oidcRedirectOrigin);
     }
 
     public function testWebAuthnOriginKeepsANonDefaultPort(): void

@@ -14,6 +14,10 @@ if (is_string($rawPath) && preg_match('#^/+$#', $rawPath) === 1) {
 if (is_string($requestPath) && isset(\ChitChat\InstallationIcon\IconResponse::FIXED_PATHS[$requestPath])) {
     \ChitChat\InstallationIcon\IconResponse::respond($config, \ChitChat\InstallationIcon\IconResponse::FIXED_PATHS[$requestPath]);
 }
+// #504: robots.txt and sitemap.xml follow the installation's search-engine setting.
+if ($requestPath === \ChitChat\SearchEngines\SearchEngines::ROBOTS_PATH || $requestPath === \ChitChat\SearchEngines\SearchEngines::SITEMAP_PATH) {
+    \ChitChat\SearchEngines\SearchEngines::respond($config, $requestPath);
+}
 // The web server sends every unknown path here (FallbackResource, try_files): only the chat's
 // own address is the chat; anything else is a real 404 (S7), not the chat page with a 200.
 if (!in_array($requestPath, ['/', '/index.php'], true)) {
@@ -21,7 +25,14 @@ if (!in_array($requestPath, ['/', '/index.php'], true)) {
     return;
 }
 // #429: one read for the name, the lockup's line and the description (one connection, not three).
-$appName = htmlspecialchars(\ChitChat\View\SignInPageSettings::read($config)['name'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+$signInPage = \ChitChat\View\SignInPageSettings::read($config);
+$appName = htmlspecialchars($signInPage['name'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+// #504: the front page is a public page search engines may index, unless the installation
+// keeps them out; only at "/" itself (not "//", "/index.php" or with a query such as
+// ?mfa=continue). Its search result shows the administrator's sign-in description if any.
+\ChitChat\SearchEngines\SearchEngines::allowIndexing($config, '/');
+$metaDescription = htmlspecialchars($signInPage['description']['text'] ?? ($signInPage['name'] . ' self-hosted browser chat'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+$canonical = \ChitChat\SearchEngines\SearchEngines::canonicalUrl($config, '/');
 ?><!doctype html>
 <html lang="en"<?= \ChitChat\Theme\ThemeSwitches::attributes(\ChitChat\Theme\ThemePresentation::current($config)) ?>>
 <head>
@@ -31,8 +42,11 @@ $appName = htmlspecialchars(\ChitChat\View\SignInPageSettings::read($config)['na
   <meta name="color-scheme" content="light dark">
   <script src="/assets/js/theme.js"></script>
   <script type="module" src="/assets/js/theme-toggle.js"></script>
-  <meta name="description" content="<?= $appName ?> self-hosted browser chat">
+  <meta name="description" content="<?= $metaDescription ?>">
   <title><?= $appName ?></title>
+<?php if ($canonical !== null): ?>
+  <link rel="canonical" href="<?= htmlspecialchars($canonical, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
+<?php endif; ?>
   <link rel="stylesheet" href="/assets/css/tokens.css">
   <?= \ChitChat\Theme\ThemeAssets::link(\ChitChat\Theme\ThemePresentation::current($config)) ?>
   <link rel="stylesheet" href="/assets/css/app.css">

@@ -33,6 +33,9 @@ Response:
     "android_app_promotion": false,
     "android_app_available": false,
     "uploads_need_trust": false,
+    "search_engines": "keep_out",
+    "search_engine_extra_paths": [],
+    "search_engines_index_available": true,
     "updated_at": "2026-07-17 00:00:00+00"
   }
 }
@@ -43,6 +46,8 @@ A retention value of `0` means permanent retention. The grace and operational-le
 `android_app_promotion` is whether to point members to ChitChat for Android, the generic app on Google Play (#417). It defaults to `false`. When it's on, the sign-in page and the You list show the app, and session.php's [`android_app`](session.md#chitchat-for-android) carries the store link, a link that opens an installed app with this server prefilled, and the server's address. `android_app_available` is read-only. It says whether this release knows the app's Play listing, and it is `false` until a later release adds it. Until then `android_app_promotion` can't be switched on (see below), and nothing is shown even if it's `true`.
 
 `uploads_need_trust` (#496), off by default: while it's on, only trusted accounts may upload attachments or a profile picture. It is optional on update, and leaving it out keeps it as it is. Switching it on keeps everyone who has an account at that moment able to upload. See [upload trust](upload-trust.md).
+
+`search_engines` (#504) is whether search engines may index the public pages: `"index"`, `"keep_out"`, or `null` while nobody has chosen. New installations start with `"keep_out"`. Installations from before the setting start with `null`, which keeps their public pages as they were. `search_engine_extra_paths` lists up to 10 same-origin paths that the web server serves beside ChitChat, for the sitemap. `search_engines_index_available` is read-only: whether `APP_ORIGIN` is set, which `"index"` needs. Both fields are optional on update, and leaving one out keeps it as it is. `search_engines` can't be set back to `null`. See [Search engines](../operations/search-engines.md).
 
 ## Update settings
 
@@ -73,6 +78,8 @@ The request must include every field returned above except `updated_at`; `delete
 The response returns the complete updated settings object. The old and new snapshots are written to the audit log in the same transaction. The earlier step-up success has its own authentication audit record; it does not replace the settings-change audit.
 
 Setting `mfa_required_for_admin_roles` from `false` to `true` additionally requires every currently active `super_admin`, `admin`, `chat_admin`, and `global_moderator` account to already have passkey MFA enrolled and at least one unused recovery code. If any qualifying account is missing either, the request is rejected with `409 administrators_missing_mfa` and the count of accounts still missing enrollment, before any setting changes or audit record is written. Turning the policy back off has no such precondition.
+
+Setting `search_engines` to `"index"` without `APP_ORIGIN` is rejected with `422 app_origin_required`. Any other value than `"index"` or `"keep_out"`, and an additional path that isn't a same-origin path (see [Search engines](../operations/search-engines.md#additional-public-pages)), are rejected with `422 validation_error`. A rejected request changes nothing and writes no audit record.
 
 Setting `android_app_promotion` to `true` while `android_app_available` is `false` is rejected with `409 android_app_unavailable`, before any setting changes or audit record is written. Setting it to `false` is always allowed.
 
