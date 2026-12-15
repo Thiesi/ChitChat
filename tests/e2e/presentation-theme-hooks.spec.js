@@ -249,8 +249,8 @@ test('a page of its own (an unpublished document): the bar opens the page', asyn
   const bar = await expectBar(page, 68);
   expect(await bar.getAttribute('data-place')).toBe('page');
   expect((await box(bar)).y).toBe(0);
-  // This page has no footer today, so it gets no footer line either.
-  await expect(page.locator('.theme-footer')).toHaveCount(0);
+  // Its footer has the theme's line, like every page's.
+  await expect(page.locator('.powered-by > .theme-footer')).toHaveCount(1);
   expect(await axe(page)).toEqual([]);
 });
 

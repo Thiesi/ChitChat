@@ -6,6 +6,28 @@ The project uses semantic versioning. Release-candidate versions are pre-release
 
 ## [Unreleased]
 
+A consistency pass over every screen. No new design: the pages now agree with each other about where things are.
+
+### Changed
+
+- The navigation stays on screen from one page to the next. It used to disappear until the new page knew who was signed in, and on some pages came back below the window for a moment. The tab remembers what the navigation showed (guest or member, where Stewarding leads, the two unread counts; nothing about who is signed in), and signing out forgets it
+- Page titles sit at one height on every page, and at one left edge wherever the page isn't a centred column. You's list is where the lists of Rooms and Direct are, and as wide. Search and the moderation queue have the same header as every other page instead of a card, and the Stewarding pages share one place for their navigation
+- The footer is at the bottom of the window on every page with little on it. Rooms, You on phones and the "not published" page of a document have it too
+- Direct matches Rooms: the same column for messages and message box, the same rows in the list, the same header height, and the same hint under the message box
+- The small line above a document's title and on error pages is in sentence case, like every other page's
+
+### Fixed
+
+- Direct messages had an empty gap under each one, where Edit, Delete for everyone and Report waited out of sight. They are now in the message's floating toolbar, as in rooms, and the toolbar of a short incoming message no longer runs out of the conversation
+- On touch phones the bottom bar was lower than the room kept for it, with its icons against its upper edge
+- On phones the emoji picker ran off the left edge of the window
+- In rooms, the exact time shown on someone else's message stretched across the whole bubble
+- Direct offered "More actions" with no conversation chosen
+- A page that couldn't open (such as a revision review that is switched off) was two windows tall, and Activity scrolled on phones with nothing more to show
+- Operational settings drew two lines under its section links
+- Centred pages no longer move sideways when a scrollbar comes or goes
+- On phones, the moderation queue, DM inspection and Search have the same margins as other pages; DM inspection's fields and buttons no longer touch
+
 ## [3.25.0] - 2026-12-15
 
 Search engines: an installation decides whether search engines may index its public pages (the sign-in page and the documents written in ChitChat), and ChitChat serves `robots.txt` and `sitemap.xml` for it. Existing installations start "not chosen", with their public pages as before; every other response now carries `X-Robots-Tag: noindex`. Indexing needs `APP_ORIGIN`, and where an instance should be indexed the web server must not serve its own `robots.txt` or set `X-Robots-Tag` vhost-wide. Origin settings written with a trailing slash are fixed. One forward-only migration (`0069`) and additive API changes. See the [`v3.25.0` release notes](docs/releases/v3.25.0.md).

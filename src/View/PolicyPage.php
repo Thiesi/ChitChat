@@ -134,6 +134,7 @@ HTML;
         $parentBar = ThemeChrome::parentBar($theme);
         $appName = self::escape(ApplicationNameService::resolve($config));
         $title = self::TITLES[$kind] ?? 'Document';
+        $footer = PoweredBy::html($config);
         $headAssets = HeadAssets::html(\ChitChat\InstallationIcon\IconService::resolve($config));
 
         return <<<HTML
@@ -160,6 +161,7 @@ HTML;
     </header>
     <p>{$appName} hasn't published this page.</p>
     <p class="policy-back"><a class="secondary-button" href="/">← Back to {$appName}</a></p>
+    {$footer}
   </main>
 </body>
 </html>

@@ -270,6 +270,7 @@ $canonical = \ChitChat\SearchEngines\SearchEngines::canonicalUrl($config, '/');
         <span><strong>Direct messages are for members.</strong> With a free account you can message people, mention them and get notified.</span>
         <a class="secondary-button" href="/?register=1">Create an account</a>
       </div>
+      <?= \ChitChat\View\PoweredBy::html($config) ?>
     </section>
     <div id="drawer-backdrop" class="drawer-backdrop" aria-hidden="true"></div>
 

@@ -92,11 +92,18 @@
 .policy-page {
   width: min(44rem, 100%);
   margin: 0 auto;
-  padding: 2.5rem 1rem 2rem;
+  min-height: calc(100vh - var(--parent-bar));
+  min-height: calc(100dvh - var(--parent-bar));
+  padding: 2.5rem 1rem 1.5rem;
   font-size: 1.0625rem;
 }
+/* At the bottom of the window under a short document, after a long one (shell.css). */
+.policy-page > .powered-by { position: sticky; top: 100vh; }
+@media (min-width: 48rem) {
+  html:has(> body > .policy-page) { scrollbar-gutter: stable; }
+}
 .policy-header { padding-bottom: 1rem; border-bottom: 1px solid var(--line); }
-.policy-eyebrow { margin: 0 0 0.4rem; color: var(--text-muted); font-size: 0.78rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.policy-eyebrow { margin: 0 0 0.4rem; color: var(--text-muted); font-size: var(--type-label); font-weight: 600; line-height: var(--leading-tight); }
 .policy-header h1 { margin: 0; font-family: var(--display-font); font-size: clamp(2rem, 6vw, 2.75rem); font-weight: clamp(100, calc(var(--display-weight) - 300), 900); line-height: 1.1; text-transform: var(--display-case); }
 .policy-updated { margin: 0.5rem 0 0; color: var(--text-muted); font-size: 0.9rem; }
 .policy-back { margin: 2rem 0 0; }

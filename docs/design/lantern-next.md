@@ -306,7 +306,16 @@ The primary mark, the small sizes, the lockup with the name, the renamed-install
 
 - **Hash links for Administration's tabs.** Suggested for L8; not done. The tabs stay in-page.
 - **Three new glyphs** (chevron, plus, horizontal more) for `public/assets/icons/`. Not needed in the end: the existing `more.svg` and inline drawings served. Nothing to record for CCM.
-- **A full redesign of Search's header and notice.** L6 made the form a bar and the results rows; the header card and the notice above it keep their earlier look.
+- **A full redesign of Search's header and notice.** L6 made the form a bar and the results rows; the notice above it keeps its earlier look. (The header card is gone since the consistency pass of December 2026: see below.)
+
+### The page frame (consistency pass, December 2026)
+
+One block in `shell.css` places every signed-in page that scrolls as a whole, so the pages can't drift apart again; `tests/e2e/presentation-page-frame.spec.js` holds it.
+
+- **Gutters:** 2rem beside the page from 48rem up, 1rem on phones. The centred columns (Activity 64rem, Search 80rem) keep their widths.
+- **Header:** on the ground, never a card, with the title at the height of the list panes' titles. On Stewarding pages the page navigation comes first.
+- **Footer:** at the bottom of the window when the page is short, after the content when it is long; in Rooms and Direct at the bottom of the list pane.
+- **Loading:** the loading line lies over the page, never in its flow, and the navigation shows from the first paint (`shell-memory.js`).
 
 ### Open items
 

@@ -150,8 +150,8 @@
 /* Actions appear on hover and focus only (never read state or typing here). */
 .message[data-run] .message-react-button { order: 9; margin-left: auto; }
 .message[data-run] .message-reply-button { order: 10; }
-.message[data-run] .message-mutation-actions { order: 11; }
-.message[data-run] .message-more-button { order: 12; }
+:is(.message[data-run], .dm-message) .message-mutation-actions { order: 11; }
+:is(.message[data-run], .dm-message) .message-more-button { order: 12; }
 .message[data-run]:is([data-run="middle"], [data-run="end"], .mine) > .message-header,
 .dm-message > .message-header {
   position: absolute;
@@ -162,18 +162,21 @@
      pixels only. */
   top: -1.6rem;
   right: 0;
-  width: auto;
+  align-items: center;
+  width: max-content;
   padding: 0.15rem;
   border-radius: var(--radius-field);
   background: var(--surface);
   box-shadow: var(--shadow-float), inset 0 0 0 1px var(--line);
 }
+/* Someone else's bubble starts at the left edge, so its toolbar does too: a short bubble's
+   would otherwise run out of the conversation there. */
+.dm-message:not(.outgoing) > .message-header { right: auto; left: 0; }
 .message[data-run] .message-react-button,
 .message[data-run] .message-reply-button,
 .message[data-run] .message-mutation-actions,
 .message[data-run] .message-more-button,
 .dm-message .message-header,
-.dm-message > .message-mutation-actions,
 /* At rest the actions are transparent and take no click or tap (Lantern Next L4): a floating
    toolbar sits over the bubble above it, and a tap meant for that bubble must reach it. They
    stay in the accessibility tree, as before. The pointer, focus inside the message and the
@@ -184,8 +187,7 @@
 .message[data-run]:is(:hover, :focus-within) .message-reply-button,
 .message[data-run]:is(:hover, :focus-within) .message-mutation-actions,
 .message[data-run]:is(:hover, :focus-within) .message-more-button,
-.dm-message:is(:hover, :focus-within) .message-header,
-.dm-message:is(:hover, :focus-within) > .message-mutation-actions { opacity: 1; pointer-events: auto; }
+.dm-message:is(:hover, :focus-within) .message-header { opacity: 1; pointer-events: auto; }
 .message[data-run]:is([data-run="middle"], [data-run="end"], .mine):not(:hover, :focus-within) > .message-header { background: transparent; box-shadow: none; pointer-events: none; }
 /* A floating toolbar sits above its message, so a mouse on its way there can leave the
    message for a moment (a slanting path from a bubble at one side to a toolbar at the
@@ -350,7 +352,6 @@
   .message[data-run] .message-mutation-actions,
   .message[data-run] .message-more-button,
   .dm-message .message-header,
-  .dm-message > .message-mutation-actions,
   .message[data-run] .message-react-button,
   :is(.message[data-run], .dm-message) .reaction-add-button { transition: none; }
 }
@@ -455,7 +456,8 @@
   color: var(--stage-muted);
   box-shadow: var(--elev-1);
 }
-.message[data-run]:not(.mine):is(:hover, :focus, :focus-within) .message-bubble > .message-time,
+/* (The second :not() only gives this the weight of the rule above, or the chip would stretch across the bubble.) */
+.message[data-run]:not(.mine):not(.mine):is(:hover, :focus, :focus-within) .message-bubble > .message-time,
 .dm-message:not(.outgoing, [data-run="single"], [data-run="end"]):is(:hover, :focus, :focus-within) .message-bubble > .dm-message-meta {
   inset-inline: 0.6rem auto;
 }

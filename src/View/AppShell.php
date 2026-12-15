@@ -15,7 +15,8 @@ use InvalidArgumentException;
  * phones, then the page's own <main>. The pages stay separate documents;
  * each wraps its <main> in open() … close().
  *
- * The navigation starts hidden. shell.js shows it once the session is known:
+ * The navigation starts hidden. shell-memory.js shows it as it was on the page
+ * before, if there was one; shell.js shows it once the session is known:
  * members get Rooms · Direct · Activity · You, guests Rooms and You, and staff
  * also get Stewarding (role-filtered, as the old Administration link was).
  * Badges start empty and are filled from data the pages already have.
@@ -71,7 +72,9 @@ final class AppShell
             // Staff only; shell.js sets the destination (administration or the moderation queue).
             . '<div class="app-nav-steward" hidden>'
             . self::item('stewarding', '/admin.php', 'Stewarding', 'steward', $tab)
-            . '</div></nav>';
+            . '</div></nav>'
+            // Blocking on purpose: the navigation of the page before, from the first paint on.
+            . '<script src="/assets/js/shell-memory.js"></script>';
 
         return $html;
     }

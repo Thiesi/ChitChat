@@ -23,10 +23,9 @@
 .status-page-eyebrow {
   margin: 0 0 0.6rem;
   color: var(--text-muted);
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: var(--type-label);
+  font-weight: 600;
+  line-height: var(--leading-tight);
 }
 
 .status-page h1 {

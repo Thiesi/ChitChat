@@ -38,12 +38,6 @@
   opacity: 0.7;
 }
 
-.dm-message .message-mutation-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 0.35rem;
-}
-
 .message.deleted .message-mutation-actions,
 .dm-message.deleted .message-mutation-actions {
   display: none;

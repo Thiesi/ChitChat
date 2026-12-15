@@ -540,6 +540,8 @@ test('#460 at 1280: the section links stay at the top, mark the section in view,
 
   // Tab onto a field that was under the links: it comes out below them.
   await page.locator('#rp-max-attempts').focus();
+  // The page's nudge for this focus runs a frame later; let it pass before scrolling by hand.
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   await page.locator('#rp-window').evaluate((input) => window.scrollBy(0, input.getBoundingClientRect().top - 10));
   expect((await page.locator('#rp-window').boundingBox()).y).toBeLessThan(await barBottom());
   await page.keyboard.press('Tab');

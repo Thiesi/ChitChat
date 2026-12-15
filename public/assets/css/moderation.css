@@ -4,7 +4,6 @@
   padding: 1rem 0 2rem;
 }
 
-.moderation-header,
 .moderation-notice,
 .moderation-queue,
 .moderation-detail {
@@ -19,8 +18,6 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 1rem;
-  margin-bottom: 1rem;
-  padding: 1rem 1.2rem;
 }
 
 .moderation-header h1,
@@ -222,30 +219,12 @@
 }
 
 @media (max-width: 40rem) {
-  .moderation-shell {
-    width: 100%;
-    padding: 0;
-  }
-
-  .moderation-header,
-  .moderation-notice,
-  .moderation-queue,
-  .moderation-detail {
-    border-right: 0;
-    border-left: 0;
-    border-radius: 0;
-  }
-
   .moderation-header,
   .moderation-queue-heading,
   .moderation-detail-header,
   .moderation-report-card header {
     align-items: stretch;
     flex-direction: column;
-  }
-
-  .moderation-workspace {
-    gap: 0;
   }
 }
 

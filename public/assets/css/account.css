@@ -161,13 +161,10 @@
 .account-action-row .account-muted {
   margin: 0;
 }
+/* A row whose only button is hidden leaves no gap. */
+.account-action-row:has(> .hidden:only-child) { display: none; }
 
 @media (max-width: 40rem) {
-  .account-shell {
-    width: calc(100% - 1rem);
-    padding-top: 1rem;
-  }
-
   .account-header {
     align-items: stretch;
     flex-direction: column;

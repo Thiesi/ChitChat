@@ -93,9 +93,12 @@
 }
 
 .panel-heading {
+  flex-wrap: wrap;
   align-items: end;
   padding: 1rem 0;
 }
+/* The words keep a readable width; what is beside them moves below when both don't fit. */
+.panel-heading > div:first-child { flex: 1 1 0; min-width: min(24rem, 100%); }
 
 .panel-heading p {
   margin: 0.35rem 0 0;
@@ -269,6 +272,8 @@
     border-block-end: 1px solid var(--line);
   }
   .settings-sections ul { margin: 0; }
+  /* The links' own line is the first section's line too. */
+  .settings-sections + .error-text + .settings-section { margin-block-start: 0; border-block-start: 0; }
 }
 
 /* Operational settings: compact card headings. */
