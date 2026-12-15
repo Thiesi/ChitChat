@@ -6,6 +6,10 @@ The project uses semantic versioning. Release-candidate versions are pre-release
 
 ## [Unreleased]
 
+## [3.25.2] - 2026-12-15
+
+Two layout fixes. No migrations, no configuration changes and no API changes, and `vendor/` stays as in 3.25.1. See the [`v3.25.2` release notes](docs/releases/v3.25.2.md).
+
 ### Fixed
 
 - With an installation theme, the bar at the top ended a scrollbar's width short of the window's right edge on short pages, in browsers whose scrollbars take room (since 3.25.1). It spans the window again, and its link stays in one place whether or not a page has a scrollbar. Centred pages still don't move sideways. Without a theme nothing changes
