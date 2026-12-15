@@ -8,6 +8,7 @@ use ChitChat\Auth\AuthenticatedUser;
 use ChitChat\Auth\GuestService;
 use ChitChat\Config;
 use ChitChat\Http\ApiException;
+use ChitChat\SearchEngines\SearchEngines;
 use PDO;
 use RuntimeException;
 use Throwable;
@@ -28,14 +29,17 @@ final class SystemSettingsService
         $this->audit = new AuditLogger($pdo);
     }
 
-    /** @return array<string, bool|int|string> */
+    /** @return array<string, bool|int|string|null|list<string>> */
     public function get(AuthenticatedUser $actor): array
     {
         $this->requireSuperAdministrator($actor);
         return $this->load();
     }
 
-    /** @return array<string, bool|int|string> */
+    /**
+     * @param ?list<mixed> $searchEngineExtraPaths
+     * @return array<string, bool|int|string|null|list<string>>
+     */
     public function update(
         AuthenticatedUser $actor,
         bool $registrationEnabled,
@@ -58,6 +62,10 @@ final class SystemSettingsService
         ?bool $androidAppPromotion = null,
         // null leaves it unchanged (#496).
         ?bool $uploadsNeedTrust = null,
+        // 'index' or 'keep_out'; null leaves it unchanged. There is no way back to "not chosen" (#504).
+        ?string $searchEngines = null,
+        // The additional public pages for the sitemap; null leaves them unchanged (#504).
+        ?array $searchEngineExtraPaths = null,
     ): array {
         $this->requireSuperAdministrator($actor);
         $this->validateDays('room_message_retention_days', $roomMessageRetentionDays, true);
@@ -78,6 +86,16 @@ final class SystemSettingsService
         }
         if (is_int($maintenanceMaxAgeHours)) {
             $this->validateRange('maintenance_max_age_hours', $maintenanceMaxAgeHours, MaintenanceMaxAge::MINIMUM, MaintenanceMaxAge::MAXIMUM);
+        }
+        if ($searchEngines !== null && !in_array($searchEngines, SearchEngines::MODES, true)) {
+            throw new ApiException(422, 'validation_error', 'search_engines must be index or keep_out.');
+        }
+        // Indexing needs absolute addresses for the sitemap and canonical links (#504).
+        if ($searchEngines === SearchEngines::INDEX && !$this->indexingAvailable()) {
+            throw new ApiException(422, 'app_origin_required', 'Set APP_ORIGIN on the server before letting search engines index the public pages.');
+        }
+        if ($searchEngineExtraPaths !== null) {
+            $searchEngineExtraPaths = SearchEngines::normalizeExtraPaths($searchEngineExtraPaths);
         }
         // Until the Play listing is public there's nothing to point to (#417); switching it off is always allowed.
         if ($androidAppPromotion === true && !AndroidAppPromotion::available($this->androidStoreUrl)) {
@@ -113,6 +131,9 @@ SET registration_enabled = :registration_enabled,
         ELSE CAST(:maintenance_max_age_hours AS integer) END,
     android_app_promotion = COALESCE(CAST(:android_app_promotion AS boolean), android_app_promotion),
     uploads_need_trust = COALESCE(CAST(:uploads_need_trust AS boolean), uploads_need_trust),
+    search_engines = COALESCE(CAST(:search_engines AS text), search_engines),
+    search_engine_extra_paths = CASE WHEN CAST(:search_engine_extra_paths_keep AS boolean) THEN search_engine_extra_paths
+        ELSE ARRAY(SELECT json_array_elements_text(CAST(:search_engine_extra_paths AS json))) END,
     updated_at = NOW()
 WHERE id = 1
 SQL);
@@ -164,6 +185,10 @@ SQL);
                 $uploadsNeedTrust,
                 $uploadsNeedTrust === null ? PDO::PARAM_NULL : PDO::PARAM_BOOL,
             );
+            $statement->bindValue(':search_engines', $searchEngines, $searchEngines === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
+            $statement->bindValue(':search_engine_extra_paths_keep', $searchEngineExtraPaths === null, PDO::PARAM_BOOL);
+            // A JSON list, unpacked by PostgreSQL: each path is one element, whatever it contains.
+            $statement->bindValue(':search_engine_extra_paths', json_encode($searchEngineExtraPaths ?? [], JSON_THROW_ON_ERROR));
             $statement->execute();
             $new = $this->load();
             // Switching on decides every undecided member account; either way every connection
@@ -193,7 +218,7 @@ SQL);
         }
     }
 
-    /** @return array<string, bool|int|string> */
+    /** @return array<string, bool|int|string|null|list<string>> */
     private function load(): array
     {
         $statement = $this->pdo->query(<<<'SQL'
@@ -213,6 +238,8 @@ SELECT registration_enabled::int,
        maintenance_max_age_hours,
        android_app_promotion::int,
        uploads_need_trust::int,
+       search_engines,
+       search_engine_extra_paths,
        updated_at
 FROM system_settings
 WHERE id = 1
@@ -254,8 +281,18 @@ SQL);
             'android_app_available' => AndroidAppPromotion::available($this->androidStoreUrl),
             // Only trusted accounts may upload attachments or a profile picture (#496).
             'uploads_need_trust' => (int) $row['uploads_need_trust'] === 1,
+            // Whether search engines may index the public pages (#504): 'index', 'keep_out', or
+            // null while nobody has chosen. Indexing needs APP_ORIGIN (search_engines_index_available).
+            'search_engines' => in_array($row['search_engines'], SearchEngines::MODES, true) ? (string) $row['search_engines'] : null,
+            'search_engine_extra_paths' => SearchEngines::parseTextArray($row['search_engine_extra_paths']),
+            'search_engines_index_available' => $this->indexingAvailable(),
             'updated_at' => (string) $row['updated_at'],
         ];
+    }
+
+    private function indexingAvailable(): bool
+    {
+        return $this->config !== null && $this->config->applicationOrigin !== '';
     }
 
     private function assertEveryAdministratorHasMfa(): void

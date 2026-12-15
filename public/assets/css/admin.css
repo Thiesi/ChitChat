@@ -196,12 +196,20 @@
 .settings-column { display: grid; gap: 1rem; align-content: start; min-width: 0; }
 .settings-column > * { min-width: 0; }
 .feedback-choose,
-.feedback-result { display: grid; gap: inherit; align-content: start; min-width: 0; }
+.feedback-result,
+.search-engines-choose,
+.search-engines-pages { display: grid; gap: inherit; align-content: start; min-width: 0; }
+/* #504: the halves' notes sit on the card's own rhythm, as the card's direct children do. */
+.search-engines-choose > p,
+.search-engines-pages > p,
+.search-engines-choose > .theme-note > p { margin: 0; }
+.search-engines-choose > .theme-note[hidden] { display: none; }
 
 @media (min-width: 64rem) {
   .settings-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
   .settings-cards > .policies-card,
   .settings-cards > .feedback-settings,
+  .settings-cards > .search-engines-settings,
   .settings-cards > .settings-apply { grid-column: 1 / -1; }
 
   /* Clean rectangles: the last shown card in each column fills it (a card the server doesn't
@@ -215,9 +223,11 @@
   /* The four documents in a 2x2 grid, and Accessibility feedback divided on the same line.
      The .settings-cards prefix keeps the 2rem over rules.css's later .policies-card gap. */
   .settings-cards > .policies-card,
-  .settings-cards > .feedback-settings { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 2rem; }
+  .settings-cards > .feedback-settings,
+  .settings-cards > .search-engines-settings { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 2rem; }
   .policies-card > :not(.policy-form),
-  .feedback-settings > :not(.feedback-choose, .feedback-result) { grid-column: 1 / -1; }
+  .feedback-settings > :not(.feedback-choose, .feedback-result),
+  .search-engines-settings > :not(.search-engines-choose, .search-engines-pages) { grid-column: 1 / -1; }
 
   /* Each document's save button sits at the bottom of its cell, so the buttons in a row line
      up; its error stays right above it. */
@@ -437,7 +447,8 @@
 
 /* Accessibility feedback (#219): where "Report an accessibility problem" leads. */
 .feedback-settings[hidden],
-.feedback-own[hidden] { display: none; }
+.feedback-own[hidden],
+.search-engines-settings[hidden] { display: none; }
 .feedback-choices { display: flex; flex-wrap: wrap; gap: 0.4rem 1.25rem; margin: 0; padding: 0; border: 0; }
 .feedback-choices label { display: flex; flex-direction: row; align-items: center; gap: 0.5rem; min-height: 2.75rem; font-weight: 400; }
 .feedback-choices input { width: auto; margin: 0; padding: 0; flex: none; accent-color: var(--steward); }

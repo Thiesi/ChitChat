@@ -54,6 +54,12 @@ final class PolicyPage
         header('Content-Type: text/html; charset=utf-8');
         header('Referrer-Policy: no-referrer');
         $embedded = ($_GET['embedded'] ?? '') === '1';
+        // A hosted document is a public page search engines may index (#504), at its one
+        // address only; its embedded view, any other variant of the address, a missing one and
+        // an external one's redirect stay marked noindex.
+        if (!$embedded) {
+            \ChitChat\SearchEngines\SearchEngines::allowIndexing($config, \ChitChat\Policy\PolicyService::HOSTED_PATHS[$kind] ?? '');
+        }
         echo self::render($config, $kind, $document, $embedded);
     }
 
@@ -75,6 +81,11 @@ final class PolicyPage
         $back = $embedded ? '' : '<p class="policy-back"><a class="secondary-button" href="/">← Back to ' . $appName . '</a></p>';
         $footer = PoweredBy::html($config);
         $headAssets = HeadAssets::html(\ChitChat\InstallationIcon\IconService::resolve($config));
+        // #504: what a search result shows, and the one address of this page (the embedded
+        // view points to it too).
+        $description = self::escape(sprintf('%s for %s.', $title, ApplicationNameService::resolve($config)));
+        $canonical = \ChitChat\SearchEngines\SearchEngines::canonicalUrl($config, \ChitChat\Policy\PolicyService::HOSTED_PATHS[$kind] ?? '/');
+        $canonicalLink = $canonical === null ? '' : "\n  <link rel=\"canonical\" href=\"" . self::escape($canonical) . '">';
 
         return <<<HTML
 <!doctype html>
@@ -85,6 +96,7 @@ final class PolicyPage
   <meta name="color-scheme" content="light dark">
   <script src="/assets/js/theme.js"></script>
   <title>{$title} · {$appName}</title>
+  <meta name="description" content="{$description}">{$canonicalLink}
   <link rel="stylesheet" href="/assets/css/tokens.css">
   {$themeStylesheet}
   <link rel="stylesheet" href="/assets/css/app.css">
