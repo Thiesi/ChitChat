@@ -56,12 +56,16 @@ async function fixture(page) {
   return { saves, releaseFirst };
 }
 
-/** Every console error and uncaught page error, to assert that leaving logs nothing. */
+// Expected noise: the fixture's own 403 for the authenticator card (it hides on 403), and
+// Firefox 162's report that it skipped the page-to-page cross-fade (tokens.css) because the
+// headless page counts as hidden. It logs that for any page with `@view-transition`.
+const EXPECTED_NOISE = ['status of 403', 'Skipped ViewTransition due to document being hidden'];
+
+/** Every other console error and uncaught page error, to assert that leaving logs nothing. */
 function watchErrors(page) {
   const errors = [];
-  // The fixture's own 403 for the authenticator card (it hides on 403) is expected noise.
   page.on('console', (message) => {
-    if (message.type() === 'error' && !message.text().includes('status of 403')) errors.push(message.text());
+    if (message.type() === 'error' && !EXPECTED_NOISE.some((noise) => message.text().includes(noise))) errors.push(message.text());
   });
   page.on('pageerror', (error) => errors.push(String(error)));
   return errors;
