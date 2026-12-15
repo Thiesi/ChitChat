@@ -6,17 +6,25 @@ The project uses semantic versioning. Release-candidate versions are pre-release
 
 ## [Unreleased]
 
+## [3.25.0] - 2026-12-15
+
+Search engines: an installation decides whether search engines may index its public pages (the sign-in page and the documents written in ChitChat), and ChitChat serves `robots.txt` and `sitemap.xml` for it. Existing installations start "not chosen", with their public pages as before; every other response now carries `X-Robots-Tag: noindex`. Indexing needs `APP_ORIGIN`, and where an instance should be indexed the web server must not serve its own `robots.txt` or set `X-Robots-Tag` vhost-wide. Origin settings written with a trailing slash are fixed. One forward-only migration (`0069`) and additive API changes. See the [`v3.25.0` release notes](docs/releases/v3.25.0.md).
+
 ### Added
 
-- Search engines (#504): Operational settings › Rules and help › **Search engines** decides whether search engines may index the public pages: the front page, and the rules, terms, privacy policy and legal notice while they're written here. ChitChat now serves `/robots.txt` (an allow-list with a `Sitemap` line when indexing; all crawling allowed when kept out, so the `noindex` is seen) and `/sitemap.xml` (only when indexing). An optional list of up to 10 additional public pages, which the web server serves at the same address, goes into the sitemap; ChitChat sends no headers for them. New installations start kept out; existing ones start "not chosen", with their public pages as before, until an administrator chooses. Indexing needs `APP_ORIGIN`. Migration `0069`. See `docs/operations/search-engines.md`
+- Search engines (#504): Operational settings › Rules and help › **Search engines** decides whether search engines may index the public pages: the front page, and the rules, terms, privacy policy and legal notice while they're written here. ChitChat now serves `/robots.txt` (an allow-list with a `Sitemap` line when indexing; all crawling allowed when kept out, so the `noindex` is seen) and `/sitemap.xml` (only when indexing). An optional list of up to 10 additional public pages, which the web server serves at the same address, goes into the sitemap (ChitChat can't mark them `noindex`). New installations start kept out; existing ones start "not chosen", with their public pages as before, until an administrator chooses. Indexing needs `APP_ORIGIN`. Migration `0069`. See `docs/operations/search-engines.md`
 
 ### Changed
 
-- Every PHP response now carries `X-Robots-Tag: noindex`, except the front page and the hosted policy pages while the installation lets search engines index them, or hasn't chosen yet (#504). Those pages gain a canonical link on `APP_ORIGIN` and a meta description; the front page's is the sign-in description when there is one
+- Every PHP response now carries `X-Robots-Tag: noindex`, except the front page and the hosted policy pages, at their exact address, while the installation lets search engines index them, or hasn't chosen yet (#504). Those pages gain a canonical link on `APP_ORIGIN` and a meta description; the front page's is the sign-in description when there is one
 
 ### Fixed
 
 - An origin setting written with a trailing slash (`APP_ORIGIN=https://chat.example.org/`, and the same for `WEBAUTHN_ORIGIN` and `OIDC_REDIRECT_ORIGIN`) kept the slash, which gave `//` in addresses built from it, such as the app sign-in's browser address. It could also make `APP_ORIGIN` and `OIDC_REDIRECT_ORIGIN` differ, which switched the app sign-in off. The slash is now dropped when the setting is read (#506)
+
+### Documentation
+
+- `docs/roadmap.md` describes sign-in through OpenID Connect providers as shipped work instead of deferred, and drops statements that had gone stale (#508)
 
 ## [3.24.0] - 2026-12-14
 
