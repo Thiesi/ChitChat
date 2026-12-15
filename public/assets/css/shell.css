@@ -263,9 +263,17 @@ body:has(> .app-frame.has-nav) > .app-loading { left: 5.25rem; }
 /* With a scrollbar that takes room, a centred page moved sideways whenever the next page or
    tab did or didn't need one. These pages keep its room; Rooms and Direct never scroll as a
    whole, so they keep their full width. An open dialog's backdrop doesn't reach that room,
-   so it is dimmed here (the body paints its own ground over the rest). */
+   so it is dimmed here (the body paints its own ground over the rest).
+   Nothing else can be drawn in that room either, so a theme's bar would end short of the
+   window's edge. Under a bar the room isn't kept; the centred columns then take their place
+   from the window's width, scrollbar or not. With less than 2rem to spare beside it, a
+   column starts at the left, since a scrollbar could take that. */
 @media (min-width: 48rem) {
-  html:has(> body > .app-frame.has-nav > :is(.account-shell, .message-search-shell, .admin-shell, .moderation-shell, .inspection-shell, .revision-review-shell, .you-frame)) { scrollbar-gutter: stable; }
+  html:not(:has(.parent-bar)):has(> body > .app-frame.has-nav > :is(.account-shell, .message-search-shell, .admin-shell, .moderation-shell, .inspection-shell, .revision-review-shell, .you-frame)) { scrollbar-gutter: stable; }
+  body:has(> .parent-bar) > .app-frame.has-nav > :is(.account-shell, .message-search-shell) {
+    --page-spare: calc(100vw - var(--rail-width) - var(--page-column) - 2 * var(--page-gutter));
+    margin-left: clamp(0px, (var(--page-spare) - 2rem) * 999, var(--page-spare) / 2);
+  }
   html:has(dialog:modal) { background: var(--ground-dimmed); transition-property: none; }
 }
 

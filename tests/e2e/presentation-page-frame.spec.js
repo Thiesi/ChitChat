@@ -195,6 +195,25 @@ test('390 px: the search for people follows Administration’s heading without a
   expect(form.y - words.y - words.height).toBeLessThanOrEqual(16);
 });
 
+test('Activity with nothing new: the words and the way back are centred under the drawing, which holds together', async ({ page }) => {
+  await fixture(page);
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await open(page, '/notifications.php', '#privacy-notifications-empty');
+    const at = await page.locator('#privacy-notifications-empty').evaluate((node) => {
+      const middle = (box) => (box.left + box.right) / 2;
+      return {
+        whole: middle(node.getBoundingClientRect()),
+        parts: [...node.children].map((child) => middle(child.getBoundingClientRect())),
+        // The bubble and its dot are pseudo-elements: where the grid puts both.
+        drawing: getComputedStyle(node).justifyItems,
+      };
+    });
+    for (const part of at.parts) expect(part).toBeCloseTo(at.whole, 0);
+    expect(at.drawing).toBe('center');
+  }
+});
+
 test('Direct offers “More actions” only with a conversation chosen', async ({ page }) => {
   await fixture(page);
   await open(page, '/messages.php', '#dm-list-pane');

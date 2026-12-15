@@ -6,6 +6,11 @@ The project uses semantic versioning. Release-candidate versions are pre-release
 
 ## [Unreleased]
 
+### Fixed
+
+- With an installation theme, the bar at the top ended a scrollbar's width short of the window's right edge on short pages, in browsers whose scrollbars take room (since 3.25.1). It spans the window again, and its link stays in one place whether or not a page has a scrollbar. Centred pages still don't move sideways. Without a theme nothing changes
+- On Activity with nothing new, the words and the button stood at the left and the drawing's orange dot at the card's edge, apart from the bubble they belong to. All of it is centred, as in Direct and Search
+
 ## [3.25.1] - 2026-12-15
 
 A consistency pass over every screen. No new design: the pages now agree with each other about where things are. The Web Push and Markdown libraries are updated. No migrations, no configuration changes and no API changes; `vendor/` changes, so run `composer install`. See the [`v3.25.1` release notes](docs/releases/v3.25.1.md).
