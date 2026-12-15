@@ -100,7 +100,9 @@
 /* At the bottom of the window under a short document, after a long one (shell.css). */
 .policy-page > .powered-by { position: sticky; top: 100vh; }
 @media (min-width: 48rem) {
-  html:has(> body > .policy-page) { scrollbar-gutter: stable; }
+  html:not(:has(.parent-bar)):has(> body > .policy-page) { scrollbar-gutter: stable; }
+  /* Under a theme's bar, which would end short of that room: see shell.css. */
+  .parent-bar ~ .policy-page { margin-left: max(0px, (100vw - 44rem) / 2); }
 }
 .policy-header { padding-bottom: 1rem; border-bottom: 1px solid var(--line); }
 .policy-eyebrow { margin: 0 0 0.4rem; color: var(--text-muted); font-size: var(--type-label); font-weight: 600; line-height: var(--leading-tight); }

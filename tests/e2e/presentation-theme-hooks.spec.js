@@ -254,6 +254,42 @@ test('a page of its own (an unpublished document): the bar opens the page', asyn
   expect(await axe(page)).toEqual([]);
 });
 
+test('the bar reaches the window\'s edge on every page, and a scrollbar moves neither its link nor a centred page', async ({ page }) => {
+  await api(page);
+  await theme(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const places = async (column) => page.evaluate((selector) => {
+    const rect = (node) => node.getBoundingClientRect();
+    const bar = [...document.querySelectorAll('.parent-bar')].find((node) => node.offsetParent !== null);
+    const columnBox = selector === null ? null : rect(document.querySelector(selector));
+    return {
+      bar: [rect(bar).left, rect(bar).right],
+      link: innerWidth - rect(bar.querySelector('.parent-bar-link')).right,
+      left: columnBox === null ? null : columnBox.left,
+    };
+  }, column);
+  for (const [path, shown, column] of [
+    ['/?room_id=1', '#chat-shell', null],
+    ['/notifications.php', '.account-shell', '.account-shell'],
+    ['/search.php', '.message-search-shell', '.message-search-shell'],
+    ['/account.php', '#account-shell', null],
+    ['/rules.php', '.policy-page', '.policy-page'],
+  ]) {
+    await page.goto(path);
+    await expect(page.locator(shown)).toBeVisible();
+    await expect(visibleBars(page)).toHaveCount(1);
+    const short = await places(column);
+    expect(short.bar, path).toEqual([0, 1440]);
+    expect(short.link, path).toBeCloseTo(24, 0);
+    if (column === null) continue;
+    // Body padding takes the room a scrollbar would: no engine shows one in these runs.
+    await page.evaluate(() => { document.body.style.boxSizing = 'border-box'; document.body.style.paddingRight = '15px'; });
+    const long = await places(column);
+    expect(long.link, path).toBeCloseTo(24, 0);
+    expect(long.left, path).toBeCloseTo(short.left, 0);
+  }
+});
+
 test('forced colours: the bar has its CanvasText edge, the mark its alt text, and axe passes', async ({ page, browserName }) => {
   test.skip(browserName === 'webkit', 'WebKit only flips the media query (see the forced-colours helper).');
   await api(page);
