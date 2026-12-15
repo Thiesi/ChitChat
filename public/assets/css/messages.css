@@ -13,6 +13,9 @@
   justify-content: space-between;
   gap: 1rem;
   margin-bottom: 1rem;
+}
+
+.messages-header {
   padding: 1rem 1.2rem;
   border-bottom: 1px solid var(--line);
 }
@@ -287,12 +290,17 @@
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 0.35rem;
   align-items: end;
-  margin: 0.5rem 1.5rem 1rem;
+  width: min(56rem, 100% - 2 * clamp(1rem, 3vw, 3rem));
+  margin: 0.5rem auto;
   padding: 0.3rem;
   border: 1px solid var(--field-line);
   border-radius: var(--radius-bubble);
   background: var(--field);
 }
+
+/* The same hint under the message box as in a room, so the box sits at the same height. */
+.conversation-main > .composer-help { width: min(56rem, 100% - 2 * clamp(1rem, 3vw, 3rem)); margin: 0 auto 1rem; }
+.dm-composer.hidden + .composer-help { display: none; }
 
 .dm-composer .primary-button { min-height: var(--target-min); margin-right: 0; }
 .dm-composer > .reply-banner { grid-column: 1 / -1; margin-bottom: 0; }
@@ -326,6 +334,12 @@
 .inspection-form .full-width {
   grid-column: 1 / -1;
 }
+
+/* A person's field, its button, the results and the choice: apart from each other, and an
+   empty result list takes no room. */
+.inspection-form > section { display: grid; gap: 0.6rem; align-content: start; }
+.inspection-form > section > .secondary-button { justify-self: start; }
+.inspection-form .inspection-user-results:empty { display: none; }
 
 .selected-user {
   min-height: 2.8rem;
@@ -387,23 +401,18 @@
 }
 
 @media (max-width: 34rem) {
-  .dm-composer { margin: 0.65rem; padding: 0.4rem; gap: 0.35rem; }
+  .dm-composer { width: auto; margin: 0.5rem 0.65rem max(0.75rem, env(safe-area-inset-bottom)); padding: 0.4rem; gap: 0.35rem; }
   .dm-composer .primary-button { padding-inline: 0.8rem; }
   /* The gutter keeps the chit (11px outside the bubble) clear of the screen edge (#256). */
   .dm-message-list { padding: 1rem 1.25rem; }
-  .messages-shell,
-  .inspection-shell {
+  .messages-shell {
     width: 100%;
     padding: 0;
   }
 
   .messages-header,
-  .inspection-header,
   .privacy-notice,
-  .inspection-warning,
-  .messages-layout,
-  .inspection-form,
-  .inspection-results {
+  .messages-layout {
     border-right: 0;
     border-left: 0;
     border-radius: 0;

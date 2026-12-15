@@ -306,12 +306,20 @@ The primary mark, the small sizes, the lockup with the name, the renamed-install
 
 - **Hash links for Administration's tabs.** Suggested for L8; not done. The tabs stay in-page.
 - **Three new glyphs** (chevron, plus, horizontal more) for `public/assets/icons/`. Not needed in the end: the existing `more.svg` and inline drawings served. Nothing to record for CCM.
-- **A full redesign of Search's header and notice.** L6 made the form a bar and the results rows; the header card and the notice above it keep their earlier look.
+- **A full redesign of Search's header and notice.** L6 made the form a bar and the results rows; the notice above it keeps its earlier look. (The header card is gone since the consistency pass of December 2026: see below.)
+
+### The page frame (consistency pass, December 2026)
+
+One block in `shell.css` places every signed-in page that scrolls as a whole, so the pages can't drift apart again; `tests/e2e/presentation-page-frame.spec.js` holds it.
+
+- **Gutters:** 2rem beside the page from 48rem up, 1rem on phones. The centred columns (Activity 64rem, Search 80rem) keep their widths.
+- **Header:** on the ground, never a card, with the title at the height of the list panes' titles. On Stewarding pages the page navigation comes first.
+- **Footer:** at the bottom of the window when the page is short, after the content when it is long; in Rooms and Direct at the bottom of the list pane.
+- **Loading:** the loading line lies over the page, never in its flow, and the navigation shows from the first paint (`shell-memory.js`).
 
 ### Open items
 
 - **#394: do a message's name-line actions open by tap on a real touch device?** Not settled. During L4 a tap on "More" failed to open the menu in Chromium's touch emulation, but that was in an experimental layout that moved the button between touch and click, and it was dropped. As shipped, touch reaches a message's actions through the sheet that a tap on the bubble opens, which is tested. Browser emulation can't settle the rest: **it needs a check on a real phone**, iOS Safari above all.
-- **One screenshot baseline is behind what ships.** `admin-rooms-desktop` was drawn before L8 restored the rose edge on the "Delete this room" card, so it shows that one card's edge soft where the page ships it rose. The difference is a one-pixel edge inside the comparison's allowance, so the comparison passes and CI, which draws an image only for a failing comparison, has had nothing to regenerate from. Left as it is by the technical lead's decision; the next slice that moves that baseline will pick it up.
 - **An axe sweep that did not finish locally.** L10's sweep over all 13 scheme and theme combinations was stopped when the machine ran short of memory, after Direct and most of the empty Activity (all clean). The empty Search and the not-found page were swept only in Lantern light and dark (clean). CI's axe runs passed. The colours involved are tokens swept in every scheme by earlier slices.
 - **`zzzzzzzzzzzz-replies-mentions` in WebKit** timed out in CI during L4 and L8 (#402); addressed by #405 (main's WebKit runs are being watched).
 - **The pictures.** Each slice's before-and-after pictures are on the pictures-only branch `pr-assets/lantern-next`, linked from the slices' pull requests at fixed commits. No single final capture set was taken at the end (the machine was short of memory); the per-slice sets are the record. The branch is never merged and is kept as the record, so those links keep working.

@@ -80,6 +80,8 @@ $appName = htmlspecialchars(\ChitChat\Admin\ApplicationNameService::resolve($con
       <div id="you-session" class="you-session">
         <button id="logout-button" class="secondary-button" type="button"><span data-member-only>Sign out</span><span data-guest-only hidden>Leave</span></button>
       </div>
+      <?php // Phones show the list as a screen of its own, so it has the footer too; wide screens show the section's. ?>
+      <?= \ChitChat\View\PoweredBy::html($config) ?>
     </section>
     <div id="you-backdrop" class="drawer-backdrop" aria-hidden="true"></div>
 

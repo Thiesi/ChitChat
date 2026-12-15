@@ -106,8 +106,8 @@ test('You: picture and name, alerts with Sounds, appearance, and Sign out last',
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('chitchat.sounds')))).toMatchObject({ mention: false });
   await page.getByRole('navigation', { name: 'Settings' }).getByRole('link', { name: 'Appearance', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Theme and colours' })).toBeVisible();
-  // Sign out is the last row of the list pane, after the sections (S5a).
-  await expect(page.locator('#you-list > :last-child').getByRole('button', { name: 'Sign out' })).toBeVisible();
+  // Sign out is the last row of the list pane, after the sections (S5a); only the footer follows.
+  await expect(page.locator('#you-list > :nth-last-child(1 of :not(.powered-by))').getByRole('button', { name: 'Sign out' })).toBeVisible();
   await expect(page.locator('#you-steward-card')).toBeHidden();
   // The guest invitation and Leave are for guests only.
   await expect(page.getByRole('heading', { name: 'Want to stay?' })).toBeHidden();

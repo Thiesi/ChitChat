@@ -19,6 +19,8 @@
 }
 
 .list-pane > * { flex-shrink: 0; }
+/* A pane's footer sits at its bottom, and under a long list it follows the list. */
+.list-pane > .powered-by { margin: auto 1rem 0; padding-top: 1rem; }
 
 .list-pane-header {
   display: flex;
@@ -189,7 +191,9 @@
 .list-pane-status { margin: 0; color: var(--text-muted); font-size: 0.82rem; overflow-wrap: anywhere; }
 
 .dm-list-pane { gap: 0.6rem; }
-.dm-list-pane > :not(.list-pane-header) { margin-inline: 0.75rem; }
+/* The fields line up with the title, the rows with the Rooms list's rows. */
+.dm-list-pane > :not(.list-pane-header) { margin-inline: 1rem; }
+.dm-list-pane > .conversation-list { margin-inline: 0.5rem; }
 .dm-start-row { display: flex; gap: 0.5rem; }
 .dm-start-row input { flex: 1; min-width: 0; }
 .list-section-heading {
@@ -257,6 +261,9 @@
 }
 
 .dm-shell .conversation-main > * { flex: none; }
+/* The conversation and its message box keep the room conversation's column (app.css). */
+.dm-shell .dm-message-list { padding: 2rem clamp(1rem, 3vw, 3rem); }
+.dm-shell .dm-message-list > li { align-self: center; width: 100%; max-width: 56rem; }
 .dm-shell .dm-empty-state { flex: 1 1 auto; }
 .dm-shell .dm-message-list { flex: 1 1 0; min-height: 0; }
 .dm-shell .conversation-main > .error-text:empty { display: none; }
@@ -265,7 +272,8 @@
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.9rem 1rem 0.9rem 1.5rem;
+  min-height: 5.5rem;
+  padding: 0.9rem 1rem 0.9rem 2rem;
   background: var(--surface);
 }
 .dm-shell .dm-heading { display: grid; flex: 1; gap: 0.2rem; min-width: 0; }
@@ -392,9 +400,10 @@
   /* The full height (S7g): messages.css gives the inspection layout's .conversation-main
      85dvh on narrow screens, which left a blank strip under every phone's direct composer. */
   .dm-shell .conversation-main { height: auto; min-height: 0; border: 0; border-radius: 0; box-shadow: none; }
-  .dm-shell .conversation-header { gap: 0.35rem; padding: 0.5rem 0.5rem 0.5rem 0.4rem; }
+  .dm-shell .conversation-header { gap: 0.35rem; min-height: 4.65rem; padding: 0.5rem 0.5rem 0.5rem 0.4rem; }
   .dm-shell .conversation-header h2 { overflow: hidden; font-size: 1.25rem; text-overflow: ellipsis; white-space: nowrap; }
   .dm-shell #dm-peer-status { font-size: 0.82rem; }
+  .dm-shell .dm-message-list { padding: 1.25rem; }
   .privacy-line { padding-inline: 0.85rem; }
 
   /* The list is the first screen; a chosen conversation covers it. */
@@ -429,7 +438,7 @@
 
 @media (any-pointer: coarse) {
   .list-pane-actions .header-button,
-  .chat-shell .drawer-toggle { min-width: 3rem; min-height: 3rem; }
+  :is(.chat-shell, .dm-shell) .drawer-toggle { min-width: 3rem; min-height: 3rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {

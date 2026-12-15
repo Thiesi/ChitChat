@@ -141,6 +141,7 @@ $appName = htmlspecialchars(\ChitChat\Admin\ApplicationNameService::resolve($con
             <button id="dm-attachment-clear" class="secondary-button hidden" type="button">Remove</button>
           </div>
         </form>
+        <p class="composer-help">Enter sends · Shift+Enter adds a line</p>
     </main>
   </div>
   <?= \ChitChat\View\AppShell::close() ?>

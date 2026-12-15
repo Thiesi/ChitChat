@@ -87,7 +87,7 @@ test('a queue-only moderator gets no bar: one item is noise', async ({ page }) =
   }
 });
 
-test('on the queue the header card keeps 0.5rem under the bar, and its usual place without one', async ({ page }) => {
+test('on the queue the header keeps 0.5rem under the bar, and its usual place without one', async ({ page }) => {
   const gap = () => page.evaluate(() => {
     const header = document.querySelector('.moderation-header');
     return { top: getComputedStyle(header).marginTop, gap: header.getBoundingClientRect().top - document.querySelector('.steward-nav ul').getBoundingClientRect().bottom };

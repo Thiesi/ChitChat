@@ -32,7 +32,6 @@ body:has(> .app-frame[data-tab="stewarding"]) :is(button, a, summary):focus-visi
 body:has(> .app-frame[data-tab="stewarding"]) :is(input[type="checkbox"], input[type="radio"]) { accent-color: var(--steward); }
 
 /* Shared with the Direct page's stylesheet (DM inspection keeps messages.css): only here they're steward. */
-body:has(> .app-frame[data-tab="stewarding"]) .messages-eyebrow { color: var(--steward); }
 body:has(> .app-frame[data-tab="stewarding"]) .inspection-user-button:hover { border-color: var(--steward); }
 
 /* The sensitive-access notice: prominent, in the steward accent rather than the error colour. */
@@ -57,7 +56,7 @@ body:has(> .app-frame[data-tab="stewarding"]) .inspection-user-button:hover { bo
 /* Cards recede: the sheet corner, a soft edge and the resting elevation, on every
    stewardship page alike. The steward accent, the notices and the rose of destructive
    actions are untouched. */
-body:has(> .app-frame[data-tab="stewarding"]) :is(.admin-card, .admin-empty, .audit-entry, .moderation-header, .moderation-notice, .moderation-queue, .moderation-detail, .status-card, .revision-review-form, .revision-review-context, .revision-card, .inspection-form) {
+body:has(> .app-frame[data-tab="stewarding"]) :is(.admin-card, .admin-empty, .audit-entry, .moderation-notice, .moderation-queue, .moderation-detail, .status-card, .revision-review-form, .revision-review-context, .revision-card, .inspection-form) {
   border-color: var(--line-soft);
   border-radius: var(--radius-sheet);
   box-shadow: var(--elev-1);
@@ -105,7 +104,7 @@ body:has(> .app-frame[data-tab="stewarding"]) .moderation-case-button.active::be
   body:has(> .app-frame[data-tab="stewarding"]) .moderation-case-button.active::before { forced-color-adjust: none; background: Highlight; }
 }
 @media (forced-colors: active) {
-  body:has(> .app-frame[data-tab="stewarding"]) :is(.admin-card, .admin-empty, .audit-entry, .moderation-header, .moderation-notice, .moderation-queue, .moderation-detail, .status-card, .revision-review-form, .revision-review-context, .revision-card, .inspection-form) { border-color: CanvasText; }
+  body:has(> .app-frame[data-tab="stewarding"]) :is(.admin-card, .admin-empty, .audit-entry, .moderation-notice, .moderation-queue, .moderation-detail, .status-card, .revision-review-form, .revision-review-context, .revision-card, .inspection-form) { border-color: CanvasText; }
   body:has(> .app-frame[data-tab="stewarding"]) .admin-card .admin-list-item { border-block-start-color: CanvasText; }
   body:has(> .app-frame[data-tab="stewarding"]) .admin-tabs { border-color: CanvasText; }
   body:has(> .app-frame[data-tab="stewarding"]) .moderation-case-button:not(.active) { border-color: ButtonText; }
@@ -116,9 +115,8 @@ body:has(> .app-frame[data-tab="stewarding"]) .moderation-case-button.active::be
    rather than scrolling, so no item is hidden off-screen. The current page has more
    than colour: its steward edge, the wash and bold text. The selectors start like the
    steward link colour above so that they win over it. */
-.steward-nav { margin-block: 0.5rem 0.25rem; }
-/* On the moderation queue the header is a card of its own, so it needs a little room under the bar, when the bar shows. */
-.steward-nav:not([hidden]) + .moderation-header { margin-block-start: 0.5rem; }
+/* Its first row starts where the header starts on pages without it (shell.css). */
+.steward-nav { margin-block: 0.6rem 0.5rem; }
 .steward-nav ul { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
 body:has(> .app-frame[data-tab="stewarding"]) .steward-nav a {
   display: inline-flex;

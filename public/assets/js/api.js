@@ -1,6 +1,7 @@
 import { setDateFormatPreference } from './datetime.js';
 import { REVOKED_NOTICE, rememberSignedOutNotice } from './signed-out-notice.js';
 import { pageLifetime } from './page-lifetime.js';
+import { forgetShell } from './shell-state.js';
 
 let csrfToken = '';
 let sessionRequest = null;
@@ -162,6 +163,9 @@ async function request(path, options) {
     if (pageSignal?.aborted || page.leaving()) throw new PageLeftError();
     throw error;
   }
+
+  // The navigation the next page shows while it loads belongs to this session.
+  if (response.status === 401 || SESSION_CHANGE_ENDPOINTS.has(path)) forgetShell();
 
   if (!response.ok) {
     const error = payload?.error ?? {};

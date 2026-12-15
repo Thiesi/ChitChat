@@ -134,7 +134,8 @@ function applyState(article, state) {
   if (state.can_edit) actions.append(actionButton('Edit', (event) => editMessage(article, state, event.currentTarget)));
   if (state.can_delete) actions.append(actionButton('Delete for everyone', () => deleteMessage(article, state), true));
   if (canReport) actions.append(actionButton('Report', () => openMessageReportDialog('direct', state.id)));
-  article.append(actions);
+  // In the floating toolbar, as in rooms: a row of its own left a gap under every message.
+  (article.querySelector('.message-header') ?? article).append(actions);
 }
 
 function actionButton(label, handler, danger = false) {

@@ -7,6 +7,7 @@
 
 import { apiGet } from './api.js';
 import { isGuestName } from './guest.js';
+import { forgetShell, rememberShell } from './shell-state.js';
 
 // Each start() supersedes an earlier one still waiting for the session.
 let generation = 0;
@@ -41,6 +42,7 @@ async function start() {
   if (!user) {
     nav.hidden = true;
     frame.classList.remove('has-nav');
+    forgetShell();
     return;
   }
 
@@ -49,12 +51,21 @@ async function start() {
   for (const entry of nav.querySelectorAll('[data-members-only]')) entry.hidden = guest;
   nav.hidden = false;
   frame.classList.add('has-nav');
-  if (guest) return;
+  remember({ guest });
+  if (guest) {
+    placeSteward(null);
+    return;
+  }
 
   if (frame.dataset.activitySource !== 'page') void refreshActivity();
   if (!directIsPage()) void refreshDirect();
   placeSteward(session.stewarding);
   showStewardNav(session.stewarding);
+}
+
+/** For the next page in this tab (shell-memory.js), and only while the navigation shows. */
+function remember(part) {
+  if (!nav.hidden) rememberShell(part);
 }
 
 async function refreshActivity() {
@@ -103,6 +114,7 @@ function renderBadge(key, count) {
   badge.hidden = unread === 0;
   // Read after the visible label: "Activity, 3 unread" (no aria-label, so the name keeps the visible text).
   if (spoken) spoken.textContent = unread === 0 ? '' : `, ${unread} unread`;
+  remember({ [key]: unread });
 }
 
 // session.php's `stewarding` (#456) is the server's rule for each Stewarding page
@@ -115,6 +127,7 @@ function placeSteward(stewarding) {
   if (holder && link) {
     holder.hidden = destination === null;
     if (destination) link.href = destination;
+    remember({ steward: destination });
   }
   // On You, the same way in; it is the only one on phones, where the bar has no Stewarding.
   const card = document.getElementById('you-steward-card');

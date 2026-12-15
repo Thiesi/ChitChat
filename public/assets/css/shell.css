@@ -190,8 +190,10 @@ body:not(:has(.app-frame.has-nav)) .skip-link { display: none; }
   .app-frame.has-nav .chat-shell { height: calc(100vh - var(--bar-space) - var(--parent-bar)); height: calc(100dvh - var(--bar-space) - var(--parent-bar)); }
 }
 
+/* Width only: the items are already taller than a touch target needs, and a smaller
+   minimum here made the phone's bar lower than the room the page keeps for it. */
 @media (any-pointer: coarse) {
-  .app-nav-item { min-width: 3rem; min-height: 3rem; }
+  .app-nav-item { min-width: 3rem; }
 }
 
 @media (forced-colors: active) {
@@ -227,6 +229,50 @@ body:not(:has(.app-frame.has-nav)) .skip-link { display: none; }
   }
 }
 
+/* The loading line sits in what the navigation leaves free. */
+body:has(> .app-frame.has-nav) > .app-loading { left: 5.25rem; }
+@media (max-width: 47.99rem) {
+  body:has(> .app-frame.has-nav) > .app-loading { left: 0; bottom: 4rem; }
+}
+
+/* ---- One page frame ----
+   Every signed-in page that scrolls as a whole (the ones without a list pane) has the same
+   gutters, starts its header at the same height as the list panes' header, and is at least
+   as tall as what the navigation leaves free, so its footer sits at the bottom of the
+   window when there is little on the page. The columns keep their own widths. */
+:is(.account-shell, .message-search-shell, .admin-shell, .moderation-shell, .inspection-shell, .revision-review-shell) {
+  --page-gutter: 2rem;
+  --page-column: 100%;
+  width: 100%;
+  max-width: calc(var(--page-column) + 2 * var(--page-gutter));
+  min-height: calc(100vh - var(--bar-space) - var(--parent-bar));
+  min-height: calc(100dvh - var(--bar-space) - var(--parent-bar));
+  margin: 0 auto;
+  padding: 1rem var(--page-gutter) 1.5rem;
+}
+.account-shell { --page-column: 64rem; }
+.message-search-shell { --page-column: 80rem; }
+
+/* The footer asks to be a whole window below the top; its page's end stops it there. On a
+   page longer than the window it simply follows the content. */
+:is(.account-shell, .message-search-shell, .admin-shell, .moderation-shell, .inspection-shell, .revision-review-shell) > .powered-by {
+  position: sticky;
+  top: 100vh;
+}
+
+/* With a scrollbar that takes room, a centred page moved sideways whenever the next page or
+   tab did or didn't need one. These pages keep its room; Rooms and Direct never scroll as a
+   whole, so they keep their full width. An open dialog's backdrop doesn't reach that room,
+   so it is dimmed here (the body paints its own ground over the rest). */
+@media (min-width: 48rem) {
+  html:has(> body > .app-frame.has-nav > :is(.account-shell, .message-search-shell, .admin-shell, .moderation-shell, .inspection-shell, .revision-review-shell, .you-frame)) { scrollbar-gutter: stable; }
+  html:has(dialog:modal) { background: var(--ground-dimmed); transition-property: none; }
+}
+
+@media (max-width: 47.99rem) {
+  :is(.account-shell, .message-search-shell, .admin-shell, .moderation-shell, .inspection-shell, .revision-review-shell) { --page-gutter: 1rem; padding-bottom: 1rem; }
+}
+
 /* ---- One page header (Lantern Next L2) ----
    Activity, Search and the stewardship pages each styled their own header: titles from
    2rem to 3.25rem, in two weights, with an upper-case tracked eyebrow in three colours.
@@ -236,7 +282,7 @@ body:not(:has(.app-frame.has-nav)) .skip-link { display: none; }
    pages' phone rules that hide the eyebrow or shrink the title use IDs and still apply. */
 :is(.account-header, .admin-header, .message-search-header, .inspection-header, .moderation-header)
   :is(.account-eyebrow, .admin-eyebrow, .message-search-eyebrow, .messages-eyebrow, .moderation-eyebrow) {
-  margin: 0 0 0.2rem;
+  margin: 0 0 0.4rem;
   color: var(--text-muted);
   font-size: var(--type-label);
   font-weight: 600;
@@ -245,6 +291,21 @@ body:not(:has(.app-frame.has-nav)) .skip-link { display: none; }
   overflow-wrap: anywhere;
   text-transform: none;
 }
+
+/* On the page's ground and at the list panes' height, on every page alike. */
+:is(.account-header, .admin-header, .message-search-header, .inspection-header, .moderation-header) {
+  align-items: flex-start;
+  margin: 0 0 1.25rem;
+  padding: 0.6rem 0 0;
+}
+:is(.account-header, .admin-header, .message-search-header, .inspection-header, .moderation-header) p:last-child:not(:first-child) { margin: 0.4rem 0 0; }
+@media (max-width: 47.99rem) {
+  :is(.account-header, .admin-header, .message-search-header, .inspection-header, .moderation-header) { margin-bottom: 1rem; }
+  /* Nothing above the title here (activity.css, message-search.css). */
+  :is(.account-header, .message-search-header) { padding-top: 0; }
+}
+/* An error line with nothing to say leaves no gap. It stays in the page: it is an alert. */
+:is(.account-shell, .message-search-shell, .admin-shell, .moderation-shell, .inspection-shell, .revision-review-shell) > :is(.error-text, .admin-muted):empty { min-height: 0; margin: 0; }
 
 :is(.account-header, .admin-header, .message-search-header, .inspection-header, .moderation-header) h1 {
   font-family: var(--display-font);
