@@ -74,8 +74,8 @@ async function searchUsers(slot) {
   }
 
   try {
-    const parameters = new URLSearchParams({ search, limit: '20' });
-    const response = await apiGet(`/api/v1/admin/direct-messages/users.php?${parameters.toString()}`);
+    // In the request body, so the typed name stays out of the address (#514).
+    const response = await apiPost('/api/v1/admin/direct-messages/users.php', { search, limit: 20 });
     renderUserResults(slot, Array.isArray(response.users) ? response.users : []);
   } catch (error) {
     handleApiFailure(error);

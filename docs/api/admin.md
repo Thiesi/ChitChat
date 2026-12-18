@@ -32,6 +32,8 @@ Optional query parameters:
 - `after_id`: ascending user-ID cursor;
 - `limit`: 1-100, default 50.
 
+Also accepts `POST` with the same parameters in a JSON body, which keeps the typed text out of the request address; see [Lookups that carry typed text](lookups.md).
+
 The response includes roles, creation and last-login timestamps, and the current active ban when one exists. Each row also carries `upload_trust: {"steward": true|false|null, "provider": bool}` (#496). Stewards change the first with `POST /api/v1/moderation/upload-trust.php`; see [upload trust](upload-trust.md).
 
 ### `POST /api/v1/admin/roles.php`
@@ -140,6 +142,8 @@ Required parameters:
 
 - `room_id`;
 - `search`, containing 2-32 supported username characters.
+
+Also accepts `POST` with the same parameters in a JSON body, which keeps the typed text out of the request address; see [Lookups that carry typed text](lookups.md).
 
 The result excludes current members and users who already have a pending invitation. This endpoint is room-scoped to avoid providing an unrestricted account directory to room owners.
 

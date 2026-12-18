@@ -1,4 +1,4 @@
-import { ApiError, apiGet, apiUpload, logError } from './api.js';
+import { ApiError, apiGet, apiPost, apiUpload, logError } from './api.js';
 import { refreshUploadsAllowed } from './uploads-allowed.js';
 import { imageBox } from './image-box.js';
 import { checkDownloadsBeforeOpening } from './file-availability.js';
@@ -95,8 +95,8 @@ async function currentPeer() {
   if (username === '' || username === 'Choose a conversation') return null;
   if (cachedPeer?.username === username) return cachedPeer;
 
-  const parameters = new URLSearchParams({ search: username, limit: '50' });
-  const response = await apiGet(`/api/v1/direct-messages/users.php?${parameters.toString()}`);
+  // In the request body, so the name stays out of the address (#514).
+  const response = await apiPost('/api/v1/direct-messages/users.php', { search: username, limit: 50 });
   const peer = (Array.isArray(response.users) ? response.users : [])
     .find((user) => String(user.username).toLocaleLowerCase() === username.toLocaleLowerCase());
   if (!peer) return null;

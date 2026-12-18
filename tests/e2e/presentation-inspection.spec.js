@@ -31,10 +31,11 @@ async function fixture(page, { sessionPrivacy = privacy, stewarding = STEWARDING
     const request = route.request();
     const url = new URL(request.url());
     const path = url.pathname.replace('/api/v1/', '');
-    if (request.method() === 'POST') requests.push({ path, body: request.postDataJSON?.() ?? null });
+    if (request.method() === 'POST') requests.push({ path, query: url.search, body: request.postDataJSON?.() ?? null });
     const responses = {
       'session.php': { user: root, csrf_token: 'fixture', registration_enabled: true, sign_in_providers: [], privacy: sessionPrivacy, stewarding },
-      'admin/direct-messages/users.php': { users: url.searchParams.get('search')?.toLowerCase().startsWith('ro') ? [rowan] : [sam] },
+      // The typed name arrives in the request body (#514).
+      'admin/direct-messages/users.php': { users: String(request.postDataJSON?.()?.search ?? '').toLowerCase().startsWith('ro') ? [rowan] : [sam] },
       'admin/direct-messages/inspect.php': { user_a: rowan, user_b: sam, messages: [dm(1, rowan, sam, 'Are you coming on Friday?'), dm(2, sam, rowan, 'Yes, with the seeds.')] },
       'admin/message-revisions/review.php': review,
       'account/notifications/list.php': { notifications: [], unread_count: 0 },
@@ -69,6 +70,11 @@ test('DM inspection: the notice says what opening means; pick two people, give a
   await page.locator('#inspection-user-b-search').fill('Sa');
   await page.locator('#inspection-user-b-search-button').click();
   await page.locator('#inspection-user-b-results').getByRole('button', { name: /Sam/ }).click();
+  // Both names went in request bodies; the address carried nothing typed (#514).
+  expect(posts(requests, 'admin/direct-messages/users.php')).toEqual([
+    { path: 'admin/direct-messages/users.php', query: '', body: { search: 'Ro', limit: 20 } },
+    { path: 'admin/direct-messages/users.php', query: '', body: { search: 'Sa', limit: 20 } },
+  ]);
 
   // A reason is required before anything is opened (the form itself refuses a short one).
   await page.locator('#inspection-reason').fill('x');

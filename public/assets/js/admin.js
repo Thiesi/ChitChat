@@ -214,10 +214,11 @@ async function loadUsers(reset) {
   const button = reset ? null : elements['users-more'];
   if (button) button.disabled = true;
   try {
-    const parameters = new URLSearchParams({ limit: '50' });
-    if (state.userSearch) parameters.set('search', state.userSearch);
-    if (!reset && state.userCursor > 0) parameters.set('after_id', String(state.userCursor));
-    const response = await apiGet(`/api/v1/admin/users.php?${parameters}`);
+    // In the request body, so a typed name stays out of the address (#514).
+    const parameters = { limit: 50 };
+    if (state.userSearch) parameters.search = state.userSearch;
+    if (!reset && state.userCursor > 0) parameters.after_id = state.userCursor;
+    const response = await apiPost('/api/v1/admin/users.php', parameters);
     const users = Array.isArray(response.users) ? response.users : [];
     state.users = reset ? users : [...state.users, ...users];
     state.userCursor = state.users.at(-1)?.id ?? 0;
@@ -705,11 +706,11 @@ async function searchInvitableUsers(event) {
   event.preventDefault();
   const room = state.roomSnapshot?.room;
   if (!room) return;
-  const parameters = new URLSearchParams({
-    room_id: String(room.id),
+  // In the request body, so the typed name stays out of the address (#514).
+  const response = await apiPost('/api/v1/admin/rooms/search-users.php', {
+    room_id: Number(room.id),
     search: elements['invitation-search'].value.trim(),
   });
-  const response = await apiGet(`/api/v1/admin/rooms/search-users.php?${parameters}`);
   const users = Array.isArray(response.users) ? response.users : [];
   elements['invitation-search-results'].replaceChildren();
   if (users.length === 0) {

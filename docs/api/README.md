@@ -19,6 +19,7 @@
 - [Upload trust](upload-trust.md)
 - [Message editing and author deletion](message-mutations.md)
 - [Message search](message-search.md)
+- [Lookups that carry typed text](lookups.md)
 - [Moderation reports](moderation-reports.md)
 - [Operator report counts](operator-report-counts.md)
 - [Required username changes](username-change.md)

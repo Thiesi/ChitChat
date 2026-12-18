@@ -214,8 +214,8 @@ async function searchUsers(event) {
   const search = elements['dm-user-search'].value.trim();
   if (search.length < 2) return;
   try {
-    const parameters = new URLSearchParams({ search, limit: '20' });
-    const response = await apiGet(`/api/v1/direct-messages/users.php?${parameters.toString()}`);
+    // In the request body, so the typed name stays out of the address (#514).
+    const response = await apiPost('/api/v1/direct-messages/users.php', { search, limit: 20 });
     renderUserResults(Array.isArray(response.users) ? response.users : []);
   } catch (error) {
     handleApiFailure(error);

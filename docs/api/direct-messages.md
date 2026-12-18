@@ -32,6 +32,8 @@ Query parameters:
 - `search`: 2-32 supported username characters;
 - `limit`: optional, 1-50, default 20.
 
+Also accepts `POST` with the same parameters in a JSON body, which keeps the typed text out of the request address; see [Lookups that carry typed text](lookups.md).
+
 Returns case-insensitive literal prefix matches excluding the current account. An underscore in `ann_` matches only a literal underscore, never an arbitrary character. This endpoint is for starting a conversation and is not an unrestricted export. Blocking does not remove an account from search, so a user can reopen the conversation header and reverse their own block.
 
 ## `GET /api/v1/direct-messages/conversations.php`
@@ -206,6 +208,8 @@ Administrative inspection does **not** grant revision-review access. The inspect
 ### `GET /api/v1/admin/direct-messages/users.php`
 
 Uses the same bounded username-prefix search but may include the inspecting account. It requires inspection authorization but does not itself return message content and does not require step-up.
+
+Also accepts `POST` with the same parameters in a JSON body, which keeps the typed text out of the request address; see [Lookups that carry typed text](lookups.md).
 
 ### `POST /api/v1/admin/direct-messages/inspect.php`
 

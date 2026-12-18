@@ -38,6 +38,10 @@ sign-in and remain present for members and guests; every existing v1 field stays
 - **moderated_username_change** is true on servers where a moderator can
   require a new username: `user.username_change`, `403 username_change_required`
   and `POST /api/v1/account/username.php`. See [Required username changes](username-change.md).
+- **lookups_by_post** is true on servers whose people, mention and administration
+  lookups also accept `POST` with their parameters in a JSON body, so typed text
+  stays out of request addresses. Missing or false means only the `GET` form
+  exists. See [Lookups that carry typed text](lookups.md).
 - **native_passkey_origins** is true only when WebAuthn is enabled and
   **NATIVE_ANDROID_APPS** contains at least one trusted package/certificate pair.
   It describes configured server support, not proof of Digital Asset Links

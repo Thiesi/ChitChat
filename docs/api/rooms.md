@@ -137,6 +137,8 @@ defaults to 8 and must be 1–25. Results exclude the viewer and guests, are ord
 by lowercased username then ID, and require the existing room-history permission.
 The server independently authorizes mentions when sending a message.
 
+Also accepts `POST` with the same parameters in a JSON body, which keeps the typed text out of the request address; see [Lookups that carry typed text](lookups.md).
+
 ## Room management
 
 ### `POST /api/v1/rooms/create.php`

@@ -8,14 +8,15 @@ use ChitChat\Auth\UserRepository;
 use ChitChat\Database;
 use ChitChat\Http\ApiResult;
 use ChitChat\Http\Endpoint;
+use ChitChat\Http\LookupInput;
 use ChitChat\Http\RateLimiter;
-use ChitChat\Http\Request;
 
 /** @var ChitChat\Config $config */
 $config = require dirname(__DIR__, 4) . '/bootstrap/http.php';
 
 Endpoint::run($config, static function () use ($config): ApiResult {
-    Request::requireMethod('GET');
+    // GET with query parameters, or POST with the same parameters in a JSON body (#514).
+    $input = LookupInput::read();
     $pdo = Database::connect($config);
     $actor = SessionManager::requireUser(new UserRepository($pdo));
     (new RateLimiter($pdo, $config->rateLimits))->consume(
@@ -24,12 +25,12 @@ Endpoint::run($config, static function () use ($config): ApiResult {
     );
     $page = (new UserDirectoryService($pdo))->page(
         $actor,
-        Request::optionalQueryString('search') ?? '',
-        Request::optionalQueryInteger('after_id') ?? 0,
-        Request::optionalQueryInteger('limit') ?? 50,
-        Request::optionalQueryString('filter'),
-        Request::optionalQueryString('sort') ?? 'id',
-        Request::optionalQueryString('cursor'),
+        $input->optionalString('search') ?? '',
+        $input->optionalInteger('after_id') ?? 0,
+        $input->optionalInteger('limit') ?? 50,
+        $input->optionalString('filter'),
+        $input->optionalString('sort') ?? 'id',
+        $input->optionalString('cursor'),
     );
 
     return ApiResult::ok($page);

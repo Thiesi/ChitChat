@@ -52,7 +52,8 @@ RewriteRule "^/\.well-known/assetlinks\.json$" "/assetlinks.php" [PT,L]
 Header always set X-Frame-Options DENY
 
 # Request log without query strings (ChitChat's native sign-in hand-off
-# carries one-time values in the query); %U is the path only. REPLACE the
+# carries one-time values in the query, and clients older than v3.26.0 send
+# typed names as ?search=...); %U is the path only. REPLACE the
 # vhost's existing access log with this; a second CustomLog would leave the
 # query strings in the first.
 # LogFormat "%h %l %u %t \"%m %U %H\" %>s %b \"%{Referer}i\" \"%{User-Agent}i\"" chitchat_noquery
