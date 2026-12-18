@@ -121,15 +121,17 @@ final class LookupHttpTest extends DatabaseTestCase
                 self::assertSame('method_not_allowed', $other['error']['code'], $name);
                 self::assertSame('GET, POST', $this->headers['allow'] ?? null, $name);
 
-                // Both forms draw on the same rate limit: the GET, and the four POSTs that got
+                // Both forms draw on the same rate limit: the GET, and the three POSTs that got
                 // past the CSRF check. The refused POST and the PUT never reach it.
                 $count = $this->pdo->prepare('SELECT attempt_count FROM request_rate_limits WHERE scope = :scope AND identifier_hash = :hash');
                 $count->execute(['scope' => $policy, 'hash' => hash('sha256', 'user:' . $actors[$client])]);
                 self::assertSame(4, (int) $count->fetchColumn(), $name);
 
-                // Signed out, both forms answer 401: a POST with the visitor's own CSRF token too.
+                // Signed out, both forms answer 401, which sends a page to sign-in: a POST with the
+                // visitor's own CSRF token, and one without any, because the sign-in check comes first.
                 self::assertSame(401, $this->send('anonymous', 'GET', $path . '?' . http_build_query($parameters))[0], $name);
                 self::assertSame(401, $this->send('anonymous', 'POST', $path, $parameters)[0], $name);
+                self::assertSame(401, $this->send('anonymous', 'POST', $path, $parameters, false)[0], $name);
             }
 
             // No lookup leaves a trace in the audit trail, in either form.
@@ -138,7 +140,33 @@ final class LookupHttpTest extends DatabaseTestCase
             // A member can't reach the administration lookups by changing the method.
             foreach (['user directory', 'who can be invited', 'direct-message inspection'] as $name) {
                 [, $endpoint, $parameters] = $lookups[$name];
-                self::assertSame(403, $this->send('member', 'POST', '/api/v1/' . $endpoint, $parameters)[0], $name);
+                [$status, $denied] = $this->send('member', 'POST', '/api/v1/' . $endpoint, $parameters);
+                self::assertSame(403, $status, $name);
+                self::assertSame('forbidden', $denied['error']['code'], $name);
+            }
+
+            // The directory pages through a POST body as it does through the address: by its
+            // cursor, which encodes the search it belongs to, and by the older after_id.
+            $directory = '/api/v1/admin/users.php';
+            [$status, $first] = $this->send('root', 'POST', $directory, ['search' => 'Ann', 'limit' => 1]);
+            self::assertSame(200, $status);
+            self::assertSame([$mod->id], array_column($first['users'], 'id'));
+            self::assertIsString($first['next_cursor']);
+            [$status, $next] = $this->send('root', 'POST', $directory, ['search' => 'Ann', 'limit' => 1, 'cursor' => $first['next_cursor']]);
+            self::assertSame(200, $status);
+            self::assertSame([$subject->id], array_column($next['users'], 'id'));
+            self::assertNull($next['next_cursor']);
+            [$status, $after] = $this->send('root', 'POST', $directory, ['after_id' => $subject->id]);
+            self::assertSame(200, $status);
+            self::assertSame([$outsider->id], array_column($after['users'], 'id'));
+
+            // A body that isn't a JSON object is refused as such, in every lookup.
+            foreach ($lookups as $name => [$client, $endpoint]) {
+                foreach (['{"search": "an', '["ann"]', '"ann"'] as $raw) {
+                    [$status, $invalid] = $this->send($client, 'POST', '/api/v1/' . $endpoint, null, true, $raw);
+                    self::assertSame(400, $status, $name . ' ' . $raw);
+                    self::assertSame('invalid_json', $invalid['error']['code'], $name . ' ' . $raw);
+                }
             }
         } finally {
             if (proc_get_status($process)['running']) proc_terminate($process);
@@ -151,9 +179,10 @@ final class LookupHttpTest extends DatabaseTestCase
 
     /**
      * @param ?array<string,mixed> $payload sent as a JSON object; null sends no body
+     * @param ?string $raw a body sent as it is, in place of $payload
      * @return array{int,array<string,mixed>}
      */
-    private function send(string $client, string $method, string $path, ?array $payload = null, bool $withCsrf = true): array
+    private function send(string $client, string $method, string $path, ?array $payload = null, bool $withCsrf = true, ?string $raw = null): array
     {
         $cookie = $this->cookies[$client] ??= TestScratch::file('lookup-cookie-' . $client);
         $curl = curl_init($this->baseUrl . $path);
@@ -168,9 +197,9 @@ final class LookupHttpTest extends DatabaseTestCase
                 }
                 return strlen($line);
             }]);
-        if ($payload !== null) {
+        if ($payload !== null || $raw !== null) {
             curl_setopt_array($curl, [
-                CURLOPT_POSTFIELDS => json_encode((object) $payload, JSON_THROW_ON_ERROR),
+                CURLOPT_POSTFIELDS => $raw ?? json_encode((object) $payload, JSON_THROW_ON_ERROR),
                 CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'X-CSRF-Token: ' . ($withCsrf ? ($this->csrf[$client] ?? '') : '')]]);
         }
         $body = curl_exec($curl);

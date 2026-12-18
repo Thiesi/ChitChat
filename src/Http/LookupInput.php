@@ -14,6 +14,10 @@ use ChitChat\Auth\SessionManager;
  * stays for clients released before the POST form existed. Both forms take the same
  * parameter names and reach the same validation. A POST reads its body only: parameters in
  * its address are ignored.
+ *
+ * An endpoint calls requireMethod() first and read() after the sign-in check. Most POST
+ * endpoints check CSRF before the sign-in; these were GET-only reads that answered a
+ * signed-out page with 401, which sends it to sign-in, and they still do in both forms.
  */
 final class LookupInput
 {
@@ -22,10 +26,16 @@ final class LookupInput
     {
     }
 
-    /** The current request: GET or POST, anything else is a 405 that names both. */
-    public static function read(): self
+    /** GET or POST; anything else is a 405 that names both. */
+    public static function requireMethod(): void
     {
         Request::requireMethod('GET', 'POST');
+    }
+
+    /** The current request's parameters. A POST must carry the session's CSRF token. */
+    public static function read(): self
+    {
+        self::requireMethod();
         if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'POST') {
             return self::fromQuery();
         }

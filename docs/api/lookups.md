@@ -31,7 +31,8 @@ X-CSRF-Token: <the session's token>
 - The body is a JSON object with the same parameter names as the query string, and the same rules for each.
 - The values are typed: `room_id`, `limit` and `after_id` are JSON integers, and `search`, `filter`, `sort` and `cursor` are strings. `"42"` is not an integer here, and the answer is `400 validation_error`.
 - An optional parameter may be left out or sent as `null`.
-- Like every `POST`, it needs the `X-CSRF-Token` header. Without the session's token the answer is `403 csrf_failed`.
+- Like every `POST`, it needs the `X-CSRF-Token` header. Without the session's token the answer is `403 csrf_failed`. The sign-in check comes first, so a signed-out client gets `401` from both forms.
+- A body that isn't a JSON object gets `400 invalid_json`.
 - A `POST` reads its body only. Parameters in its address are ignored.
 - The response, the authorization and the rate limit are the same as for the `GET` form. Both forms count against the same policy.
 

@@ -104,20 +104,25 @@ final class LookupInputTest extends TestCase
         $_SESSION = ['csrf_token' => str_repeat('a', 64)];
         $_GET = ['search' => 'from-the-address'];
 
-        foreach ([null, '', str_repeat('b', 64)] as $header) {
-            if ($header === null) {
-                unset($_SERVER['HTTP_X_CSRF_TOKEN']);
-            } else {
-                $_SERVER['HTTP_X_CSRF_TOKEN'] = $header;
-            }
-            try {
-                LookupInput::read();
-                self::fail('A POST without the session\'s CSRF token must be refused.');
-            } catch (ApiException $exception) {
-                self::assertSame(403, $exception->status);
-                self::assertSame('csrf_failed', $exception->errorCode);
+        // However the method is spelled: PHP passes it on as the client sent it.
+        foreach (['POST', 'post', 'Post'] as $method) {
+            $_SERVER['REQUEST_METHOD'] = $method;
+            foreach ([null, '', str_repeat('b', 64)] as $header) {
+                if ($header === null) {
+                    unset($_SERVER['HTTP_X_CSRF_TOKEN']);
+                } else {
+                    $_SERVER['HTTP_X_CSRF_TOKEN'] = $header;
+                }
+                try {
+                    LookupInput::read();
+                    self::fail('A POST without the session\'s CSRF token must be refused.');
+                } catch (ApiException $exception) {
+                    self::assertSame(403, $exception->status, $method);
+                    self::assertSame('csrf_failed', $exception->errorCode, $method);
+                }
             }
         }
+        $_SERVER['REQUEST_METHOD'] = 'POST';
 
         // With the token it is read from the body (empty on the command line), not the address.
         $_SERVER['HTTP_X_CSRF_TOKEN'] = str_repeat('a', 64);
@@ -126,18 +131,29 @@ final class LookupInputTest extends TestCase
         self::assertValidationError(static fn () => $input->string('search'), 'search must be a string.');
     }
 
-    public function testOtherMethodsAreRefusedAndBothFormsAreNamed(): void
+    public function testOtherMethodsAreRefusedBeforeAnythingIsRead(): void
     {
-        foreach (['PUT', 'DELETE', 'HEAD', 'PATCH'] as $method) {
+        foreach (['PUT', 'DELETE', 'HEAD', 'PATCH', 'OPTIONS'] as $method) {
             $_SERVER['REQUEST_METHOD'] = $method;
-            try {
-                LookupInput::read();
-                self::fail($method . ' should be refused.');
-            } catch (ApiException $exception) {
-                self::assertSame(405, $exception->status, $method);
-                self::assertSame('method_not_allowed', $exception->errorCode, $method);
+            foreach ([LookupInput::requireMethod(...), LookupInput::read(...)] as $call) {
+                try {
+                    $call();
+                    self::fail($method . ' should be refused.');
+                } catch (ApiException $exception) {
+                    self::assertSame(405, $exception->status, $method);
+                    self::assertSame('method_not_allowed', $exception->errorCode, $method);
+                }
             }
         }
+    }
+
+    public function testBothFormsPassTheMethodCheck(): void
+    {
+        foreach (['GET', 'get', 'POST', 'post'] as $method) {
+            $_SERVER['REQUEST_METHOD'] = $method;
+            LookupInput::requireMethod();
+        }
+        $this->addToAssertionCount(1);
     }
 
     private static function assertValidationError(callable $read, string $message): void

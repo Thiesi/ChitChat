@@ -16,9 +16,11 @@ $config = require dirname(__DIR__, 4) . '/bootstrap/http.php';
 
 Endpoint::run($config, static function () use ($config): ApiResult {
     // GET with query parameters, or POST with the same parameters in a JSON body (#514).
-    $input = LookupInput::read();
+    LookupInput::requireMethod();
     $pdo = Database::connect($config);
     $actor = SessionManager::requireUser(new UserRepository($pdo));
+    // After the sign-in check, so a signed-out page still gets its 401 and goes to sign-in.
+    $input = LookupInput::read();
     (new RateLimiter($pdo, $config->rateLimits))->consume(
         'admin_user_search',
         'user:' . $actor->id,
