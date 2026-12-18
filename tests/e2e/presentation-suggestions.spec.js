@@ -93,6 +93,29 @@ test('"@": ArrowDown makes the second option active and visibly distinct, and En
   await expect(input).toHaveValue(`Hi ${label} `);
 });
 
+test('"@": what is typed travels in the request body, never in the address (#514)', async ({ page }) => {
+  await fixture(page);
+  const lookups = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (url.pathname === '/api/v1/rooms/mentionable-users.php') {
+      lookups.push({ method: request.method(), query: url.search, body: request.postDataJSON() });
+    }
+  });
+  const input = await openComposer(page);
+  await input.pressSequentially('Hi @pr');
+  await expect(options(page).first()).toBeVisible();
+  // The room's members for Tab completion, then one lookup per typed prefix.
+  await expect.poll(() => lookups.map((lookup) => lookup.body?.search)).toContain('pr');
+  for (const lookup of lookups) {
+    expect(lookup.method).toBe('POST');
+    expect(lookup.query).toBe('');
+    expect(lookup.body.room_id).toBe(1);
+  }
+  expect(lookups.find((lookup) => lookup.body.search === 'pr').body).toEqual({ room_id: 1, search: 'pr', limit: 8 });
+  expect(lookups[0].body).toEqual({ room_id: 1, search: '', limit: 25 });
+});
+
 test('"@": cycling keeps the active option scrolled into view, and hovering moves the highlight', async ({ page }) => {
   await fixture(page);
   const input = await openComposer(page);

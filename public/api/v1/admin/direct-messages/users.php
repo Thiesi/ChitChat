@@ -8,30 +8,29 @@ use ChitChat\Database;
 use ChitChat\DirectMessage\DirectMessageInspectionService;
 use ChitChat\Http\ApiResult;
 use ChitChat\Http\Endpoint;
+use ChitChat\Http\LookupInput;
 use ChitChat\Http\RateLimiter;
-use ChitChat\Http\Request;
 
 /** @var ChitChat\Config $config */
 $config = require dirname(__DIR__, 5) . '/bootstrap/http.php';
 
 Endpoint::run($config, static function () use ($config): ApiResult {
-    Request::requireMethod('GET');
+    // GET with query parameters, or POST with the same parameters in a JSON body (#514).
+    LookupInput::requireMethod();
     $pdo = Database::connect($config);
     $actor = SessionManager::requireUser(new UserRepository($pdo));
+    // After the sign-in check, so a signed-out page still gets its 401 and goes to sign-in.
+    $input = LookupInput::read();
     (new RateLimiter($pdo, $config->rateLimits))->consume(
         'admin_direct_message_user_search',
         'user:' . $actor->id,
     );
-    $search = $_GET['search'] ?? '';
-    if (!is_string($search)) {
-        $search = '';
-    }
 
     return ApiResult::ok([
         'users' => (new DirectMessageInspectionService($pdo, $config))->searchUsers(
             $actor,
-            $search,
-            Request::optionalQueryInteger('limit') ?? 20,
+            $input->optionalString('search') ?? '',
+            $input->optionalInteger('limit') ?? 20,
         ),
     ]);
 });

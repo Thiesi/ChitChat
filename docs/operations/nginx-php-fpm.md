@@ -66,6 +66,8 @@ map $uri $chitchat_log_request {
     ~^/native-auth\.php$ "$request_method $uri $server_protocol";
     ~^/api/v1/native-auth/ "$request_method $uri $server_protocol";
     ~^/api/v1/oidc/callback\.php$ "$request_method $uri $server_protocol";
+    # Lookups that clients older than v3.26.0 send as GET ...?search=... (#514).
+    ~^/api/v1/(?:direct-messages/users|rooms/mentionable-users|admin/users|admin/rooms/search-users|admin/direct-messages/users)\.php$ "$request_method $uri $server_protocol";
 }
 log_format chitchat '$remote_addr [$time_local] "$chitchat_log_request" $status $body_bytes_sent $request_time';
 server {
@@ -159,6 +161,10 @@ The exact SSE location must take precedence over the general PHP location. ChitC
 This only replaces Nginx's own 404 for a file that isn't there. ChitChat's API endpoints that answer `404` keep their JSON, because `fastcgi_intercept_errors` is off by default. Don't turn it on for this. A missing `/api/…` file then gets the HTML page, which is what it gets from Nginx today too. Apache has no equivalent that leaves API responses alone: a missing `*.php` there goes to PHP-FPM, and `ProxyErrorOverride` would replace the API's JSON errors as well. So on Apache, leave it as it is.
 
 Do not add `proxy_buffering` directives to a FastCGI location; use `fastcgi_buffering off`. Do not enable gzip on the event stream. The upstream timeout must exceed the approximately 25-second stream lifetime.
+
+## Typed names in the access log
+
+Five lookups take what someone typed: people search, @-mention completion and three administration lookups. ChitChat's own pages send it in a `POST` body from `v3.26.0`, so it never reaches the access log. Clients released before that send `GET …?search=…`, which an access log that records the query string keeps. The example's `map` logs those five addresses without their query string, so it is left out for those clients too. Nginx's error log is separate: when the upstream fails, it can name the whole request address, so keep that log as short as you keep the access log. See [Lookups that carry typed text](../api/lookups.md) (#514).
 
 ## Native authentication log privacy
 

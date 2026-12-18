@@ -73,6 +73,7 @@ http {
         ~^/native-auth\\.php\$ "\$request_method \$uri \$server_protocol";
         ~^/api/v1/native-auth/ "\$request_method \$uri \$server_protocol";
         ~^/api/v1/oidc/callback\\.php\$ "\$request_method \$uri \$server_protocol";
+        ~^/api/v1/(?:direct-messages/users|rooms/mentionable-users|admin/users|admin/rooms/search-users|admin/direct-messages/users)\\.php\$ "\$request_method \$uri \$server_protocol";
     }
     log_format timed '\$remote_addr [\$time_local] "\$chitchat_log_request" \$status \$body_bytes_sent \$request_time';
     access_log $work_root/nginx-access.log timed;

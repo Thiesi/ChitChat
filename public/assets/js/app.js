@@ -765,8 +765,7 @@ async function loadRoomMembers(room) {
   // Guests do not mention anyone, so they need no list to complete from.
   if (state.user?.guest) return;
   try {
-    const parameters = new URLSearchParams({ room_id: String(room.id), search: '', limit: '25' });
-    const response = await apiGet(`/api/v1/rooms/mentionable-users.php?${parameters.toString()}`);
+    const response = await apiPost('/api/v1/rooms/mentionable-users.php', { room_id: Number(room.id), search: '', limit: 25 });
     if (state.currentRoom?.id === room.id) {
       state.roomMembers = Array.isArray(response.users) ? response.users : [];
     }
@@ -1407,8 +1406,8 @@ async function searchRoomMentions(prefix) {
     .filter((keyword) => keyword.startsWith(lower))
     .map((keyword) => ({ id: null, username: keyword }));
 
-  const parameters = new URLSearchParams({ room_id: String(room.id), search: prefix, limit: '8' });
-  const response = await apiGet(`/api/v1/rooms/mentionable-users.php?${parameters.toString()}`);
+  // In the request body, so what is typed after @ stays out of the address (#514).
+  const response = await apiPost('/api/v1/rooms/mentionable-users.php', { room_id: Number(room.id), search: prefix, limit: 8 });
   const users = Array.isArray(response.users) ? response.users : [];
 
   return [...broadcastKeywords, ...users].slice(0, 8);
@@ -1552,8 +1551,8 @@ async function runCommand(command, room) {
       return;
     }
     await withButtonBusy(async () => {
-      const search = new URLSearchParams({ search: target.name, limit: '10' });
-      const { users } = await apiGet(`/api/v1/direct-messages/users.php?${search.toString()}`);
+      // In the request body, so the typed name stays out of the address (#514).
+      const { users } = await apiPost('/api/v1/direct-messages/users.php', { search: target.name, limit: 10 });
       const user = (users ?? []).find((candidate) => candidate.username.toLowerCase() === target.name.toLowerCase());
       if (!user) {
         toast(`Nobody here is called ${target.name}.`, 'error');

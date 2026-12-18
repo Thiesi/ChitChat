@@ -199,6 +199,8 @@ test('Sign out everywhere, Ban and Reset password ask in the styled dialog; Canc
   await page.locator('#user-list .admin-list-item', { hasText: 'Rowan' }).getByRole('button', { name: 'Manage' }).click();
   const manage = page.getByRole('dialog', { name: 'Manage Rowan' });
   await expect(manage).toBeVisible();
+  // The directory is asked with a request body, numbers as numbers (#514).
+  expect(posts(requests, 'admin/users.php').map((entry) => entry.body)).toEqual([{ limit: 50 }]);
 
   for (const [button, title, confirm, path] of [
     ['Sign out everywhere', 'Sign Rowan out everywhere?', 'Sign out', 'admin/kick.php'],
@@ -315,6 +317,8 @@ test('invitations: search, invite and revoke', async ({ page }) => {
   await page.locator('#invitation-search').fill('Ki');
   await page.locator('#invitation-search-form').getByRole('button', { name: 'Search' }).click();
   await page.locator('#invitation-search-results').getByRole('button', { name: 'Invite' }).click();
+  // The typed name went in the request body, with the room as a number (#514).
+  expect(posts(requests, 'admin/rooms/search-users.php').map((entry) => entry.body)).toEqual([{ room_id: 4, search: 'Ki' }]);
   await expect.poll(() => posts(requests, 'rooms/invite.php').map((entry) => entry.body)).toEqual([{ room_id: 4, target_user_id: 7 }]);
   await page.locator('#room-invitation-list').getByRole('button', { name: 'Revoke' }).click();
   await expect.poll(() => posts(requests, 'admin/rooms/revoke-invitation.php').map((entry) => entry.body)).toEqual([{ room_id: 4, target_user_id: 6 }]);

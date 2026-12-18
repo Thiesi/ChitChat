@@ -6,6 +6,14 @@ The project uses semantic versioning. Release-candidate versions are pre-release
 
 ## [Unreleased]
 
+### Changed
+
+- Typed names stay out of request addresses (#514). The five lookups that take what someone typed also accept `POST` with their parameters in a JSON body: people search for direct messages (`direct-messages/users.php`), @-mention completion (`rooms/mentionable-users.php`), the user directory (`admin/users.php`), who can be invited to a room (`admin/rooms/search-users.php`) and direct-message inspection (`admin/direct-messages/users.php`). ChitChat's own pages now use that form, so a web server's access log no longer records what people type there. ChitChat itself never stored it.
+  - `GET` with query parameters keeps working unchanged, for clients that are already installed.
+  - `GET /api/v1/session.php` advertises the new form as `capabilities.lookups_by_post`.
+  - The `POST` form needs the CSRF header, takes typed JSON values and ignores parameters in its address. Any other method gets `405` with `Allow: GET, POST`. See [`docs/api/lookups.md`](docs/api/lookups.md).
+  - One malformed `GET` answers with a different message: `?search[]=…` on the two direct-message lookups is now refused as "search must be a string query parameter." It was a `400 validation_error` before, too.
+
 ## [3.25.2] - 2026-12-15
 
 Two layout fixes. No migrations, no configuration changes and no API changes, and `vendor/` stays as in 3.25.1. See the [`v3.25.2` release notes](docs/releases/v3.25.2.md).

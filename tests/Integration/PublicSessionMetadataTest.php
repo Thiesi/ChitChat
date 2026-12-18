@@ -36,6 +36,7 @@ final class PublicSessionMetadataTest extends DatabaseTestCase
             'signed_in_sessions' => true,
             'moderated_username_change' => true,
             'realtime_settled_resume' => true,
+            'lookups_by_post' => true,
             'totp' => false,
             'native_passkey_origins' => false,
             'native_auth_handoff' => false,
@@ -57,7 +58,7 @@ final class PublicSessionMetadataTest extends DatabaseTestCase
         ] as [$trust, $rp, $origin, $expected]) {
             $config = $this->configWith(['nativeAndroidApps' => $trust, 'webauthnRpId' => $rp, 'webauthnOrigin' => $origin]);
             self::assertSame(['schema_version' => 1, 'signed_in_sessions' => true, 'moderated_username_change' => true,
-                'realtime_settled_resume' => true, 'totp' => false,
+                'realtime_settled_resume' => true, 'lookups_by_post' => true, 'totp' => false,
                 'native_passkey_origins' => $expected, 'native_auth_handoff' => false],
                 (new PublicSessionMetadata($this->pdo, $config))->capabilities());
         }
