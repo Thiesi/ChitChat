@@ -22,13 +22,20 @@ final class ThemePackageAvailabilityTest extends TestCase
     /**
      * spomky-labs/pki-framework brings symfony/polyfill-intl-normalizer, which defines a
      * Normalizer class where intl is missing. Upload still needs the extension, as the admin
-     * card and the documentation say. Runs only where intl is not loaded, so not in CI.
+     * card and the documentation say. Runs only on a PHP with zip and GD (with WebP) but without
+     * intl, where nothing else keeps upload unavailable; CI loads intl, so not there.
      */
     public function testAPolyfilledNormalizerDoesNotStandInForIntl(): void
     {
         if (extension_loaded('intl')) {
             self::markTestSkipped('intl is loaded here; this checks a PHP without it.');
         }
+        if (!class_exists(\ZipArchive::class) || !function_exists('imagecreatefromstring') || !function_exists('imagepng')
+            || !function_exists('imagecreatefromwebp')) {
+            self::markTestSkipped('Needs zip and GD with WebP, so that only intl is missing.');
+        }
+        self::assertTrue(class_exists(\Normalizer::class), 'The polyfill defines the class.');
+        self::assertFalse((new ReflectionClass(\Normalizer::class))->isInternal());
         self::assertFalse(ThemePackageValidator::available());
     }
 }
