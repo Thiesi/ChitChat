@@ -59,10 +59,13 @@ final class ThemePackageValidator
     /**
      * Whether this PHP can validate packages: ZIP, intl (NFC) and GD with PNG and WebP. Without
      * them theme upload is unavailable and the admin card says why, as with the icon.
+     *
+     * The intl extension itself, not a Normalizer class: a library brings a polyfill of that
+     * class, whose NFC is not ICU's for some newer combining marks.
      */
     public static function available(): bool
     {
-        return class_exists(\ZipArchive::class) && class_exists(\Normalizer::class)
+        return class_exists(\ZipArchive::class) && extension_loaded('intl') && class_exists(\Normalizer::class)
             && function_exists('imagecreatefromstring') && function_exists('imagepng') && function_exists('imagecreatefromwebp');
     }
 
