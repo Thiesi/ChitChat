@@ -6,6 +6,12 @@ The project uses semantic versioning. Release-candidate versions are pre-release
 
 ## [Unreleased]
 
+### Security
+
+- `league/commonmark` 2.10.12 → 2.11.5 and `spomky-labs/pki-framework` 1.6.4 → 1.6.5, for two new advisories that made `composer audit` fail: GHSA-3jp3-hwvj-8g9p (a small Markdown document with many tables, or a long table of contents, could use up the memory limit) and GHSA-p4fv-3wh4-fgcj (a certificate chain with many names could take seconds to check). Neither is reachable in ChitChat: policy documents are rendered with CommonMark's core rules only, without the table and table-of-contents extensions, and nothing checks certificate chains (the certificate library is only a dependency of the JWT library that Web Push uses, and sending a push loads none of it; sign-in providers and passkeys use ChitChat's own checks, and passkeys accept only `none` attestation). `vendor/` changes, so an upgrade needs `composer install`.
+  - `pki-framework` 1.6.5 adds one package, `symfony/polyfill-intl-normalizer`, which defines a `Normalizer` class on servers without the `intl` extension. Uploading an installation theme still needs the extension itself: the check now asks for `intl`, not for that class, so nothing changes on any server.
+  - CommonMark 2.11 reads a few rare constructs differently, so a stored policy document (rules, privacy, legal notice or terms, in any language) that uses one may render differently: a line that starts with `<source>` or `<search>`, tabs between the parts of an inline link, emphasis next to some uncommon space characters, trailing form feeds, a hard break after `&#32;`, `\&copy;` in a link's address, and a reference title that ends in `\"`. Escaping and link filtering are unchanged.
+
 ### Fixed
 
 - The empty message box in Rooms and Direct was one pixel short of its one row until it was first clicked or typed in. Where scrollbars take room (most Windows browsers), that showed as a small scrollbar with arrows at the end of the box. The box was first fitted to its text while the page was still hidden, when there was nothing to measure; it now keeps its one row then, and is fitted again when it comes into view.
