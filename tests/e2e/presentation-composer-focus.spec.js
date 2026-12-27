@@ -54,6 +54,25 @@ const pages = [
 ];
 
 for (const where of pages) {
+  // The field is fitted to its text by script, the first time while the page is still hidden.
+  // It measured nothing then and ended up a pixel short of its one row, which shows as a small
+  // scrollbar where scrollbars take room, until the field was first used.
+  test(`${where.name}: the empty message box shows its one row whole before it is first used`, async ({ page }) => {
+    await fixture(page, where.held);
+    await page.goto(where.url);
+    const input = page.locator(where.input);
+    await expect(input).toBeEditable();
+    await expect(input).not.toBeFocused();
+    await expect.poll(() => input.evaluate((node) => node.scrollHeight - node.clientHeight)).toBe(0);
+    const before = (await input.boundingBox()).height;
+    expect(before).toBeGreaterThanOrEqual(44);
+
+    // Using it changes nothing: it was already the right height.
+    await input.focus();
+    expect((await input.boundingBox()).height).toBeCloseTo(before, 0);
+    expect(await input.evaluate((node) => node.scrollHeight - node.clientHeight)).toBe(0);
+  });
+
   test(`${where.name}: a late send leaves focus on the emoji button the person moved to`, async ({ page }) => {
     const hold = await fixture(page, where.held);
     await page.goto(where.url);

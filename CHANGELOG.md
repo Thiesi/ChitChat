@@ -6,6 +6,10 @@ The project uses semantic versioning. Release-candidate versions are pre-release
 
 ## [Unreleased]
 
+### Fixed
+
+- The empty message box in Rooms and Direct was one pixel short of its one row until it was first clicked or typed in. Where scrollbars take room (most Windows browsers), that showed as a small scrollbar with arrows at the end of the box. The box was first fitted to its text while the page was still hidden, when there was nothing to measure; it now keeps its one row then, and is fitted again when it comes into view.
+
 ## [3.26.0] - 2026-12-18
 
 Typed names stay out of request addresses: five lookups also accept `POST` with a JSON body. No migrations and no configuration changes, the API changes are additive, and `vendor/` stays as in 3.25.2. See the [`v3.26.0` release notes](docs/releases/v3.26.0.md).

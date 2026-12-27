@@ -13,6 +13,10 @@ export function autosize(textarea) {
   const fit = () => {
     // CSSOM, not a style attribute, so the CSP's style-src stays 'self'.
     textarea.style.height = 'auto';
+    // Hidden (no layout yet), there is nothing to measure. The field keeps its one row from
+    // `rows`; a height of nothing plus borders left it at its min-height, a pixel short of
+    // that row, which shows as a scrollbar where scrollbars take room.
+    if (textarea.scrollHeight === 0) return;
     const style = getComputedStyle(textarea);
     const borders = style.boxSizing === 'border-box'
       ? parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth)
@@ -28,7 +32,13 @@ export function autosize(textarea) {
     },
   });
   textarea.addEventListener('input', fit);
-  // Fitted while hidden (no layout yet), it would have measured nothing: fit again when used.
+  // Fitted while hidden, it measured nothing: fit again when it comes into view (a draft may
+  // have been restored meanwhile), and when used.
+  if (typeof IntersectionObserver === 'function') {
+    new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) fit();
+    }).observe(textarea);
+  }
   textarea.addEventListener('focus', fit);
   window.addEventListener('resize', fit);
   fit();
