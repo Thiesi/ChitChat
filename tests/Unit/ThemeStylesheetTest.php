@@ -19,6 +19,8 @@ use UnexpectedValueException;
 final class ThemeStylesheetTest extends TestCase
 {
     private const REVISION = 'a3f1c2d4e5b60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90';
+    /** What the presentation specs put into the page for Harbour's frame: exactly what is generated. */
+    private const FRAME_CSS = '/tests/e2e/fixtures/theme-harbour-frame.css';
 
     public function testTheHarbourStylesheetSetsItsTokensFromValuesOnly(): void
     {
@@ -39,6 +41,28 @@ final class ThemeStylesheetTest extends TestCase
         self::assertStringContainsString('@font-face { font-family: "ChitChat Theme Font 2"; src: url("/installation-theme-font.php?revision=' . self::REVISION . '&file=3") format("woff2"); font-weight: 100 900;', $css);
         self::assertStringContainsString('src: url("/installation-theme-font.php?revision=' . self::REVISION . '&file=1") format("woff2"); font-weight: 600;', $css);
         self::assertSame(4, substr_count($css, '@font-face'));
+    }
+
+    public function testAHeaderFrameBecomesThreeValuesAndOneMediaQuery(): void
+    {
+        self::assertStringNotContainsString('--parent-', ThemeStylesheet::render(self::harbour()), 'Without a frame the bar keeps its layout.');
+
+        $manifest = HarbourTheme::manifest();
+        $manifest['header']['frame'] = HarbourTheme::FRAME;
+        $css = ThemeStylesheet::render(StoredTheme::read(self::REVISION, $manifest, true));
+        $expected = ":root {\n  --parent-frame-width: 1120px;\n  --parent-frame-padding: 24px;\n  --parent-mark-top: 12px;\n}\n"
+            . "@media (max-width: 600px) {\n  :root { --parent-mark-height: 40px; }\n}\n";
+        self::assertStringContainsString($expected, $css);
+        self::assertSame($expected, str_replace("\r\n", "\n", (string) file_get_contents(dirname(__DIR__, 2) . self::FRAME_CSS)),
+            'Regenerate ' . self::FRAME_CSS . ' from ThemeStylesheet.');
+
+        // Without the narrow part there is no media query: the mark keeps its 48px.
+        unset($manifest['header']['frame']['narrow']);
+        $wide = ThemeStylesheet::render(StoredTheme::read(self::REVISION, $manifest, true));
+        self::assertStringContainsString("  --parent-mark-top: 12px;\n}\n", $wide);
+        self::assertStringNotContainsString('@media', $wide);
+        self::assertStringNotContainsString('--parent-mark-height', $wide);
+        self::assertSame(3, ThemeStylesheet::VERSION, 'The output gained the frame, so the version moved on.');
     }
 
     public function testALightAndDarkThemeGetsALightBlockAMemberSchemeStillWins(): void
@@ -135,6 +159,15 @@ final class ThemeStylesheetTest extends TestCase
         yield 'a javascript: header address' => [static function (array $m): array { $m['header']['href'] = 'javascript:alert(1)'; return $m; }];
         yield 'an http footer address' => [static function (array $m): array { $m['footer']['links'][0]['href'] = 'http://harbour.example/'; return $m; }];
         yield 'an IP address as a link host' => [static function (array $m): array { $m['footer']['parent']['href'] = 'https://192.0.2.1/'; return $m; }];
+        yield 'a frame width as text' => [static function (array $m): array { $m['header']['frame'] = ['width' => '1120px; } body { display: none', 'padding' => 24, 'top' => 12]; return $m; }];
+        yield 'a frame width as a fraction' => [static function (array $m): array { $m['header']['frame'] = ['width' => 1120.5, 'padding' => 24, 'top' => 12]; return $m; }];
+        yield 'a frame padding out of its range' => [static function (array $m): array { $m['header']['frame'] = ['width' => 1120, 'padding' => 4, 'top' => 12]; return $m; }];
+        yield 'a frame without its top' => [static function (array $m): array { $m['header']['frame'] = ['width' => 1120, 'padding' => 24]; return $m; }];
+        yield 'an unknown frame value' => [static function (array $m): array { $m['header']['frame'] = ['width' => 1120, 'padding' => 24, 'top' => 12, 'height' => 72]; return $m; }];
+        yield 'a narrow frame without its mark height' => [static function (array $m): array { $m['header']['frame'] = ['width' => 1120, 'padding' => 24, 'top' => 12, 'narrow' => ['max_width' => 600]]; return $m; }];
+        yield 'a narrow mark out of its range' => [static function (array $m): array { $m['header']['frame'] = ['width' => 1120, 'padding' => 24, 'top' => 12, 'narrow' => ['max_width' => 600, 'mark_height' => 60]]; return $m; }];
+        yield 'an unknown narrow value' => [static function (array $m): array { $m['header']['frame'] = ['width' => 1120, 'padding' => 24, 'top' => 12, 'narrow' => ['max_width' => 600, 'mark_height' => 40, 'min_width' => 1]]; return $m; }];
+        yield 'a frame that is a list' => [static function (array $m): array { $m['header']['frame'] = [1120, 24, 12]; return $m; }];
         yield 'a header link label over its length' => [static function (array $m): array { $m['header']['link']['label'] = str_repeat('a', ThemePackageLimits::HEADER_LINK_LABEL_LENGTH + 1); return $m; }];
         yield 'an invalid link language' => [static function (array $m): array { $m['footer']['links'][0]['lang'] = 'en"x'; return $m; }];
         yield 'a language on the parent link' => [static function (array $m): array { $m['footer']['parent']['lang'] = 'en'; return $m; }];
@@ -197,7 +230,7 @@ final class ThemeStylesheetTest extends TestCase
         $css = ThemeStylesheet::render(self::harbour());
 
         self::assertStringContainsString(".scheme-swatch[data-swatch=\"lantern\"] { background: linear-gradient(135deg, #8fb3d9 50%, #0b0d10 50%); }\n", $css);
-        self::assertSame(2, ThemeStylesheet::VERSION, 'The output changed in PR 5, so the version moved on.');
+        self::assertGreaterThanOrEqual(2, ThemeStylesheet::VERSION, 'The output changed in PR 5, so the version moved on.');
     }
 
     private static function harbour(): StoredTheme

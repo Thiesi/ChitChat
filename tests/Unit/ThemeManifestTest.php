@@ -84,6 +84,36 @@ final class ThemeManifestTest extends TestCase
         self::assertSame("\x89PNG", substr((string) $stored->markPng, 0, 4));
     }
 
+    public function testAHeaderFrameIsStoredInAFixedOrderAndComesBackTheSame(): void
+    {
+        $manifest = HarbourTheme::manifest();
+        // Written in another order than the stored one.
+        $manifest['header']['frame'] = ['narrow' => ['mark_height' => 40, 'max_width' => 600], 'top' => 12, 'padding' => 24, 'width' => 1120];
+        $stored = ThemeManifest::fromPackage(ThemePackageValidator::validate(HarbourTheme::zip($manifest)));
+
+        self::assertSame(HarbourTheme::FRAME, $stored->manifest['header']['frame']);
+        // The frame is part of the theme: with it, the theme is another revision.
+        self::assertNotSame(ThemeManifest::fromPackage(ThemePackageValidator::validate(HarbourTheme::zip()))->revision, $stored->revision);
+
+        $read = json_decode(StoredPackage::json($stored->manifest), true);
+        self::assertIsArray($read);
+        $frame = StoredTheme::read($stored->revision, $read, true)->header?->frame;
+        self::assertSame([1120, 24, 12, 600, 40], [$frame?->width, $frame?->padding, $frame?->top, $frame?->narrowMaxWidth, $frame?->narrowMarkHeight]);
+
+        // A package rebuilt from what is stored, as a download is, is the same theme.
+        $files = [];
+        foreach ($stored->files as $file) {
+            $files[$file->path] = $file->bytes;
+        }
+        $files[$stored->manifest['header']['mark']] = (string) $stored->markPng;
+        self::assertSame($stored->revision, ThemeManifest::fromPackage(ThemePackageValidator::validate(HarbourTheme::zip($stored->manifest, $files)))->revision);
+
+        // Without the narrow part there is none in what is stored.
+        unset($manifest['header']['frame']['narrow']);
+        self::assertSame(['width' => 1120, 'padding' => 24, 'top' => 12],
+            ThemeManifest::fromPackage(ThemePackageValidator::validate(HarbourTheme::zip($manifest)))->manifest['header']['frame']);
+    }
+
     public function testTheRevisionAddressesTheContent(): void
     {
         $first = ThemeManifest::fromPackage(ThemePackageValidator::validate(HarbourTheme::zip()));

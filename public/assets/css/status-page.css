@@ -62,6 +62,14 @@
   .status-page { padding: 1.25rem 1rem; border-radius: var(--radius-1-1); }
 }
 
+/* A theme's bar opens the page edge to edge, as on every other page: with one, the page's
+   padding moves to the card. */
+.status-page-body:has(> .parent-bar) { padding: 0; }
+.status-page-body:has(> .parent-bar) > .status-page { width: min(32rem, 100% - 2rem); margin: 1.5rem 1rem; }
+@media (max-width: 24rem) {
+  .status-page-body:has(> .parent-bar) > .status-page { width: min(32rem, 100% - 1rem); margin: 0.75rem 0.5rem; }
+}
+
 /* ---- Lantern Next L10 (#404): the same care as the rest ---- */
 
 /* Stylesheet only: the page's markup, its lack of script and its small footprint (#344, #348)

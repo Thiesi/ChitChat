@@ -6,6 +6,17 @@ The project uses semantic versioning. Release-candidate versions are pre-release
 
 ## [Unreleased]
 
+### Added
+
+- An installation theme can line its header up with its own site's header, so the site's logo stands still when someone moves between the site and ChitChat. The optional `header.frame` in `theme.json` takes the width and side padding of the site's header column, the space above the mark, and optionally a smaller mark for narrow windows, all in whole CSS pixels. The mark and the link then sit in that centred column on every page, the chat included. See [INSTALL.md › Lining the header up with your site](INSTALL.md#lining-the-header-up-with-your-site).
+  - The column is centred in the window less the room a scrollbar takes, also on pages that never scroll, so the mark doesn't move between a page with a scrollbar and one without. The header's ground and line still reach the window's edge.
+  - Without `header.frame` nothing changes: a theme that is already uploaded keeps its header as it is, and so does an installation without a theme.
+  - A package with `header.frame` needs this version: an older ChitChat refuses it as an unknown key. A theme's stylesheet address changes once (its generator version is now 3), so browsers fetch it again.
+
+### Fixed
+
+- With an installation theme, the bar on error pages ("There's nothing here" and the like) sat inside the page's padding: 24 pixels down and 16 in from each side, so the site's mark jumped there. It opens the page edge to edge now, as on every other page.
+
 ### Security
 
 - `league/commonmark` 2.10.12 → 2.11.5 and `spomky-labs/pki-framework` 1.6.4 → 1.6.5, for two new advisories that made `composer audit` fail: GHSA-3jp3-hwvj-8g9p (a small Markdown document with many tables, or a long table of contents, could use up the memory limit) and GHSA-p4fv-3wh4-fgcj (a certificate chain with many names could take seconds to check). Neither is reachable in ChitChat: policy documents are rendered with CommonMark's core rules only, without the table and table-of-contents extensions, and nothing checks certificate chains (the certificate library is only a dependency of the JWT library that Web Push uses, and sending a push loads none of it; sign-in providers and passkeys use ChitChat's own checks, and passkeys accept only `none` attestation). `vendor/` changes, so an upgrade needs `composer install`.

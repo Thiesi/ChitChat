@@ -19,7 +19,7 @@ use ChitChat\Theme\ThemeLink;
  * those numbers and never a name from the package. The mark is always PNG after re-encoding,
  * stored under the fixed name images/mark.png, which the download uses too.
  *
- * Keys are written in a fixed order (modes, colour roles, type roles, radii), so the revision
+ * Keys are written in a fixed order (modes, colour roles, type roles, radii, frame), so the revision
  * depends on the values only: the stored jsonb hands keys back in its own order, and a package
  * downloaded from it must come back as the same revision.
  */
@@ -94,6 +94,13 @@ final class ThemeManifest
             $manifest['header'] = ['mark' => self::MARK_PATH, 'alt' => $header->alt, 'href' => $header->href];
             if ($header->link !== null) {
                 $manifest['header']['link'] = self::link($header->link);
+            }
+            if ($header->frame !== null) {
+                $frame = $header->frame;
+                $manifest['header']['frame'] = ['width' => $frame->width, 'padding' => $frame->padding, 'top' => $frame->top];
+                if ($frame->narrowMaxWidth !== null && $frame->narrowMarkHeight !== null) {
+                    $manifest['header']['frame']['narrow'] = ['max_width' => $frame->narrowMaxWidth, 'mark_height' => $frame->narrowMarkHeight];
+                }
             }
         }
         if ($package->footer !== null) {

@@ -68,6 +68,19 @@ final class ThemePackageLimits
     public const MARK_MAX_HEIGHT = 400;
     public const MARK_MAX_ASPECT = 6;
 
+    // The header's frame, in CSS pixels (whole numbers).
+    public const FRAME_WIDTH_MIN = 640;
+    public const FRAME_WIDTH_MAX = 2560;
+    public const FRAME_PADDING_MIN = 8;
+    public const FRAME_PADDING_MAX = 64;
+    public const FRAME_TOP_MIN = 8;
+    public const FRAME_TOP_MAX = 24;
+    public const FRAME_NARROW_MIN = 320;
+    public const FRAME_NARROW_MAX = 1024;
+    /** The mark is 48 px tall; a narrow window may show it smaller, down to this. */
+    public const FRAME_MARK_MIN = 32;
+    public const FRAME_MARK_MAX = 48;
+
     private function __construct()
     {
     }

@@ -23,6 +23,12 @@ final class HarbourTheme
         'accent-stripe' => '#2f81f7',
     ];
 
+    /**
+     * A frame for Harbour's bar (`header.frame`), for the tests that give it one: harbour.example's
+     * own header is 1120 px wide. The manifest below has none, so the bar keeps ChitChat's layout.
+     */
+    public const FRAME = ['width' => 1120, 'padding' => 24, 'top' => 12, 'narrow' => ['max_width' => 600, 'mark_height' => 40]];
+
     private function __construct()
     {
     }
