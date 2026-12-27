@@ -190,8 +190,9 @@ button:disabled {
   :root { --parent-bar-height: 3.25rem; }
 }
 /* A theme's frame (below) sets the height instead: the space above and below the mark, and the
-   bar's line. Never lower than the 44px links and their focus rings need. */
-:root:has(.parent-bar[data-frame]) { --parent-bar-height: calc(max(2 * var(--parent-mark-top, 10px) + var(--parent-mark-height, 48px), 56px) + 1px); }
+   bar's line. Never lower than the 44px links and their focus rings need, and it grows with the
+   reader's text size as the plain bar does, so a link that wraps still fits. */
+:root:has(.parent-bar[data-frame]) { --parent-bar-height: max(calc(2 * var(--parent-mark-top, 10px) + var(--parent-mark-height, 48px) + 1px), 57px, 3.25rem); }
 :root:has(.parent-bar[data-place="page"]),
 :root:has(.auth-frame > .auth-shell:not(.hidden)):has(.parent-bar[data-place="auth"]),
 :root:has(.app-frame.has-nav):has(.parent-bar[data-place="shell"]) { --parent-bar: var(--parent-bar-height); }
@@ -256,6 +257,11 @@ body:not(:has(.app-frame.has-nav)) .parent-bar[data-place="shell"] { display: no
   scrollbar-gutter: stable;
   scrollbar-width: auto;
 }
+/* Without scrollbar-gutter (Safari before 18.2) the room can keep nothing, so it stays inside
+   the bar: right on a page with a scrollbar, half a scrollbar off on one without. */
+@supports not (scrollbar-gutter: stable) {
+  .parent-bar-room { margin-right: 0; }
+}
 .parent-bar-frame {
   box-sizing: border-box;
   display: flex;
@@ -265,7 +271,8 @@ body:not(:has(.app-frame.has-nav)) .parent-bar[data-place="shell"] { display: no
   max-width: var(--parent-frame-width, none);
   height: 100%;
   margin-inline: auto;
-  padding-inline: max(var(--parent-frame-padding, 1rem), env(safe-area-inset-left)) max(var(--parent-frame-padding, 1rem), env(safe-area-inset-right));
+  /* At most 7.5% of the window, so a wide padding leaves a phone's link its room. */
+  padding-inline: max(min(var(--parent-frame-padding, 1rem), 7.5vw), env(safe-area-inset-left)) max(min(var(--parent-frame-padding, 1rem), 7.5vw), env(safe-area-inset-right));
 }
 .parent-bar-frame .parent-bar-mark { height: auto; }
 .parent-bar-frame .parent-bar-mark img { height: var(--parent-mark-height, 48px); max-height: none; }

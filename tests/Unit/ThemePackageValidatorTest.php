@@ -435,6 +435,49 @@ final class ThemePackageValidatorTest extends TestCase
         self::assertProblems($manifest, self::files(), ['header.frame' => 'must be an object']);
     }
 
+    /** @return iterable<string, array{array<string, mixed>, ?string}> a frame, and the key refused (null: accepted) */
+    public static function frameBounds(): iterable
+    {
+        $frame = ['width' => 1120, 'padding' => 24, 'top' => 12, 'narrow' => ['max_width' => 600, 'mark_height' => 40]];
+        $with = static function (string $key, mixed $value) use ($frame): array {
+            if (str_starts_with($key, 'narrow.')) {
+                $frame['narrow'][substr($key, 7)] = $value;
+            } else {
+                $frame[$key] = $value;
+            }
+
+            return $frame;
+        };
+        foreach (['width' => [640, 2560], 'padding' => [8, 64], 'top' => [8, 24], 'narrow.max_width' => [320, 1024], 'narrow.mark_height' => [32, 48]] as $key => [$min, $max]) {
+            yield "{$key} at its least" => [$with($key, $min), null];
+            yield "{$key} at its most" => [$with($key, $max), null];
+            yield "{$key} one below" => [$with($key, $min - 1), $key];
+            yield "{$key} one above" => [$with($key, $max + 1), $key];
+        }
+        // Whole numbers only: 1120.0 is a float in JSON, and nothing is ever cast.
+        yield 'a float that is whole' => [$with('width', 1120.0), 'width'];
+        yield 'an exponent' => [$with('width', 1.12e3), 'width'];
+        yield 'a numeric string' => [$with('padding', '24'), 'padding'];
+        yield 'true' => [$with('top', true), 'top'];
+        yield 'a negative number' => [$with('top', -12), 'top'];
+        yield 'a list' => [$with('narrow.mark_height', [40]), 'narrow.mark_height'];
+    }
+
+    /** @param array<string, mixed> $frame */
+    #[DataProvider('frameBounds')]
+    public function testEachFrameValueIsHeldToItsRange(array $frame, ?string $refused): void
+    {
+        $manifest = self::manifest();
+        $manifest['header']['frame'] = $frame;
+        $zip = self::zip($manifest, self::files());
+        if ($refused === null) {
+            self::assertNotNull(ThemePackageValidator::validate($zip)->header?->frame);
+
+            return;
+        }
+        self::assertSame(['header.frame.' . $refused], array_keys(self::problemsFor($zip)));
+    }
+
     // ---- refusals: text ---------------------------------------------------------------------
 
     public function testTheHeaderLinkLabelIsCappedAtTwentyFourCharacters(): void

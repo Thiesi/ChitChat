@@ -384,7 +384,11 @@ Without a `frame`, the header's mark stands 16 to 24 pixels from the window's le
 }
 ```
 
-The column is centred in the window less the room a scrollbar takes, on every page: also on those that never scroll, such as an open room, because that is where a page of your site has it. In a window narrower than the column, the mark and the link keep `padding` from the edges. The header is as tall as `top`, the mark, `top` again and its one-pixel line (73 pixels here, 65 in narrow windows), and never lower than 57 pixels, which its links and their focus rings need. For the mark to stand still, your site's pages must keep a scrollbar's room too, with `scrollbar-gutter: stable` on `html` or pages that always scroll. In a browser that can't keep that room on a page without a scrollbar (Safari before 18.2 with scrollbars always shown), the mark stands half a scrollbar further right there.
+The column is centred in the window less the room a scrollbar takes, on every page: also on those that never scroll, such as an open room, because that is where a page of your site has it. In a window narrower than the column, the mark and the link keep `padding` from the edges, though never more than 7.5% of the window's width, so a wide padding leaves the link its room on a phone.
+
+The header is as tall as `top`, the mark, `top` again and its one-pixel line (73 pixels here, 65 in narrow windows). It is never lower than 57 pixels, which its links and their focus rings need, and it grows with a reader's larger text size. In both cases the mark sits in the middle, further from the top than `top`.
+
+For the mark to stand still, your site's pages must keep a scrollbar's room too, with `scrollbar-gutter: stable` on `html` or pages that always scroll. In a browser that can't keep that room (Safari before 18.2, with scrollbars that are always shown), the mark stands half a scrollbar further right on pages that don't scroll.
 
 ### Font licences
 

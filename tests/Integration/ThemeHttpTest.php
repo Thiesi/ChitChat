@@ -185,8 +185,10 @@ final class ThemeHttpTest extends DatabaseTestCase
             $framedRevision = $this->json($framed)['installation_theme']['revision'];
             self::assertIsString($framedRevision);
             self::assertNotSame($revision, $framedRevision);
-            $framedCss = $this->request('public', '/installation-theme-css.php?revision=' . $framedRevision . '&v=' . ThemeStylesheet::VERSION);
+            $framedCssUrl = '/installation-theme-css.php?revision=' . $framedRevision . '&v=' . ThemeStylesheet::VERSION;
+            $framedCss = $this->request('public', $framedCssUrl);
             self::assertSame(200, $framedCss['status']);
+            self::assertSame(404, $this->request('public', $cssUrl)['status'], 'The replaced revision is gone.');
             self::assertStringContainsString(":root {\n  --parent-frame-width: 1120px;\n  --parent-frame-padding: 24px;\n  --parent-mark-top: 12px;\n}\n"
                 . "@media (max-width: 600px) {\n  :root { --parent-mark-height: 40px; }\n}\n", $framedCss['body']);
             self::assertStringContainsString('<header class="parent-bar" data-place="auth" data-frame><div class="parent-bar-room"><div class="parent-bar-frame"><a class="parent-bar-mark"',
@@ -198,7 +200,7 @@ final class ThemeHttpTest extends DatabaseTestCase
 
             // Removal: Lantern again, and the old revision is gone.
             self::assertSame(200, $this->request('root', $admin . 'remove.php', [])['status']);
-            self::assertSame(404, $this->request('public', $cssUrl)['status']);
+            self::assertSame(404, $this->request('public', $framedCssUrl)['status']);
             self::assertStringNotContainsString('installation-theme', $this->request('public', '/')['body']);
             self::assertSame(404, $this->request('root', $admin . 'download.php')['status']);
             $account = $this->request('root', '/account.php')['body'];

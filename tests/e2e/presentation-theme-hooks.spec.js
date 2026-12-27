@@ -281,10 +281,13 @@ test('the bar reaches the window\'s edge on every page, and a scrollbar moves ne
     ['/search.php', '.message-search-shell', '.message-search-shell'],
     ['/account.php', '#account-shell', null],
     ['/rules.php', '.policy-page', '.policy-page'],
+    // An error page: its body has padding, and the bar opens it edge to edge all the same.
+    ['/no-such-page', 'main.status-page', null],
   ]) {
     await page.goto(path);
     await expect(page.locator(shown)).toBeVisible();
     await expect(visibleBars(page)).toHaveCount(1);
+    expect((await box(visibleBars(page))).y, path).toBe(0);
     const short = await places(column);
     expect(short.bar, path).toEqual([0, 1440]);
     expect(short.link, path).toBeCloseTo(24, 0);
@@ -331,6 +334,7 @@ test('a frame: the mark and the link sit in the parent site\'s frame on every pa
       ['/notifications.php', '.account-shell'],
       ['/account.php', '#account-shell'],
       ['/rules.php', '.policy-page'],
+      ['/no-such-page', 'main.status-page'],
     ]) {
       const where = `${path} at ${width}`;
       await page.goto(path);
@@ -419,6 +423,39 @@ test('a frame on the sign-in page and on a phone: the smaller mark keeps its dis
   expect(narrowHeight - 1 - places.link.bottom).toBeGreaterThanOrEqual(6);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   expect(await axe(page)).toEqual([]);
+});
+
+test('a frame never makes the bar lower than its links need, and the bar grows with the reader\'s text size', async ({ page }) => {
+  await api(page, { user: null });
+  await theme(page, { frame: true, linkLabel: 'Programme and timetables' });
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await page.goto('/');
+  await expect(page.locator('#auth-shell')).toBeVisible();
+  // The least a frame can ask for: 8px above a 32px mark. The bar keeps 56px for its 44px links
+  // and their focus rings (3px, 3px away), plus its line; the mark sits in the middle.
+  // Through the CSSOM: the pages' policy allows no inline style sheet.
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty('--parent-mark-top', '8px');
+    document.documentElement.style.setProperty('--parent-mark-height', '32px');
+  });
+  await expectBar(page, 57);
+  let places = await framed(page);
+  expect(places.mark.top).toBeCloseTo(12, 1);
+  expect(places.mark.height).toBeCloseTo(32, 1);
+  expect(places.link.top).toBeGreaterThanOrEqual(6);
+  expect(56 - places.link.bottom).toBeGreaterThanOrEqual(6);
+
+  // Twice the text size (a reader's setting): the bar is 3.25rem, as the plain bar on a phone,
+  // so the link, which wraps onto a second line now, still fits with its focus ring.
+  await page.setViewportSize({ width: 600, height: 800 });
+  await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+  await expect(visibleBars(page)).toHaveCount(1);
+  expect((await box(visibleBars(page))).height).toBeCloseTo(104, 0);
+  places = await framed(page);
+  expect(places.link.bottom - places.link.top).toBeGreaterThan(44);
+  expect(places.link.top).toBeGreaterThanOrEqual(6);
+  expect(103 - places.link.bottom).toBeGreaterThanOrEqual(6);
+  expect((await box(page.locator('#auth-shell'))).y).toBeCloseTo(104, 0);
 });
 
 test('a frame on a phone in the app: the bar shows over the room list and hides in an open conversation', async ({ page }) => {
