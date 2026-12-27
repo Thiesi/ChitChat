@@ -5,13 +5,14 @@ namespace ChitChat\Theme\Storage;
 
 use ChitChat\Theme\Package\ThemePackageValidator;
 use ChitChat\Theme\ThemeAssets;
+use ChitChat\Theme\ThemeHeaderFrame;
 use UnexpectedValueException;
 
 /**
  * The stylesheet an installation theme is served as (#462 PR 4, spec section 4). Built only
- * from StoredTheme's typed values: colours as #rrggbb, numbers through one formatter, cases and
- * fallbacks from fixed sets, and ChitChat's own font family names. No string from the package
- * is ever written into it.
+ * from StoredTheme's typed values: colours as #rrggbb, numbers through one formatter, whole
+ * pixels as integers, cases and fallbacks from fixed sets, and ChitChat's own font family
+ * names. No string from the package is ever written into it.
  *
  * The colour tokens sit on :root:not([data-scheme]) (dark, or the only mode) and, for a theme
  * with a light mode, :root[data-theme="light"]:not([data-scheme]), so a member's chosen
@@ -24,7 +25,7 @@ final class ThemeStylesheet
      * The generator's version, part of the stylesheet's address. Browsers cache the stylesheet
      * as immutable, so bump this whenever a release changes what render() writes.
      */
-    public const VERSION = 2;
+    public const VERSION = 3;
 
     private const FALLBACK_STACKS = [
         'sans-serif' => 'ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
@@ -83,11 +84,30 @@ final class ThemeStylesheet
         if ($tokens !== '') {
             $css .= ":root {\n{$tokens}}\n";
         }
+        $css .= self::frame($theme->header?->frame);
         // The theme takes Lantern's place in Appearance (#462 PR 5): its swatch there, in the
         // theme's own colours whatever scheme the page wears.
         $swatch = $theme->colors[$dark];
         $css .= '.scheme-swatch[data-swatch="lantern"] { background: linear-gradient(135deg, '
             . $swatch['signature'] . ' 50%, ' . $swatch['ground'] . " 50%); }\n";
+
+        return $css;
+    }
+
+    /**
+     * The header's frame as the values app.css lays the bar out with: whole pixels, and one
+     * media query for the smaller mark of a narrow window.
+     */
+    private static function frame(?ThemeHeaderFrame $frame): string
+    {
+        if ($frame === null) {
+            return '';
+        }
+        $css = ":root {\n  --parent-frame-width: {$frame->width}px;\n  --parent-frame-padding: {$frame->padding}px;\n"
+            . "  --parent-mark-top: {$frame->top}px;\n}\n";
+        if ($frame->narrowMaxWidth !== null && $frame->narrowMarkHeight !== null) {
+            $css .= "@media (max-width: {$frame->narrowMaxWidth}px) {\n  :root { --parent-mark-height: {$frame->narrowMarkHeight}px; }\n}\n";
+        }
 
         return $css;
     }

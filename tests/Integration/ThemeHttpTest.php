@@ -173,6 +173,29 @@ final class ThemeHttpTest extends DatabaseTestCase
             self::assertSame('no-store', $download['headers']['cache-control']);
             self::assertSame('Harbour', ThemePackageValidator::validate($download['body'])->name);
 
+            // A frame for the bar. The theme above has none, so its pages and stylesheet carry none.
+            // Replaced by one with a frame, the bar gets its two wrappers, the stylesheet the
+            // frame's values, and the download keeps it.
+            self::assertStringNotContainsString('data-frame', $page['body']);
+            self::assertStringNotContainsString('--parent-', $css['body']);
+            $framedManifest = HarbourTheme::manifest();
+            $framedManifest['header']['frame'] = HarbourTheme::FRAME;
+            $framed = $upload('root', HarbourTheme::zip($framedManifest));
+            self::assertSame(200, $framed['status'], $framed['body']);
+            $framedRevision = $this->json($framed)['installation_theme']['revision'];
+            self::assertIsString($framedRevision);
+            self::assertNotSame($revision, $framedRevision);
+            $framedCss = $this->request('public', '/installation-theme-css.php?revision=' . $framedRevision . '&v=' . ThemeStylesheet::VERSION);
+            self::assertSame(200, $framedCss['status']);
+            self::assertStringContainsString(":root {\n  --parent-frame-width: 1120px;\n  --parent-frame-padding: 24px;\n  --parent-mark-top: 12px;\n}\n"
+                . "@media (max-width: 600px) {\n  :root { --parent-mark-height: 40px; }\n}\n", $framedCss['body']);
+            self::assertStringContainsString('<header class="parent-bar" data-place="auth" data-frame><div class="parent-bar-room"><div class="parent-bar-frame"><a class="parent-bar-mark"',
+                $this->request('public', '/')['body']);
+            self::assertStringContainsString('<header class="parent-bar" data-place="shell" data-frame>', $this->request('root', '/account.php')['body']);
+            $framedPackage = ThemePackageValidator::validate($this->request('root', $admin . 'download.php')['body']);
+            self::assertSame([1120, 24, 12, 600, 40], [$framedPackage->header?->frame?->width, $framedPackage->header?->frame?->padding,
+                $framedPackage->header?->frame?->top, $framedPackage->header?->frame?->narrowMaxWidth, $framedPackage->header?->frame?->narrowMarkHeight]);
+
             // Removal: Lantern again, and the old revision is gone.
             self::assertSame(200, $this->request('root', $admin . 'remove.php', [])['status']);
             self::assertSame(404, $this->request('public', $cssUrl)['status']);

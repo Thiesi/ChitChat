@@ -5,6 +5,7 @@ namespace ChitChat\Tests\Unit;
 
 use ChitChat\Theme\ThemeFooter;
 use ChitChat\Theme\ThemeHeader;
+use ChitChat\Theme\ThemeHeaderFrame;
 use ChitChat\Theme\ThemeLink;
 use ChitChat\Theme\ThemePresentation;
 use ChitChat\Theme\ThemeSwitches;
@@ -46,6 +47,21 @@ final class ThemeChromeTest extends TestCase
         );
     }
 
+    /** Harbour with a frame for its bar (HarbourTheme::FRAME's numbers). */
+    public static function harbourFramed(): ThemePresentation
+    {
+        $harbour = self::harbour();
+        $header = $harbour->header;
+        self::assertNotNull($header);
+
+        return new ThemePresentation(
+            $harbour->switches,
+            new ThemeHeader($header->mark, $header->alt, $header->href, $header->link, new ThemeHeaderFrame(1120, 24, 12, 600, 40)),
+            $harbour->footer,
+            $harbour->signInEyebrow,
+        );
+    }
+
     public function testWithoutAThemeOrAPartNothingIsRendered(): void
     {
         foreach (ThemeChrome::PLACES as $place) {
@@ -81,6 +97,27 @@ final class ThemeChromeTest extends TestCase
         self::assertSame('<p class="sign-in-eyebrow">Pier 2 · Blue quay · Chat</p>', ThemeChrome::signInEyebrow($theme));
     }
 
+    public function testAFrameWrapsTheMarkAndTheLinkAndPutsNoNumberIntoThePage(): void
+    {
+        $bar = ThemeChrome::parentBar(self::harbourFramed(), 'shell');
+        self::assertSame(
+            '<header class="parent-bar" data-place="shell" data-frame><div class="parent-bar-room"><div class="parent-bar-frame">'
+            . '<a class="parent-bar-mark" href="https://harbour.example/"><img src="/theme-fixture/harbour-mark.png" alt="Harbour Collective" height="48"></a>'
+            . '<a class="parent-bar-link" href="https://harbour.example/programme/">Programme</a></div></div></header>',
+            $bar,
+        );
+        // The frame's values are in the theme's stylesheet only.
+        self::assertStringNotContainsString('1120', $bar);
+        self::assertStringNotContainsString('style', $bar);
+        // Without a link the frame holds the mark alone.
+        $header = self::harbourFramed()->header;
+        self::assertNotNull($header);
+        self::assertStringEndsWith(
+            'height="48"></a></div></div></header>',
+            ThemeChrome::parentBar(new ThemePresentation(header: new ThemeHeader($header->mark, $header->alt, $header->href, null, $header->frame))),
+        );
+    }
+
     /**
      * The presentation specs inject this file, since no page renders a theme until PR 4; it
      * must be exactly what the helpers render, so the specs test the real markup.
@@ -92,6 +129,9 @@ final class ThemeChromeTest extends TestCase
             . " presentation-theme-hooks.spec.js puts it where the pages render it. -->\n";
         foreach (ThemeChrome::PLACES as $place) {
             $expected .= '<template data-part="parent-bar-' . $place . '">' . ThemeChrome::parentBar($theme, $place) . "</template>\n";
+        }
+        foreach (ThemeChrome::PLACES as $place) {
+            $expected .= '<template data-part="parent-bar-' . $place . '-framed">' . ThemeChrome::parentBar(self::harbourFramed(), $place) . "</template>\n";
         }
         $expected .= '<template data-part="footer-line">' . ThemeChrome::footerLine($theme) . "</template>\n";
         $expected .= '<template data-part="eyebrow">' . ThemeChrome::signInEyebrow($theme) . "</template>\n";

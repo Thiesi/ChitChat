@@ -1,0 +1,8 @@
+:root {
+  --parent-frame-width: 1120px;
+  --parent-frame-padding: 24px;
+  --parent-mark-top: 12px;
+}
+@media (max-width: 600px) {
+  :root { --parent-mark-height: 40px; }
+}

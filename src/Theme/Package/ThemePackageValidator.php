@@ -5,6 +5,7 @@ namespace ChitChat\Theme\Package;
 
 use ChitChat\Theme\ThemeFooter;
 use ChitChat\Theme\ThemeHeader;
+use ChitChat\Theme\ThemeHeaderFrame;
 use ChitChat\Theme\ThemeLink;
 use ChitChat\Theme\ThemeSwitches;
 use JsonException;
@@ -418,7 +419,7 @@ final class ThemePackageValidator
     /** @return array{0: ?ThemeHeader, 1: ?string} [header, re-encoded mark] */
     private function header(mixed $value): array
     {
-        $header = $this->object($value, 'header', ['mark', 'alt', 'href', 'link'], ['mark', 'alt', 'href']);
+        $header = $this->object($value, 'header', ['mark', 'alt', 'href', 'link', 'frame'], ['mark', 'alt', 'href']);
         if ($header === null) {
             return [null, null];
         }
@@ -438,11 +439,45 @@ final class ThemePackageValidator
             $link = $this->link($header['link'], 'header.link', ThemePackageLimits::HEADER_LINK_LABEL_LENGTH, false);
             $linkOk = $link !== null;
         }
-        if ($mark === null || $png === null || $alt === null || $href === null || !$linkOk) {
+        $frame = null;
+        $frameOk = true;
+        if (array_key_exists('frame', $header)) {
+            $frame = $this->frame($header['frame']);
+            $frameOk = $frame !== null;
+        }
+        if ($mark === null || $png === null || $alt === null || $href === null || !$linkOk || !$frameOk) {
             return [null, null];
         }
 
-        return [new ThemeHeader($mark, $alt, $href, $link), $png];
+        return [new ThemeHeader($mark, $alt, $href, $link, $frame), $png];
+    }
+
+    /** Where the bar puts its mark and link: whole pixels, each within its range. */
+    private function frame(mixed $value): ?ThemeHeaderFrame
+    {
+        $frame = $this->object($value, 'header.frame', ['width', 'padding', 'top', 'narrow'], ['width', 'padding', 'top']);
+        if ($frame === null) {
+            return null;
+        }
+        $width = $this->pixels($frame, 'width', 'header.frame.width', ThemePackageLimits::FRAME_WIDTH_MIN, ThemePackageLimits::FRAME_WIDTH_MAX);
+        $padding = $this->pixels($frame, 'padding', 'header.frame.padding', ThemePackageLimits::FRAME_PADDING_MIN, ThemePackageLimits::FRAME_PADDING_MAX);
+        $top = $this->pixels($frame, 'top', 'header.frame.top', ThemePackageLimits::FRAME_TOP_MIN, ThemePackageLimits::FRAME_TOP_MAX);
+        $narrowWidth = null;
+        $narrowMark = null;
+        $narrowOk = true;
+        if (array_key_exists('narrow', $frame)) {
+            $narrow = $this->object($frame['narrow'], 'header.frame.narrow', ['max_width', 'mark_height'], ['max_width', 'mark_height']);
+            if ($narrow !== null) {
+                $narrowWidth = $this->pixels($narrow, 'max_width', 'header.frame.narrow.max_width', ThemePackageLimits::FRAME_NARROW_MIN, ThemePackageLimits::FRAME_NARROW_MAX);
+                $narrowMark = $this->pixels($narrow, 'mark_height', 'header.frame.narrow.mark_height', ThemePackageLimits::FRAME_MARK_MIN, ThemePackageLimits::FRAME_MARK_MAX);
+            }
+            $narrowOk = $narrowWidth !== null && $narrowMark !== null;
+        }
+        if ($width === null || $padding === null || $top === null || !$narrowOk) {
+            return null;
+        }
+
+        return new ThemeHeaderFrame($width, $padding, $top, $narrowWidth, $narrowMark);
     }
 
     private function footer(mixed $value): ?ThemeFooter
@@ -537,6 +572,26 @@ final class ThemePackageValidator
         }
 
         return $text;
+    }
+
+    /**
+     * A whole number of pixels within a range. A missing key is already reported as required.
+     *
+     * @param array<string, mixed> $fields
+     */
+    private function pixels(array $fields, string $field, string $key, int $min, int $max): ?int
+    {
+        if (!array_key_exists($field, $fields)) {
+            return null;
+        }
+        $value = $fields[$field];
+        if (!is_int($value) || $value < $min || $value > $max) {
+            $this->problem($key, "must be a whole number of pixels from {$min} to {$max}");
+
+            return null;
+        }
+
+        return $value;
     }
 
     private function url(mixed $value, string $key): ?string

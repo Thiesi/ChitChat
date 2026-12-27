@@ -185,10 +185,16 @@ button:disabled {
 /* The parent-site bar sits in the flow above the page, so it never covers a focused
    control; the full-height shells subtract its height. It shows where its page shows:
    the sign-in bar with the sign-in screen, the app's bar with the app (like the skip link). */
-:root { --parent-bar: 0px; }
+:root { --parent-bar: 0px; --parent-bar-height: 4.25rem; }
+@media (max-width: 47.99rem) {
+  :root { --parent-bar-height: 3.25rem; }
+}
+/* A theme's frame (below) sets the height instead: the space above and below the mark, and the
+   bar's line. Never lower than the 44px links and their focus rings need. */
+:root:has(.parent-bar[data-frame]) { --parent-bar-height: calc(max(2 * var(--parent-mark-top, 10px) + var(--parent-mark-height, 48px), 56px) + 1px); }
 :root:has(.parent-bar[data-place="page"]),
 :root:has(.auth-frame > .auth-shell:not(.hidden)):has(.parent-bar[data-place="auth"]),
-:root:has(.app-frame.has-nav):has(.parent-bar[data-place="shell"]) { --parent-bar: 4.25rem; }
+:root:has(.app-frame.has-nav):has(.parent-bar[data-place="shell"]) { --parent-bar: var(--parent-bar-height); }
 .auth-frame:has(> .auth-shell.hidden) > .parent-bar,
 body:not(:has(.app-frame.has-nav)) .parent-bar[data-place="shell"] { display: none; }
 
@@ -201,7 +207,7 @@ body:not(:has(.app-frame.has-nav)) .parent-bar[data-place="shell"] { display: no
   align-self: start;
   gap: 1rem;
   width: 100%;
-  height: 4.25rem;
+  height: var(--parent-bar-height);
   padding: 0.5rem clamp(1rem, 3vw, 1.5rem);
   /* Measured from the window's edge, so the link stays put when a page has a scrollbar. */
   padding-right: max(0.5rem, clamp(1rem, 3vw, 1.5rem) - (100vw - 100%));
@@ -234,11 +240,38 @@ body:not(:has(.app-frame.has-nav)) .parent-bar[data-place="shell"] { display: no
 .parent-bar-link:hover { border-color: var(--text); }
 .status-page-body:has(> .parent-bar) { grid-template-rows: auto 1fr; }
 
+/* A theme can give the bar a frame (ThemeHeaderFrame), so its mark and link sit where the
+   parent site's own header has them: in a centred frame of the parent's width, measured as on
+   a page with a scrollbar, since that is what the parent's pages are. The theme's stylesheet
+   sets the four values; ThemeChrome adds the two wrappers. */
+.parent-bar[data-frame] { display: block; padding: 0; overflow: hidden; }
+/* The room: as wide as the window on every page (the bar clips it where a page's own scrollbar
+   begins), less the room a scrollbar takes, whether or not this page has one. So the frame is
+   centred on the same line on a page that scrolls, on one that doesn't, and on the parent site.
+   The bar's ground and line still reach the window's edge. */
+.parent-bar-room {
+  height: 100%;
+  margin-right: min(0px, 100% - 100vw);
+  overflow: hidden;
+  scrollbar-gutter: stable;
+  scrollbar-width: auto;
+}
+.parent-bar-frame {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  max-width: var(--parent-frame-width, none);
+  height: 100%;
+  margin-inline: auto;
+  padding-inline: max(var(--parent-frame-padding, 1rem), env(safe-area-inset-left)) max(var(--parent-frame-padding, 1rem), env(safe-area-inset-right));
+}
+.parent-bar-frame .parent-bar-mark { height: auto; }
+.parent-bar-frame .parent-bar-mark img { height: var(--parent-mark-height, 48px); max-height: none; }
+
 @media (max-width: 47.99rem) {
-  :root:has(.parent-bar[data-place="page"]),
-  :root:has(.auth-frame > .auth-shell:not(.hidden)):has(.parent-bar[data-place="auth"]),
-  :root:has(.app-frame.has-nav):has(.parent-bar[data-place="shell"]) { --parent-bar: 3.25rem; }
-  .parent-bar { height: 3.25rem; padding-block: 0.2rem; }
+  .parent-bar { padding-block: 0.2rem; }
   /* An open conversation keeps the whole screen; the list and other pages show the bar. */
   /* As specific as the rule above it, and later, so it wins. */
   :root:has(.app-frame.has-nav):has([data-panes][data-stack="conversation"]) { --parent-bar: 0px; }

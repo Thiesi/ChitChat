@@ -10,6 +10,7 @@ use ChitChat\Theme\Package\ThemeUrl;
 use ChitChat\Theme\ThemeAssets;
 use ChitChat\Theme\ThemeFooter;
 use ChitChat\Theme\ThemeHeader;
+use ChitChat\Theme\ThemeHeaderFrame;
 use ChitChat\Theme\ThemeLink;
 use ChitChat\Theme\ThemePresentation;
 use ChitChat\Theme\ThemeSwitches;
@@ -195,6 +196,7 @@ final class StoredTheme
                 self::text($value['alt'] ?? null, ThemePackageLimits::LABEL_LENGTH),
                 self::url($value['href'] ?? null),
                 isset($value['link']) ? self::link($value['link'], ThemePackageLimits::HEADER_LINK_LABEL_LENGTH, false) : null,
+                isset($value['frame']) ? self::frame($value['frame']) : null,
             );
         }
         $footer = null;
@@ -225,6 +227,35 @@ final class StoredTheme
     public function presentation(): ThemePresentation
     {
         return new ThemePresentation($this->switches, $this->header, $this->footer, $this->signInEyebrow, $this->modes, $this->revision, $this->name);
+    }
+
+    /** The header's frame as the validator accepted it: known keys, whole pixels, each in its range. */
+    private static function frame(mixed $value): ThemeHeaderFrame
+    {
+        $value = self::map($value);
+        if (array_diff(array_keys($value), ['width', 'padding', 'top', 'narrow']) !== []) {
+            throw new UnexpectedValueException('Unknown frame value.');
+        }
+        $narrow = null;
+        if (isset($value['narrow'])) {
+            $narrow = self::map($value['narrow']);
+            if (array_diff(array_keys($narrow), ['max_width', 'mark_height']) !== []) {
+                throw new UnexpectedValueException('Unknown frame value.');
+            }
+        }
+
+        return new ThemeHeaderFrame(
+            self::pixels($value['width'] ?? null, ThemePackageLimits::FRAME_WIDTH_MIN, ThemePackageLimits::FRAME_WIDTH_MAX),
+            self::pixels($value['padding'] ?? null, ThemePackageLimits::FRAME_PADDING_MIN, ThemePackageLimits::FRAME_PADDING_MAX),
+            self::pixels($value['top'] ?? null, ThemePackageLimits::FRAME_TOP_MIN, ThemePackageLimits::FRAME_TOP_MAX),
+            $narrow === null ? null : self::pixels($narrow['max_width'] ?? null, ThemePackageLimits::FRAME_NARROW_MIN, ThemePackageLimits::FRAME_NARROW_MAX),
+            $narrow === null ? null : self::pixels($narrow['mark_height'] ?? null, ThemePackageLimits::FRAME_MARK_MIN, ThemePackageLimits::FRAME_MARK_MAX),
+        );
+    }
+
+    private static function pixels(mixed $value, int $min, int $max): int
+    {
+        return is_int($value) && $value >= $min && $value <= $max ? $value : throw new UnexpectedValueException('Invalid pixel value.');
     }
 
     private static function colour(mixed $value): string

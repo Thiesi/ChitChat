@@ -41,7 +41,12 @@ final class ThemeChrome
             ? '<a class="parent-bar-link" href="' . self::escape($header->link->href) . '">' . self::escape($header->link->label) . '</a>'
             : '';
 
-        return '<header class="parent-bar" data-place="' . $place . '">' . $mark . $link . '</header>';
+        // A theme with a frame gets two wrappers, which app.css lays out: one keeps a
+        // scrollbar's room on every page, the other is the centred frame.
+        return $header->frame === null
+            ? '<header class="parent-bar" data-place="' . $place . '">' . $mark . $link . '</header>'
+            : '<header class="parent-bar" data-place="' . $place . '" data-frame><div class="parent-bar-room"><div class="parent-bar-frame">'
+                . $mark . $link . '</div></div></header>';
     }
 
     public static function footerLine(?ThemePresentation $theme): string

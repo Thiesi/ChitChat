@@ -394,6 +394,47 @@ final class ThemePackageValidatorTest extends TestCase
         ], partial: true);
     }
 
+    public function testAHeaderFrameIsParsedIntoWholePixels(): void
+    {
+        $manifest = self::manifest();
+        $manifest['header']['frame'] = ['width' => 1120, 'padding' => 24, 'top' => 12, 'narrow' => ['max_width' => 600, 'mark_height' => 40]];
+        $frame = ThemePackageValidator::validate(self::zip($manifest, self::files()))->header?->frame;
+
+        self::assertNotNull($frame);
+        self::assertSame([1120, 24, 12, 600, 40], [$frame->width, $frame->padding, $frame->top, $frame->narrowMaxWidth, $frame->narrowMarkHeight]);
+
+        // The narrow part is optional, and so is the frame: without one the bar keeps ChitChat's layout.
+        unset($manifest['header']['frame']['narrow']);
+        $wide = ThemePackageValidator::validate(self::zip($manifest, self::files()))->header?->frame;
+        self::assertSame([1120, null, null], [$wide?->width, $wide?->narrowMaxWidth, $wide?->narrowMarkHeight]);
+        self::assertNull(ThemePackageValidator::validate(self::zip(self::manifest(), self::files()))->header?->frame);
+    }
+
+    public function testAHeaderFrameIsRangeCheckedInWholePixels(): void
+    {
+        $manifest = self::manifest();
+        $manifest['header']['frame'] = ['width' => 600, 'padding' => 24.5, 'top' => '12', 'height' => 72, 'narrow' => ['max_width' => 2000, 'mark_height' => 24]];
+        self::assertProblems($manifest, self::files(), [
+            'header.frame.width' => 'must be a whole number of pixels from 640 to 2560',
+            'header.frame.padding' => 'must be a whole number of pixels from 8 to 64',
+            'header.frame.top' => 'must be a whole number of pixels from 8 to 24',
+            'header.frame.height' => 'is not a known key',
+            'header.frame.narrow.max_width' => 'must be a whole number of pixels from 320 to 1024',
+            'header.frame.narrow.mark_height' => 'must be a whole number of pixels from 32 to 48',
+        ]);
+
+        $manifest['header']['frame'] = ['width' => 1120, 'narrow' => ['max_width' => 600, 'min_width' => 320]];
+        self::assertProblems($manifest, self::files(), [
+            'header.frame.padding' => 'is required',
+            'header.frame.top' => 'is required',
+            'header.frame.narrow.min_width' => 'is not a known key',
+            'header.frame.narrow.mark_height' => 'is required',
+        ]);
+
+        $manifest['header']['frame'] = [1120, 24, 12];
+        self::assertProblems($manifest, self::files(), ['header.frame' => 'must be an object']);
+    }
+
     // ---- refusals: text ---------------------------------------------------------------------
 
     public function testTheHeaderLinkLabelIsCappedAtTwentyFourCharacters(): void

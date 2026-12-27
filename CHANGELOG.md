@@ -6,6 +6,13 @@ The project uses semantic versioning. Release-candidate versions are pre-release
 
 ## [Unreleased]
 
+### Added
+
+- An installation theme can line its header up with its own site's header, so the site's logo stands still when someone moves between the site and ChitChat. The optional `header.frame` in `theme.json` takes the width and side padding of the site's header column, the space above the mark, and optionally a smaller mark for narrow windows, all in whole CSS pixels. The mark and the link then sit in that centred column on every page, the chat included. See [INSTALL.md › Lining the header up with your site](INSTALL.md#lining-the-header-up-with-your-site).
+  - The column is centred in the window less the room a scrollbar takes, also on pages that never scroll, so the mark doesn't move between a page with a scrollbar and one without. The header's ground and line still reach the window's edge.
+  - Without `header.frame` nothing changes: a theme that is already uploaded keeps its header as it is, and so does an installation without a theme.
+  - A package with `header.frame` needs this version: an older ChitChat refuses it as an unknown key. A theme's stylesheet address changes once (its generator version is now 3), so browsers fetch it again.
+
 ## [3.26.0] - 2026-12-18
 
 Typed names stay out of request addresses: five lookups also accept `POST` with a JSON body. No migrations and no configuration changes, the API changes are additive, and `vendor/` stays as in 3.25.2. See the [`v3.26.0` release notes](docs/releases/v3.26.0.md).

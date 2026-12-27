@@ -335,7 +335,7 @@ A theme package is a ZIP of at most 4 MB with `theme.json` at the top and its ot
 - `type`: which font and weight the roles `body`, `display` (headings), `control` (buttons) and `machine` (labels and times) use, with optional `case` (`none` or `uppercase`) and `tracking` (−0.05 to 0.2 em) for all but `body`. The font must have a file for the weight the role uses.
 - `shape`: the radii `radius-1`, `radius-2`, `radius-field`, `radius-bubble`, `radius-sheet` and `radius-pill`, in rem from 0 to 2 (`radius-pill` may also be `"pill"`).
 - `switches`: `presence_style` (`ring` or `lamp`), and `warm_glow`, `sign_in_illustration` and `panel_shadows` (`true` or `false`, all on by default).
-- `header`: a site header above every page with your `mark` (PNG or WebP, 96–400 pixels tall, at most 1200 wide and six times as wide as tall, not animated), its `alt` text, the `href` it links to, and an optional `link` with a short `label`.
+- `header`: a site header above every page with your `mark` (PNG or WebP, 96–400 pixels tall, at most 1200 wide and six times as wide as tall, not animated), its `alt` text, the `href` it links to, and an optional `link` with a short `label`. An optional `frame` puts the mark and the link where your own site's header has them (see [Lining the header up with your site](#lining-the-header-up-with-your-site)).
 - `footer`: a line in every page's footer: a `lead` and a `parent` link ("Part of Harbour Collective"), an optional `note`, and up to eight `links`, each with an optional `lang`.
 - `sign_in`: an `eyebrow` line above the sign-in form.
 
@@ -364,6 +364,27 @@ A minimal theme sets only colours, here a dark-only one for the fictional Harbou
 ```
 
 Zip it with `theme.json` at the top, not inside a folder (for example `zip harbour.zip theme.json`), and upload it. **Download package** gives back the active theme as a package that uploads again unchanged, which is the easiest way to start a new version.
+
+### Lining the header up with your site
+
+Without a `frame`, the header's mark stands 16 to 24 pixels from the window's left edge and the link as far from the right one. If your own site keeps its logo in a centred column, the logo jumps sideways whenever someone moves between your site and ChitChat. `header.frame` (ChitChat 3.27.0 or newer) gives the header your site's measurements, all in whole CSS pixels:
+
+- `width`: the width of your site's header column, its side padding included (640–2560).
+- `padding`: that side padding (8–64). The mark starts this far inside the column and the link ends this far inside it.
+- `top`: the space above the mark (8–24). ChitChat keeps the same space below it.
+- `narrow`, optional: `max_width` (320–1024) and `mark_height` (32–48) for a smaller mark in windows up to that width. The mark is 48 pixels tall otherwise.
+
+```json
+"header": {
+  "mark": "images/harbour-mark.png",
+  "alt": "Harbour Collective",
+  "href": "https://harbour.example/",
+  "link": { "label": "Programme", "href": "https://harbour.example/programme/" },
+  "frame": { "width": 1120, "padding": 24, "top": 12, "narrow": { "max_width": 600, "mark_height": 40 } }
+}
+```
+
+The column is centred in the window less the room a scrollbar takes, on every page: also on those that never scroll, such as an open room, because that is where a page of your site has it. In a window narrower than the column, the mark and the link keep `padding` from the edges. The header is as tall as `top`, the mark, `top` again and its one-pixel line (73 pixels here, 65 in narrow windows), and never lower than 57 pixels, which its links and their focus rings need. For the mark to stand still, your site's pages must keep a scrollbar's room too, with `scrollbar-gutter: stable` on `html` or pages that always scroll. In a browser that can't keep that room on a page without a scrollbar (Safari before 18.2 with scrollbars always shown), the mark stands half a scrollbar further right there.
 
 ### Font licences
 
