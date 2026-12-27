@@ -6,6 +6,10 @@ The project uses semantic versioning. Release-candidate versions are pre-release
 
 ## [Unreleased]
 
+### Security
+
+- `league/commonmark` 2.10.12 → 2.11.5 and `spomky-labs/pki-framework` 1.6.4 → 1.6.5, for two new advisories that made `composer audit` fail: GHSA-3jp3-hwvj-8g9p (a small Markdown document with many tables, or a long table of contents, could use up the memory limit) and GHSA-p4fv-3wh4-fgcj (a certificate chain with many names could take seconds to check). Neither is reachable in ChitChat: policy documents are rendered with CommonMark's core rules only, without the table and table-of-contents extensions, and nothing checks certificate chains (the certificate library comes in only through the Web Push library, to sign the server's own VAPID tokens; passkeys accept only `none` attestation). `pki-framework` 1.6.5 adds one package, `symfony/polyfill-intl-normalizer`. `vendor/` changes, so an upgrade needs `composer install`.
+
 ## [3.26.0] - 2026-12-18
 
 Typed names stay out of request addresses: five lookups also accept `POST` with a JSON body. No migrations and no configuration changes, the API changes are additive, and `vendor/` stays as in 3.25.2. See the [`v3.26.0` release notes](docs/releases/v3.26.0.md).
