@@ -13,6 +13,10 @@ The project uses semantic versioning. Release-candidate versions are pre-release
   - Without `header.frame` nothing changes: a theme that is already uploaded keeps its header as it is, and so does an installation without a theme.
   - A package with `header.frame` needs this version: an older ChitChat refuses it as an unknown key. A theme's stylesheet address changes once (its generator version is now 3), so browsers fetch it again.
 
+### Fixed
+
+- With an installation theme, the bar on error pages ("There's nothing here" and the like) sat inside the page's padding: 24 pixels down and 16 in from each side, so the site's mark jumped there. It opens the page edge to edge now, as on every other page.
+
 ## [3.26.0] - 2026-12-18
 
 Typed names stay out of request addresses: five lookups also accept `POST` with a JSON body. No migrations and no configuration changes, the API changes are additive, and `vendor/` stays as in 3.25.2. See the [`v3.26.0` release notes](docs/releases/v3.26.0.md).
